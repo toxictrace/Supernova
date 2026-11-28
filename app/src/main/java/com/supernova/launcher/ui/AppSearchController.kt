@@ -17,6 +17,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import com.google.android.material.tabs.TabLayout
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
@@ -35,6 +41,8 @@ class AppSearchController(
     private var dialog: Dialog? = null
     private var query = ""
     private var selectedTab = TAB_FREQUENT
+    private var refreshContent: (() -> Unit)? = null
+    private var appsObserver: Job? = null
 
     fun open() {
         dialog?.dismiss()
@@ -187,6 +195,7 @@ class AppSearchController(
             )
             list.scrollToPosition(0)
         }
+        refreshContent = ::refresh
 
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -244,7 +253,12 @@ class AppSearchController(
         refresh()
         dialog = Dialog(activity).also {
             it.setContentView(root)
-            it.setOnDismissListener { dialog = null }
+            it.setOnDismissListener {
+                appsObserver?.cancel()
+                appsObserver = null
+                refreshContent = null
+                dialog = null
+            }
             it.show()
             tabs.post { tabs.getTabAt(selectedTab)?.select() }
             it.window?.apply {
@@ -260,6 +274,11 @@ class AppSearchController(
                 setSoftInputMode(
                     android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 )
+            }
+        }
+        appsObserver = (activity as? LifecycleOwner)?.lifecycleScope?.launch {
+            viewModel.state.map { it.apps }.distinctUntilChanged().collect {
+                refreshContent?.invoke()
             }
         }
         input.requestFocus()
