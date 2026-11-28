@@ -35,10 +35,12 @@ class GroupEditPage(
         val renamed: (String) -> Unit,
         val selectApps: (DrawerGroup) -> Unit,
         val editIcon: (DrawerGroup) -> Unit,
-        val delete: (DrawerGroup) -> Unit
+        val delete: (DrawerGroup) -> Unit,
+        val editAllIcon: () -> Unit
     )
 
     private var group: DrawerGroup? = null
+    private var allTab = false
 
     private val places = GroupPlacePick(binding, viewModel)
 
@@ -90,7 +92,9 @@ class GroupEditPage(
                 named()?.let { setType(it, type) }
             }
         }
-        binding.groupIconButton.setOnClickListener { named()?.let(actions.editIcon) }
+        binding.groupIconButton.setOnClickListener {
+            if (allTab) actions.editAllIcon() else named()?.let(actions.editIcon)
+        }
         binding.groupPlaceButton.setOnClickListener { named()?.let(places::pick) }
         binding.groupApps.setOnClickListener { named()?.let(actions.selectApps) }
         binding.groupSelectApps.setOnClickListener { named()?.let(actions.selectApps) }
@@ -126,8 +130,42 @@ class GroupEditPage(
         if (type == DrawerGroupType.FOLDER && opensOnIt) viewModel.set(Pref.drawerDefaultTab, "")
     }
 
+    fun bindAll() {
+        syncing = true
+        allTab = true
+        group = null
+        val prefs = viewModel.state.value.prefs
+        val field = binding.groupNameField
+        if (!field.hasFocus() && field.text?.toString() != prefs.drawerAllTabName) field.setText(prefs.drawerAllTabName)
+        binding.groupNameLayout.hint = binding.root.context.getString(R.string.group_tab_name)
+        binding.groupTypeLabel.isVisible = false
+        binding.groupType.isVisible = false
+        binding.groupTypeHint.isVisible = false
+        binding.groupPlaceRow.isVisible = false
+        binding.groupAppsHeader.isVisible = false
+        binding.groupAppsCard.isVisible = false
+        binding.groupOptionsCard.isVisible = false
+        binding.groupDelete.isVisible = false
+        binding.groupIconRow.isVisible = true
+        binding.groupIconLabel.setText(R.string.group_tab_icon)
+        binding.groupIconPreview.imageTintList = ColorStateList.valueOf(binding.groupIconLabel.currentTextColor)
+        binding.groupIconPreview.setImageDrawable(icons.allTabIcon())
+        syncing = false
+    }
+
     fun bind(next: DrawerGroup) {
         syncing = true
+        allTab = false
+        binding.groupNameLayout.hint = binding.root.context.getString(R.string.group_name)
+        binding.groupTypeLabel.isVisible = true
+        binding.groupType.isVisible = true
+        binding.groupTypeHint.isVisible = true
+        binding.groupPlaceRow.isVisible = true
+        binding.groupAppsHeader.isVisible = true
+        binding.groupAppsCard.isVisible = true
+        binding.groupOptionsCard.isVisible = true
+        binding.groupDelete.isVisible = true
+        binding.groupIconRow.isVisible = true
         val field = binding.groupNameField
         // A name being typed is left alone; another group's, or one saved
         // elsewhere, replaces what the field shows.
@@ -210,6 +248,13 @@ class GroupEditPage(
 
     // The typed name stored. An empty one puts the old name back in the field.
     fun commitName() {
+        if (allTab) {
+            val typed = binding.groupNameField.text?.toString().orEmpty().trim().replace('|', '/')
+            val current = viewModel.state.value.prefs.drawerAllTabName
+            if (typed != current) viewModel.set(Pref.drawerAllTabName, typed)
+            actions.renamed(typed.ifBlank { binding.root.context.getString(R.string.drawer_all) })
+            return
+        }
         val current = group ?: return
         val typed = binding.groupNameField.text?.toString().orEmpty().trim()
         val name = if (typed.isEmpty()) current.name else viewModel.renameGroup(current, typed)

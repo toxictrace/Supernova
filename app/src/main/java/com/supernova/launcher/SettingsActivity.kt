@@ -926,6 +926,9 @@ class SettingsActivity : AppCompatActivity() {
                     com.supernova.launcher.ui.FolderEditSheet
                         .showDrawerFolder(this, lifecycleScope, viewModel, group, ::pickPhoto)
                 }
+            },
+            editAllTabIcon = {
+                com.supernova.launcher.ui.TabIconPicker.showAll(this, lifecycleScope, viewModel, ::pickPhoto)
             }
         ).also {
             groupsPane = it
@@ -2590,6 +2593,7 @@ class SettingsActivity : AppCompatActivity() {
         const val EXTRA_HIGHLIGHT_TITLE_RES = "extra_highlight_title_res"
         private const val SHOW_ROW = "show_row"
         const val EXTRA_DRAWER_GROUP = "extra_drawer_group"
+        const val EXTRA_DRAWER_GROUP_ALL = "__supernova_all_tab__"
 
         // Widest the settings content column grows in landscape, as a
         // multiple of the display's short edge - the width it has in

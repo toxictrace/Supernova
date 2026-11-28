@@ -35,7 +35,8 @@ class DrawerGroupsPane(
     // A group's icon: a drawer folder's Edit sheet, or a tab's icon picker.
     // The folder sheet can rename the folder too; the page follows the
     // name from the state.
-    private val editFolderIcon: (DrawerGroup) -> Unit
+    private val editFolderIcon: (DrawerGroup) -> Unit,
+    private val editAllTabIcon: () -> Unit
 ) : GroupListAdapter.Listener {
 
     private val binding = PaneDrawerGroupsBinding.inflate(activity.layoutInflater, container, true)
@@ -97,9 +98,10 @@ class DrawerGroupsPane(
         if (!container.isVisible || dragging) return
         binding.groupsList.followLauncherAnimations(viewModel.state.value.prefs)
         val id = editing
-        val group = id?.let { wanted -> viewModel.drawerGroups().firstOrNull { it.id == wanted } }
+        val group = id?.takeUnless { it == ALL_TAB_ID }?.let { wanted -> viewModel.drawerGroups().firstOrNull { it.id == wanted } }
         val onGroup = binding.groupEdit.root.isVisible
         when {
+            id == ALL_TAB_ID -> showAllTab()
             group != null -> showGroup(group)
             id != null && id == awaiting -> if (!onGroup) adapter.submit(builder.rows())
             else -> {
@@ -112,6 +114,19 @@ class DrawerGroupsPane(
                 if (onGroup) onTitleChanged()
             }
         }
+    }
+
+    private fun showAllTab() {
+        awaiting = null
+        if (!binding.groupEdit.root.isVisible) {
+            binding.groupEdit.root.scrollTo(0, 0)
+            binding.groupEdit.root.isVisible = true
+            binding.groupsList.isVisible = false
+            binding.groupEdit.groupEditContent.requestFocus()
+        }
+        editPage.bindAll()
+        if (!editPage.typing()) title = viewModel.state.value.prefs.drawerAllTabName.ifBlank { activity.getString(R.string.drawer_all) }
+        onTitleChanged()
     }
 
     private fun showGroup(group: DrawerGroup) {
@@ -176,7 +191,8 @@ class DrawerGroupsPane(
         renamed = ::followRename,
         selectApps = ::selectApps,
         editIcon = editFolderIcon,
-        delete = ::delete
+        delete = ::delete,
+        editAllIcon = editAllTabIcon
     )
 
     // The open group goes by a new name, which the state has yet to show.
@@ -192,6 +208,10 @@ class DrawerGroupsPane(
 
     // Deleted at once, with Undo: the list as it stood goes with the
     // snackbar, to bring the group and its place in its tabs back.
+    companion object {
+        const val ALL_TAB_ID = "__supernova_all_tab__"
+    }
+
     private fun delete(group: DrawerGroup) {
         val before = viewModel.drawerGroups()
         viewModel.removeGroup(group)

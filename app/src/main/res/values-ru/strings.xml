@@ -272,6 +272,7 @@
     <string name="private_space_open_settings">Настройки личного пространства</string>
     <string name="private_space_missing">На этом телефоне нет личного пространства</string>
     <string name="group_name">Название группы</string>
+    <string name="group_tab_name">Название вкладки</string>
     <string name="edit_group_apps">Выбрать приложения</string>
     <string name="hide_app">Скрыть из меню</string>
     <string name="unhide_app">Показать</string>

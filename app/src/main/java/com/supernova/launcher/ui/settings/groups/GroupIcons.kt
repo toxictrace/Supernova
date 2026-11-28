@@ -25,6 +25,16 @@ class GroupIcons(
 ) {
     fun app(app: LaunchableApp): Drawable? = viewModel.appCatalog().iconFor(app)
 
+    fun allTabIcon(): Drawable {
+        val prefs = viewModel.state.value.prefs
+        return itemIcons.customFolderIcon(
+            prefs.drawerAllTabIconBase64.takeIf { it.isNotEmpty() },
+            prefs.drawerAllTabIconPack.takeIf { it.isNotEmpty() },
+            prefs.drawerAllTabIconName.takeIf { it.isNotEmpty() },
+            false
+        ) ?: com.supernova.launcher.ui.TabIcons.glyph(context, com.supernova.launcher.ui.TabIcons.ALL)
+    }
+
     fun folder(group: DrawerGroup): Drawable = itemIcons.drawerFolderIcon(group, viewModel.drawerFolderApps(group))
 
     // A tab's own icon as its tab shows it: the picked one, else its glyph

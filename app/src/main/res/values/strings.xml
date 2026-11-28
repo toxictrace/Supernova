@@ -258,6 +258,7 @@
     <string name="private_space_open_settings">Private space settings</string>
     <string name="private_space_missing">No private space on this phone</string>
     <string name="group_name">Group name</string>
+    <string name="group_tab_name">Tab name</string>
     <string name="edit_group_apps">Select apps</string>
     <string name="hide_app">Hide from drawer</string>
     <string name="unhide_app">Unhide</string>
