@@ -2272,6 +2272,7 @@ class DrawerController(
         applyTransition(prefs)
 
         val sheet = binding.drawerSheet
+        val tabs = binding.drawerTabs
 
         val searchConfig = SearchBarConfig.decode(prefs.searchBarConfig).drawer
         val barPlacement = DrawerBarPlacement.fromConfig(searchConfig)
