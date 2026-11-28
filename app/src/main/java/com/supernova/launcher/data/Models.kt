@@ -191,6 +191,11 @@ data class LauncherPrefs(
     val gestureBindings: Set<String> = emptySet(),
     // Drawer tabs as "Name|key1,key2,..." entries; the All tab is implicit.
     val drawerGroups: Set<String> = emptySet(),
+    // The implicit All tab can have its own label and picked icon.
+    val drawerAllTabName: String = "",
+    val drawerAllTabIconPack: String = "",
+    val drawerAllTabIconName: String = "",
+    val drawerAllTabIconBase64: String = "",
     // Line by default.
     val pageIndicatorStyle: IndicatorStyle = IndicatorStyle.LINE,
     // The indicator only shows while the page moves; off keeps it up.

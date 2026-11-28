@@ -602,7 +602,9 @@ class DrawerController(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
         binding.drawerSheet.removeView(binding.drawerFrequentRow)
+        binding.drawerSheet.removeView(binding.drawerTabs)
         addView(binding.drawerFrequentRow)
+        addView(binding.drawerTabs)
         addView(sortBars.listBar)
     }
 
@@ -2032,7 +2034,7 @@ class DrawerController(
     private fun setFrequentRowVisible(prefs: LauncherPrefs, visible: Boolean, list: Boolean) {
         binding.drawerFrequentRow.visibility = if (visible) View.VISIBLE else View.GONE
         sortBars.show(prefs, topRow = visible, list = list)
-        headerVisible = visible || sortBars.listBar.visibility == View.VISIBLE
+        headerVisible = visible || sortBars.listBar.visibility == View.VISIBLE || binding.drawerTabs.visibility == View.VISIBLE
         placeListHeader()
     }
 
@@ -2109,7 +2111,9 @@ class DrawerController(
         if (group.hasCustomIcon) "${group.iconPack}/${group.iconName}/${group.iconBase64?.hashCode()}" else ""
 
     private fun allTabLabel(): String =
-        binding.root.context.getString(R.string.drawer_all) + if (hiddenAppsShown) "*" else ""
+        viewModel.state.value.prefs.drawerAllTabName.trim().ifEmpty {
+            binding.root.context.getString(R.string.drawer_all)
+        } + if (hiddenAppsShown) "*" else ""
 
     // The bar's tabs in order: All, Work, the group tabs (none while the bar
     // is off), Private. Added unselected; see rebuildTabs.
@@ -2129,7 +2133,18 @@ class DrawerController(
             tabs.addTab(tab, false)
         }
         if (all) {
-            add(null, allTabLabel()) { TabIcons.glyph(context, TabIcons.ALL) }
+            add(null, allTabLabel()) {
+                val prefs = viewModel.state.value.prefs
+                val custom = if (prefs.drawerAllTabIconPack.isNotEmpty() ||
+                    prefs.drawerAllTabIconName.isNotEmpty() || prefs.drawerAllTabIconBase64.isNotEmpty()
+                ) customTabIcon(DrawerGroup(
+                    name = allTabLabel(), members = emptySet(),
+                    iconPack = prefs.drawerAllTabIconPack.takeIf { it.isNotEmpty() },
+                    iconName = prefs.drawerAllTabIconName.takeIf { it.isNotEmpty() },
+                    iconBase64 = prefs.drawerAllTabIconBase64.takeIf { it.isNotEmpty() }
+                )) else null
+                custom?.let { TabIcons.Untinted(it) } ?: TabIcons.glyph(context, TabIcons.ALL)
+            }
         }
         if (work) {
             add(WorkTab, context.getString(R.string.drawer_work)) { TabIcons.glyph(context, TabIcons.WORK) }
@@ -2155,7 +2170,8 @@ class DrawerController(
         val tabsOff = tabBarMode == DrawerTabBar.NONE
         val hideAll = prefs.drawerHideAllTab && groups.isNotEmpty() && !tabsOff
         val key = "${tabBarMode.name}|${groups.joinToString { "${it.id}:${it.name}:${it.order}:${iconKey(it)}" }}|" +
-            "$workTab|$privateTab|$hideAll|${prefs.drawerDefaultTab}|${prefs.drawerTabContent.name}"
+            "$workTab|$privateTab|$hideAll|${prefs.drawerDefaultTab}|${prefs.drawerTabContent.name}|" +
+            "${prefs.drawerAllTabName}|${prefs.drawerAllTabIconPack}|${prefs.drawerAllTabIconName}|${prefs.drawerAllTabIconBase64.hashCode()}"
         if (key == renderedTabsKey) return
         renderedTabsKey = key
         // A dragged tab and the ones it moved stay offset until here, where
@@ -2176,6 +2192,8 @@ class DrawerController(
         val nothingToTab = tabsOff || (groups.isEmpty() && !workTab)
         if (nothingToTab && !privateTab) {
             tabs.visibility = View.GONE
+            headerVisible = sortBars.listBar.visibility == View.VISIBLE || binding.drawerFrequentRow.visibility == View.VISIBLE
+            placeListHeader()
             applyInsetPadding()
             shownTabIndex = -1
             if (selectedTab != null) {
@@ -2186,6 +2204,8 @@ class DrawerController(
         }
 
         tabs.visibility = View.VISIBLE
+        headerVisible = true
+        placeListHeader()
         applyInsetPadding()
         // Added unselected: the one-argument addTab selects the first tab
         // it adds, and the listener then overwrote selectedTab mid-rebuild,
@@ -2252,8 +2272,6 @@ class DrawerController(
         applyTransition(prefs)
 
         val sheet = binding.drawerSheet
-        val tabs = binding.drawerTabs
-        val wantBottom = prefs.drawerTabBar == DrawerTabBar.BOTTOM
 
         val searchConfig = SearchBarConfig.decode(prefs.searchBarConfig).drawer
         val barPlacement = DrawerBarPlacement.fromConfig(searchConfig)
@@ -2273,30 +2291,7 @@ class DrawerController(
             sheet.addView(searchRow, if (searchAtBottom) sheet.childCount else 0)
         }
 
-        // Tab bar placement, next to the search row: TOP right under a top
-        // row (or first, with the row at the bottom), BOTTOM right above a
-        // bottom row (or last). Placed by its neighbour, not by a fixed
-        // index, which put the private space bar above the tabs on a second
-        // pass. Visibility (incl. NONE) is rebuildTabs' job.
-        val tabsIndex = sheet.indexOfChild(tabs)
-        val rowAt = sheet.indexOfChild(searchRow)
-        val placed = when {
-            wantBottom && searchAtBottom -> tabsIndex == rowAt - 1
-            wantBottom -> tabsIndex == sheet.childCount - 1
-            searchAtBottom -> tabsIndex == 0
-            else -> tabsIndex == rowAt + 1
-        }
-        if (!placed) {
-            sheet.removeView(tabs)
-            val target = when {
-                wantBottom && searchAtBottom -> sheet.indexOfChild(searchRow)
-                wantBottom -> sheet.childCount
-                searchAtBottom -> 0
-                else -> sheet.indexOfChild(searchRow) + 1
-            }
-            sheet.addView(tabs, target)
-        }
-
+        // The tab bar lives in listHeader, after frequent apps and before the remaining apps.
         // Field styling (C7): filled pill vs outline, radius, start icon.
         val resolvedForBar = Styles.resolve(context, prefs).of(SurfaceId.DRAWER)
         val resolvedField = Styles.resolve(context, prefs).of(SurfaceId.DRAWER_SEARCH_BAR)

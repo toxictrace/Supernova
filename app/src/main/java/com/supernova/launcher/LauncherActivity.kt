@@ -4796,7 +4796,7 @@ class LauncherActivity :
         drawer.hideKeyboardIfShowing()
         val menu = newItemPopup()
         if (group == null) {
-            // Says what it will do: shown, the hidden apps go back out of sight.
+            menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) { showAllTabEditor() }
             if (drawer.hiddenAppsShown) {
                 menu.addRow(getString(R.string.hide_hidden_apps), R.drawable.ic_menu_hide) { drawer.toggleHiddenApps() }
             } else {
@@ -4815,6 +4815,51 @@ class LauncherActivity :
         drag.activeItemPopup = menu
         menu.show(anchor)
         return menu
+    }
+
+    // Edit only the implicit All tab's label and icon; app membership stays automatic.
+    private fun showAllTabEditor() {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            setText(viewModel.state.value.prefs.drawerAllTabName)
+            hint = getString(R.string.drawer_all)
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.edit)
+            .setView(input)
+            .setNeutralButton(R.string.change_icon) { _, _ -> showAllTabIconPicker() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                viewModel.set(Pref.drawerAllTabName, input.text?.toString().orEmpty().trim().replace('|', '/'))
+            }
+            .showTracked()
+    }
+
+    private fun showAllTabIconPicker() {
+        com.supernova.launcher.ui.IconPickerSheet.show(
+            this, lifecycleScope, viewModel,
+            onPickPhoto = { fromFiles ->
+                pickPhoto(fromFiles) { uri ->
+                    if (uri != null) lifecycleScope.launch {
+                        val encoded = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.supernova.launcher.data.GalleryIconCodec.encode(applicationContext, uri)
+                        }
+                        if (encoded == null) {
+                            Toast.makeText(this@LauncherActivity, R.string.photo_load_failed, Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.set(Pref.drawerAllTabIconPack, "")
+                            viewModel.set(Pref.drawerAllTabIconName, "")
+                            viewModel.set(Pref.drawerAllTabIconBase64, encoded)
+                        }
+                    }
+                }
+            }
+        ) { pack, name ->
+            viewModel.set(Pref.drawerAllTabIconPack, pack.orEmpty())
+            viewModel.set(Pref.drawerAllTabIconName, name.orEmpty())
+            viewModel.set(Pref.drawerAllTabIconBase64, "")
+        }
     }
 
     // Settings > Drawer groups, on the group's own page (by its id), or the list.
