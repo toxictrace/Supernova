@@ -5,22 +5,24 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import kotlin.math.roundToInt
+
 
 // How raw legacy (non-adaptive, unthemed) icons are made to match the rest
 // (reshapeLegacy pref). AUTO rescales their visible content to a uniform
@@ -92,7 +94,8 @@ class IconRenderer(context: Context) {
         decoration: IconPackDecoration? = null,
         shape: IconShape = IconShape.SYSTEM,
         customShape: CustomShapeSpec? = null,
-        glass: IconGlass = this.glass
+        glass: IconGlass = this.glass,
+        fillPackArtworkToShape: Boolean = false
     ): Drawable {
         val bitmap = Bitmap.createBitmap(iconSizePx, iconSizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -107,7 +110,7 @@ class IconRenderer(context: Context) {
             decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable
         val shouldNormalize = reshapeLegacy != ReshapeLegacy.OFF && isRawLegacy
         // The pane's outline, when there is one: the shadow keeps clear of it.
-        val glassMask = drawSource(canvas, source, decoration, shapePath, glass)
+        val glassMask = drawSource(canvas, source, decoration, shapePath, glass, fillPackArtworkToShape)
 
         // Glass sizes and places a legacy icon itself.
         var flat = if (shouldNormalize && glassMask == null) normalized(bitmap) else bitmap
@@ -115,6 +118,128 @@ class IconRenderer(context: Context) {
         // like an adaptive icon.
         if (reshapeLegacy == ReshapeLegacy.ON && isRawLegacy && glassMask == null) flat = withPlate(flat)
         return if (shadow) withShadow(flat, glassMask) else BitmapDrawable(resources, flat)
+    }
+
+    fun renderPackIcon(
+        source: Drawable,
+        decoration: IconPackDecoration?,
+        shape: IconShape,
+        customShape: CustomShapeSpec?,
+        glass: IconGlass = IconGlass.OFF
+    ): Drawable {
+        val size = iconSizePx
+        // Render the app artwork without Android's adaptive mask.
+        // The circular crop below is the only mask applied to this artwork.
+        val sourceBitmap = createBitmap(size, size)
+        val sourceCanvas = Canvas(sourceBitmap)
+        if (source is AdaptiveIconDrawable) {
+            val bleed = (size * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+            val layerBounds = Rect(-bleed, -bleed, size + bleed, size + bleed)
+            val background = source.background
+            val foreground = source.foreground
+            val oldBackgroundBounds = background?.let { Rect(it.bounds) }
+            val oldForegroundBounds = foreground?.let { Rect(it.bounds) }
+            try {
+                background?.let { it.bounds = layerBounds; it.draw(sourceCanvas) }
+                foreground?.let { it.bounds = layerBounds; it.draw(sourceCanvas) }
+            } finally {
+                if (background != null && oldBackgroundBounds != null) background.bounds = oldBackgroundBounds
+                if (foreground != null && oldForegroundBounds != null) foreground.bounds = oldForegroundBounds
+            }
+        } else {
+            val oldBounds = Rect(source.bounds)
+            try {
+                source.setBounds(0, 0, size, size)
+                source.draw(sourceCanvas)
+            } finally {
+                source.bounds = oldBounds
+            }
+        }
+
+        val plateColor = legacyPlateColor(sourceBitmap)
+        val platePath = shape.pathFor(size.toFloat(), customShape)
+            ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
+        val output = createBitmap(size, size)
+        val canvas = Canvas(output)
+
+        // The selected shape clips only the icon-pack background.
+        // The dominant-color plate remains visible through its texture.
+        canvas.drawPath(
+            platePath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
+        )
+
+        decoration?.backs?.firstOrNull()?.drawable?.let { back ->
+            val backBitmap = createBitmap(size, size)
+            val oldBounds = Rect(back.bounds)
+            try {
+                back.setBounds(0, 0, size, size)
+                back.draw(Canvas(backBitmap))
+            } finally {
+                back.bounds = oldBounds
+            }
+
+            val coverScale = iconBackCoverScale(backBitmap, platePath, size)
+            val drawnSize = size * coverScale
+            val offset = (size - drawnSize) / 2f
+            canvas.save()
+            canvas.clipPath(platePath)
+            canvas.drawBitmap(
+                backBitmap,
+                null,
+                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 }
+            )
+            canvas.restore()
+            backBitmap.recycle()
+        }
+
+        val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
+        val shapeCircleFraction = largestInscribedCircleFraction(platePath, size)
+        val circleFraction = minOf(
+            PACK_CIRCLE_CONTENT,
+            packScale.coerceIn(0.05f, 1f),
+            shapeCircleFraction
+        )
+        val circleRadius = size * circleFraction / 2f
+        val circlePath = Path().apply {
+            addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
+        }
+        val artworkCanvas = Canvas(output)
+        val inset = (size - size * circleFraction) / 2f
+        artworkCanvas.save()
+        artworkCanvas.clipPath(circlePath)
+        artworkCanvas.drawBitmap(
+            sourceBitmap,
+            null,
+            RectF(inset, inset, size - inset, size - inset),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        )
+        artworkCanvas.restore()
+
+        if (glass != IconGlass.OFF) {
+            artworkCanvas.save()
+            artworkCanvas.clipPath(circlePath)
+            glassPainter.drawPane(artworkCanvas, glass, plateColor, size, size)
+            artworkCanvas.restore()
+            glassPainter.drawEdge(artworkCanvas, circlePath, glass, size, size)
+        }
+
+        decoration?.upon?.let { upon ->
+            val oldBounds = Rect(upon.bounds)
+            artworkCanvas.save()
+            artworkCanvas.clipPath(platePath)
+            try {
+                upon.setBounds(0, 0, size, size)
+                upon.draw(artworkCanvas)
+            } finally {
+                upon.bounds = oldBounds
+                artworkCanvas.restore()
+            }
+        }
+
+        sourceBitmap.recycle()
+        return if (shadow) withShadow(output, platePath) else output.toDrawable(resources)
     }
 
 
@@ -177,297 +302,9 @@ class IconRenderer(context: Context) {
 
     // A missing icon-pack entry: square artwork is circularly cropped;
     // artwork with transparent corners keeps its original silhouette.
-    fun renderMissingPackIcon(
-        source: Drawable,
-        shape: IconShape,
-        customShape: CustomShapeSpec?,
-        backs: List<IconPackBack> = emptyList(),
-        mask: Drawable? = null,
-        upon: Drawable? = null
-    ): Drawable {
-        val size = iconSizePx
-        val artwork = createBitmap(size, size)
-        val artworkCanvas = Canvas(artwork)
-        if (source is AdaptiveIconDrawable) {
-            val bleed = (size * ADAPTIVE_BLEED).roundToInt()
-            val bounds = android.graphics.Rect(-bleed, -bleed, size + bleed, size + bleed)
-            source.background?.let {
-                it.setBounds(bounds)
-                it.draw(artworkCanvas)
-            }
-            source.foreground?.let {
-                it.setBounds(bounds)
-                it.draw(artworkCanvas)
-            }
-        } else {
-            source.setBounds(0, 0, size, size)
-            source.draw(artworkCanvas)
-        }
-        val artworkColor = DominantColor.of(artwork)
-        val back = backs.getOrNull(
-            DominantColor.closestIndex(artworkColor, backs.map { it.color })
-        )?.drawable
-        val fallbackPlateColor = if (back == null) artworkColor ?: PLATE_COLOR else null
-        val artworkBounds = visibleArtworkBounds(artwork)
-            ?: android.graphics.Rect(0, 0, size, size)
-
-        // System leaves the iconback square and intact.
-        // App artwork still follows the existing circular crop and 75% sizing.
-        val shapePath = if (shape == IconShape.SYSTEM) {
-            Path()
-        } else {
-            requireNotNull(shape.pathFor(size.toFloat(), customShape))
-        }
-
-        // Crop and fit app artwork using the existing circular crop.
-        val center = size / 2f
-        val radius = size / 2f
-        val circle = Path().apply {
-            addCircle(center, center, radius, Path.Direction.CW)
-        }
-        val artworkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val pixels = IntArray(size * size)
-        val checkRadius = (radius - 1.5f).coerceAtLeast(0f)
-        // Push the source image beyond the circle's four tangent points.
-        // This crops the square image corners instead of treating opaque edge artwork as a filled circle.
-        var cropScale = 1.41421356f
-        var attempts = 0
-        var croppedArtwork: Bitmap? = null
-        while (true) {
-            // Always scale the original artwork, never the already-cropped bitmap.
-            val candidate = createBitmap(size, size)
-            val targetSize = size * cropScale
-            val target = RectF(
-                center - targetSize / 2f,
-                center - targetSize / 2f,
-                center + targetSize / 2f,
-                center + targetSize / 2f
-            )
-            Canvas(candidate).withClip(circle) {
-                drawBitmap(artwork, artworkBounds, target, artworkPaint)
-            }
-
-            candidate.getPixels(pixels, 0, size, 0, 0, size, size)
-            var hasEmptyPixels = false
-            for (y in 0 until size) {
-                for (x in 0 until size) {
-                    val dx = x + 0.5f - center
-                    val dy = y + 0.5f - center
-                    if (dx * dx + dy * dy <= checkRadius * checkRadius &&
-                        Color.alpha(pixels[y * size + x]) < 128
-                    ) {
-                        hasEmptyPixels = true
-                        break
-                    }
-                }
-                if (hasEmptyPixels) break
-            }
-
-            if (!hasEmptyPixels || attempts >= 80) {
-                croppedArtwork = candidate
-                break
-            }
-
-            candidate.recycle()
-            cropScale *= 1.05f
-            attempts++
-        }
-
-        // The completed circle is reduced to 75% of the selected plate.
-        val completedCrop = requireNotNull(croppedArtwork)
-        val finalArtwork = createBitmap(size, size)
-        val finalCanvas = Canvas(finalArtwork)
-        val finalDiameter = size * 0.75f
-        finalCanvas.drawBitmap(
-            completedCrop,
-            null,
-            RectF(
-                center - finalDiameter / 2f,
-                center - finalDiameter / 2f,
-                center + finalDiameter / 2f,
-                center + finalDiameter / 2f
-            ),
-            artworkPaint
-        )
-        completedCrop.recycle()
 
 
-        val output = createBitmap(size, size)
-        val canvas = Canvas(output)
-        if (shape == IconShape.SYSTEM) {
-            // Keep the pack's own plate silhouette. Its iconmask, not the
-            // launcher's system shape, defines the plate boundary.
-            val plate = createBitmap(size, size)
-            val plateCanvas = Canvas(plate)
-            if (back == null) {
-                plateCanvas.drawColor(fallbackPlateColor ?: PLATE_COLOR)
-            } else {
-                back.mutate().apply {
-                    setBounds(0, 0, size, size)
-                    draw(plateCanvas)
-                }
-            }
-            mask?.let {
-                val maskBitmap = drawableToBitmap(it)
-                val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
-                }
-                plateCanvas.drawBitmap(
-                    maskBitmap,
-                    null,
-                    RectF(0f, 0f, size.toFloat(), size.toFloat()),
-                    maskPaint
-                )
-            }
-            canvas.drawBitmap(plate, 0f, 0f, null)
-            plate.recycle()
-            canvas.drawBitmap(finalArtwork, 0f, 0f, artworkPaint)
-            upon?.let {
-                it.setBounds(0, 0, size, size)
-                it.draw(canvas)
-            }
-        } else {
-            canvas.withClip(shapePath) {
-                if (back == null) {
-                    drawPath(
-                        shapePath,
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = fallbackPlateColor ?: PLATE_COLOR
-                        }
-                    )
-                }
-                back?.let { drawBackCoveringShape(this, it, shapePath, size) }
-                drawBitmap(finalArtwork, 0f, 0f, artworkPaint)
-                upon?.let {
-                    it.setBounds(0, 0, size, size)
-                    it.draw(this)
-                }
-            }
-        }
-        finalArtwork.recycle()
-        artwork.recycle()
-        return output.toDrawable(resources)
-    }
 
-    private fun visibleArtworkBounds(bitmap: Bitmap): android.graphics.Rect? {
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-
-        var left = width
-        var top = height
-        var right = -1
-        var bottom = -1
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                if (Color.alpha(pixels[y * width + x]) <= 8) continue
-                left = minOf(left, x)
-                top = minOf(top, y)
-                right = maxOf(right, x)
-                bottom = maxOf(bottom, y)
-            }
-        }
-        if (right < left || bottom < top) return null
-        return android.graphics.Rect(left, top, right + 1, bottom + 1)
-    }
-
-    private fun hasTransparentCorners(bitmap: Bitmap, bounds: android.graphics.Rect): Boolean {
-        val width = bounds.width().coerceAtLeast(1)
-        val height = bounds.height().coerceAtLeast(1)
-        val patchWidth = (width / 8).coerceAtLeast(2)
-        val patchHeight = (height / 8).coerceAtLeast(2)
-
-        fun cornerIsTransparent(left: Int, top: Int): Boolean {
-            var transparent = 0
-            var total = 0
-            for (y in top until (top + patchHeight).coerceAtMost(bounds.bottom)) {
-                for (x in left until (left + patchWidth).coerceAtMost(bounds.right)) {
-                    total++
-                    if (Color.alpha(bitmap.get(x, y)) <= 8) transparent++
-                }
-            }
-            return total > 0 && transparent.toFloat() / total >= 0.75f
-        }
-
-        return cornerIsTransparent(bounds.left, bounds.top) &&
-            cornerIsTransparent(bounds.right - patchWidth, bounds.top) &&
-            cornerIsTransparent(bounds.left, bounds.bottom - patchHeight) &&
-            cornerIsTransparent(bounds.right - patchWidth, bounds.bottom - patchHeight)
-    }
-
-    private fun drawBackCoveringShape(
-        canvas: Canvas,
-        back: Drawable,
-        shapePath: Path,
-        size: Int
-    ) {
-        val artwork = createBitmap(size, size)
-        val artworkCanvas = Canvas(artwork)
-        back.mutate().apply {
-            setBounds(0, 0, size, size)
-            draw(artworkCanvas)
-        }
-
-        val bounds = visibleArtworkBounds(artwork)
-        if (bounds != null) {
-            val shapeMask = createBitmap(size, size)
-            Canvas(shapeMask).drawPath(
-                shapePath,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-            )
-            val maskPixels = IntArray(size * size)
-            shapeMask.getPixels(maskPixels, 0, size, 0, 0, size, size)
-            val requiredPixels = maskPixels.count { Color.alpha(it) >= 128 }
-
-            val scaledArtwork = createBitmap(size, size)
-            val scaledCanvas = Canvas(scaledArtwork)
-            val artworkPixels = IntArray(size * size)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            val center = size / 2f
-            val baseScale = maxOf(
-                size.toFloat() / bounds.width().coerceAtLeast(1),
-                size.toFloat() / bounds.height().coerceAtLeast(1)
-            )
-
-            fun coverage(scale: Float): Float {
-                scaledArtwork.eraseColor(Color.TRANSPARENT)
-                val width = bounds.width() * scale
-                val height = bounds.height() * scale
-                val target = RectF(
-                    center - width / 2f,
-                    center - height / 2f,
-                    center + width / 2f,
-                    center + height / 2f
-                )
-                scaledCanvas.drawBitmap(artwork, bounds, target, paint)
-                scaledArtwork.getPixels(artworkPixels, 0, size, 0, 0, size, size)
-                var covered = 0
-                for (index in maskPixels.indices) {
-                    if (Color.alpha(maskPixels[index]) >= 128 &&
-                        Color.alpha(artworkPixels[index]) >= 128
-                    ) covered++
-                }
-                return if (requiredPixels == 0) 1f else covered.toFloat() / requiredPixels
-            }
-
-            var scale = baseScale
-            var covered = coverage(scale)
-            var attempts = 0
-            while (covered < 1f && attempts < 120) {
-                scale *= 1.05f
-                covered = coverage(scale)
-                attempts++
-            }
-
-            // Enlarge the original plate in 5% steps until it covers the selected shape.
-            canvas.drawBitmap(scaledArtwork, 0f, 0f, paint)
-
-            shapeMask.recycle()
-            scaledArtwork.recycle()
-        }
-        artwork.recycle()
-    }
 
     // An app's own icon, left as it comes. A legacy one that is a tile of its
     // own takes the icon shape at full size, as an adaptive icon does, and a
@@ -612,13 +449,15 @@ class IconRenderer(context: Context) {
     // a plate with its logo) takes the shape as before; art drawn on nothing
     // (line art, a glyph) is drawn whole, since the shape's overfill and clip
     // cut its outer lines away.
-    fun renderPackArt(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable {
-        val asMade = source !is AdaptiveIconDrawable && (shape == IconShape.SYSTEM || !solid(source))
-        if (!asMade) return render(source, null, shape, customShape, IconGlass.OFF)
-        val bitmap = createBitmap(iconSizePx, iconSizePx)
-        drawBase(Canvas(bitmap), source, 1f, hasBack = false)
-        return if (shadow) withShadow(bitmap) else bitmap.toDrawable(resources)
-    }
+    fun renderPackArt(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable =
+        render(
+            source,
+            decoration = null,
+            shape = shape,
+            customShape = customShape,
+            glass = this.glass,
+            fillPackArtworkToShape = true
+        )
 
     // Whether the drawable, drawn at the icon's size, is one solid body.
     private fun solid(source: Drawable): Boolean {
@@ -654,7 +493,26 @@ class IconRenderer(context: Context) {
         val pixels = IntArray(size * size)
         picture.getPixels(pixels, 0, size, 0, 0, size, size)
         val box = PictureFrame.disc(pixels, size) ?: return null
-        return filledMask(picture, box, mask, 1f)
+
+        // A circular legacy icon must expand to the selected mask's farthest
+        // point. The mask then crops only the excess outside the chosen shape.
+        val maskPixels = maskPixels(mask, size)
+        val center = size / 2f
+        var farthestSquared = 0f
+        for (index in maskPixels.indices) {
+            if (Color.alpha(maskPixels[index]) <= 8) continue
+            val dx = index % size + 0.5f - center
+            val dy = index / size + 0.5f - center
+            farthestSquared = maxOf(farthestSquared, dx * dx + dy * dy)
+        }
+
+        val sourceDiameter = maxOf(
+            box[BakedBacking.RIGHT] - box[BakedBacking.LEFT] + 1,
+            box[BakedBacking.BOTTOM] - box[BakedBacking.TOP] + 1
+        ).toFloat()
+        val targetDiameter = kotlin.math.sqrt(farthestSquared) * 2f
+        val cover = (targetDiameter / sourceDiameter).coerceAtLeast(1f)
+        return filledMask(picture, box, mask, cover)
     }
 
     // A legacy logo: whole, at the uniform size, on a plate cut to the
@@ -706,54 +564,67 @@ class IconRenderer(context: Context) {
         source: Drawable,
         decoration: IconPackDecoration?,
         shapePath: Path?,
-        glass: IconGlass
+        glass: IconGlass,
+        fillPackArtworkToShape: Boolean
     ): Path? {
-        // Supernova keeps its stable multi-back selection and pack overlays.
-        val back = decoration?.backs?.firstOrNull()?.drawable
-        back?.let {
-            it.setBounds(0, 0, iconSizePx, iconSizePx)
-            it.draw(canvas)
-        }
+        // Apply the selected form to the complete icon-pack composition.
+        // Clipping only app artwork leaves a round iconback visible.
+        val save = canvas.save()
+        try {
+            if (shapePath != null) canvas.clipPath(shapePath)
 
-        val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
-        val glassMask = if (glass != IconGlass.OFF && back == null) {
-            val mask = glassShape(source, shapePath)
-            val bleed = if (source is AdaptiveIconDrawable) {
-                AdaptiveIconDrawable.getExtraInsetFraction()
+            // Match Supernova's iconback ordering: use the first declared back.
+            val back = decoration?.backs?.firstOrNull()?.drawable
+            back?.let {
+                it.setBounds(0, 0, iconSizePx, iconSizePx)
+                it.draw(canvas)
+            }
+
+            val scale = decoration?.scale?.takeIf { it > 0f } ?: 1f
+            val glassMask = if (glass != IconGlass.OFF && back == null) {
+                val mask = glassShape(source, shapePath)
+                // The platform draws its layers at their normal adaptive bleed.
+                val bleed = if (source is AdaptiveIconDrawable) {
+                    AdaptiveIconDrawable.getExtraInsetFraction()
+                } else {
+                    0f
+                }
+                glassPainter.drawIcon(canvas, source, mask, glass, bleed)
+                mask
             } else {
-                0f
+                null
             }
-            glassPainter.drawIcon(canvas, source, mask, glass, bleed)
-            mask
-        } else {
-            null
-        }
 
-        if (glassMask == null && shapePath != null) {
-            val save = canvas.save()
-            try {
-                canvas.clipPath(shapePath)
-                drawShapedBase(canvas, source, packScale, hasBack = back != null)
-            } finally {
-                canvas.restoreToCount(save)
+            if (glassMask == null && shapePath != null) {
+                val artworkFillScale = if (fillPackArtworkToShape && back == null && !containsAdaptiveIcon(source)) {
+                    packArtworkCoverScale(source, shapePath)
+                } else null
+                drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
+            } else if (glassMask == null) {
+                drawBase(canvas, source, scale, hasBack = back != null)
             }
-        } else if (glassMask == null) {
-            drawBase(canvas, source, packScale, hasBack = back != null)
-        }
 
-        decoration?.mask?.let { mask ->
-            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            decoration?.mask?.let { mask ->
+                val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+                }
+                val maskBitmap = drawableToBitmap(mask)
+                canvas.drawBitmap(
+                    maskBitmap,
+                    null,
+                    android.graphics.Rect(0, 0, iconSizePx, iconSizePx),
+                    maskPaint
+                )
             }
-            val maskBitmap = drawableToBitmap(mask)
-            canvas.drawBitmap(maskBitmap, null, android.graphics.Rect(0, 0, iconSizePx, iconSizePx), maskPaint)
-        }
 
-        decoration?.upon?.let { upon ->
-            upon.setBounds(0, 0, iconSizePx, iconSizePx)
-            upon.draw(canvas)
+            decoration?.upon?.let { upon ->
+                upon.setBounds(0, 0, iconSizePx, iconSizePx)
+                upon.draw(canvas)
+            }
+            return glassMask
+        } finally {
+            canvas.restoreToCount(save)
         }
-        return glassMask
     }
 
     // Pick the most common opaque non-white colour for a Legacy plate.
@@ -763,32 +634,192 @@ class IconRenderer(context: Context) {
         val height = bitmap.height
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val counts = HashMap<Int, Int>()
-        val sums = HashMap<Int, IntArray>()
-        for (pixel in pixels) {
-            if (Color.alpha(pixel) < 128) continue
-            val red = Color.red(pixel)
-            val green = Color.green(pixel)
-            val blue = Color.blue(pixel)
-            if (red >= 224 && green >= 224 && blue >= 224 &&
-                maxOf(red, green, blue) - minOf(red, green, blue) <= 24
-            ) continue
-            val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
-            counts[key] = (counts[key] ?: 0) + 1
-            val sum = sums.getOrPut(key) { IntArray(3) }
-            sum[0] += red
-            sum[1] += green
-            sum[2] += blue
+
+        fun dominantColor(includeNearWhite: Boolean): Int? {
+            val counts = HashMap<Int, Long>()
+            val sums = HashMap<Int, LongArray>()
+            for (pixel in pixels) {
+                val alpha = Color.alpha(pixel)
+                if (alpha < 96) continue
+                val red = Color.red(pixel)
+                val green = Color.green(pixel)
+                val blue = Color.blue(pixel)
+                val nearWhite = red >= 224 && green >= 224 && blue >= 224 &&
+                    maxOf(red, green, blue) - minOf(red, green, blue) <= 24
+                if (!includeNearWhite && nearWhite) continue
+
+                val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+                counts[key] = (counts[key] ?: 0L) + alpha.toLong()
+                val sum = sums.getOrPut(key) { LongArray(4) }
+                sum[0] += red.toLong() * alpha
+                sum[1] += green.toLong() * alpha
+                sum[2] += blue.toLong() * alpha
+                sum[3] += alpha.toLong()
+            }
+            val key = counts.maxByOrNull { it.value }?.key ?: return null
+            val sum = sums.getValue(key)
+            val weight = sum[3].coerceAtLeast(1)
+            val darken = 0.78f
+            return Color.rgb(
+                (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
+                (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
+                (sum[2].toFloat() / weight * darken).roundToInt().coerceIn(0, 255)
+            )
         }
-        val dominant = counts.maxByOrNull { it.value }?.key ?: return PLATE_COLOR
-        val count = counts.getValue(dominant)
-        val sum = sums.getValue(dominant)
-        val darken = 0.78f
-        return Color.rgb(
-            (sum[0] / count * darken).roundToInt().coerceIn(0, 255),
-            (sum[1] / count * darken).roundToInt().coerceIn(0, 255),
-            (sum[2] / count * darken).roundToInt().coerceIn(0, 255)
+
+        // Prefer a chromatic dominant colour, but retain white/grey artwork as a valid source.
+        return dominantColor(includeNearWhite = false)
+            ?: dominantColor(includeNearWhite = true)
+            ?: PLATE_COLOR
+    }
+
+    private fun largestInscribedCircleFraction(shape: Path, size: Int): Float {
+        val maskBitmap = createBitmap(size, size)
+        Canvas(maskBitmap).drawPath(
+            shape,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         )
+        val maskPixels = IntArray(size * size)
+        maskBitmap.getPixels(maskPixels, 0, size, 0, 0, size, size)
+
+        val center = size / 2f
+        var low = 0f
+        var high = size / 2f
+        repeat(14) {
+            val radius = (low + high) / 2f
+            val radiusSquared = radius * radius
+            var fits = true
+            loop@ for (y in 0 until size) {
+                val dy = y + 0.5f - center
+                for (x in 0 until size) {
+                    val dx = x + 0.5f - center
+                    if (dx * dx + dy * dy <= radiusSquared &&
+                        Color.alpha(maskPixels[y * size + x]) < 250
+                    ) {
+                        fits = false
+                        break@loop
+                    }
+                }
+            }
+            if (fits) low = radius else high = radius
+        }
+        maskBitmap.recycle()
+        return (low * 2f / size).coerceIn(0.05f, 1f)
+    }
+
+    private fun packArtworkCoverScale(source: Drawable, shape: Path): Float {
+        val size = iconSizePx
+        val sourceBitmap = createBitmap(size, size)
+        val oldBounds = Rect(source.bounds)
+        try {
+            source.setBounds(0, 0, size, size)
+            source.draw(Canvas(sourceBitmap))
+        } finally {
+            source.bounds = oldBounds
+        }
+
+        val pixels = IntArray(size * size)
+        sourceBitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+        val outside = BooleanArray(size * size)
+        val queue = IntArray(size * size)
+        var head = 0
+        var tail = 0
+        fun add(index: Int) {
+            if (!outside[index] && Color.alpha(pixels[index]) <= 8) {
+                outside[index] = true
+                queue[tail++] = index
+            }
+        }
+        for (x in 0 until size) {
+            add(x)
+            add((size - 1) * size + x)
+        }
+        for (y in 0 until size) {
+            add(y * size)
+            add(y * size + size - 1)
+        }
+        while (head < tail) {
+            val index = queue[head++]
+            val x = index % size
+            val y = index / size
+            if (x > 0) add(index - 1)
+            if (x + 1 < size) add(index + 1)
+            if (y > 0) add(index - size)
+            if (y + 1 < size) add(index + size)
+        }
+        sourceBitmap.recycle()
+        if (tail == 0) return LEGACY_SHAPE_FILL
+
+        val shapeBitmap = createBitmap(size, size)
+        Canvas(shapeBitmap).drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val shapePixels = IntArray(size * size)
+        shapeBitmap.getPixels(shapePixels, 0, size, 0, 0, size, size)
+        shapeBitmap.recycle()
+
+        fun covers(scale: Float): Boolean {
+            val center = size / 2f
+            for (y in 0 until size) {
+                for (x in 0 until size) {
+                    if (Color.alpha(shapePixels[y * size + x]) <= 8) continue
+                    val sx = ((x + 0.5f - center) / scale + center).toInt()
+                    val sy = ((y + 0.5f - center) / scale + center).toInt()
+                    if (sx !in 0 until size || sy !in 0 until size || outside[sy * size + sx]) return false
+                }
+            }
+            return true
+        }
+
+        if (covers(1f)) return 1f
+        var low = 1f
+        var high = 3f
+        if (!covers(high)) return high
+        repeat(16) {
+            val middle = (low + high) / 2f
+            if (covers(middle)) high = middle else low = middle
+        }
+        return high
+    }
+
+    private fun iconBackCoverScale(back: Bitmap, shape: Path, size: Int): Float {
+        val shapeBitmap = createBitmap(size, size)
+        Canvas(shapeBitmap).drawPath(
+            shape,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        )
+        val testBitmap = createBitmap(size, size)
+        val testCanvas = Canvas(testBitmap)
+        val shapePixels = IntArray(size * size)
+        val backPixels = IntArray(size * size)
+        shapeBitmap.getPixels(shapePixels, 0, size, 0, 0, size, size)
+        var scale = 1f
+        while (scale <= 3f) {
+            testBitmap.eraseColor(Color.TRANSPARENT)
+            val drawnSize = size * scale
+            val offset = (size - drawnSize) / 2f
+            testCanvas.drawBitmap(
+                back,
+                null,
+                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+            testBitmap.getPixels(backPixels, 0, size, 0, 0, size, size)
+            var covered = true
+            for (index in shapePixels.indices) {
+                if (Color.alpha(shapePixels[index]) > 8 && Color.alpha(backPixels[index]) < 8) {
+                    covered = false
+                    break
+                }
+            }
+            if (covered) {
+                shapeBitmap.recycle()
+                testBitmap.recycle()
+                return scale
+            }
+            scale += 0.05f
+        }
+        shapeBitmap.recycle()
+        testBitmap.recycle()
+        return 3f
     }
 
     // A neutral plate - rounded, or cut to a chosen shape - with the icon
@@ -911,21 +942,17 @@ class IconRenderer(context: Context) {
         source.draw(canvas)
     }
 
-    private fun drawShapedBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean) {
-        if (source is AdaptiveIconDrawable) {
-            // Draw adaptive layers directly so the selected shape replaces the platform mask.
-            val bleed = (iconSizePx * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
-            val bounds = android.graphics.Rect(-bleed, -bleed, iconSizePx + bleed, iconSizePx + bleed)
-            val background = source.background
-            val foreground = source.foreground
-            val previousBackgroundBounds = background?.let { android.graphics.Rect(it.bounds) }
-            val previousForegroundBounds = foreground?.let { android.graphics.Rect(it.bounds) }
+    private fun drawShapedBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean, fillScale: Float? = null) {
+        if (containsAdaptiveIcon(source)) {
+            val fraction = if (hasBack) packScale.coerceIn(0.3f, 1f) else LEGACY_SHAPE_FILL
+            val drawnSize = (iconSizePx * fraction).roundToInt()
+            val offset = (iconSizePx - drawnSize) / 2
+            val oldBounds = Rect(source.bounds)
             try {
-                background?.let { it.bounds = bounds; it.draw(canvas) }
-                foreground?.let { it.bounds = bounds; it.draw(canvas) }
+                source.setBounds(offset, offset, offset + drawnSize, offset + drawnSize)
+                drawDrawableWithoutAdaptiveMask(canvas, source)
             } finally {
-                if (background != null && previousBackgroundBounds != null) background.bounds = previousBackgroundBounds
-                if (foreground != null && previousForegroundBounds != null) foreground.bounds = previousForegroundBounds
+                source.bounds = oldBounds
             }
             return
         }
@@ -933,11 +960,15 @@ class IconRenderer(context: Context) {
             drawBase(canvas, source, packScale, hasBack = true)
             return
         }
-        // Legacy artwork fills the selected shape like IconViewer.
-        val drawnSize = (iconSizePx * LEGACY_SHAPE_FILL).roundToInt()
+        val drawnSize = (iconSizePx * (fillScale ?: LEGACY_SHAPE_FILL)).roundToInt()
         val offset = (iconSizePx - drawnSize) / 2
-        source.setBounds(offset, offset, offset + drawnSize, offset + drawnSize)
-        source.draw(canvas)
+        val oldBounds = Rect(source.bounds)
+        try {
+            source.setBounds(offset, offset, offset + drawnSize, offset + drawnSize)
+            source.draw(canvas)
+        } finally {
+            source.bounds = oldBounds
+        }
     }
 
     // The pack ships one mask used by every icon; rasterize it once instead
@@ -957,6 +988,53 @@ class IconRenderer(context: Context) {
         return bitmap
     }
 
+    private fun drawAdaptiveLayers(canvas: Canvas, source: AdaptiveIconDrawable, bounds: Rect) {
+        val bleed = (maxOf(bounds.width(), bounds.height()) *
+            AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+        val layerBounds = Rect(
+            bounds.left - bleed,
+            bounds.top - bleed,
+            bounds.right + bleed,
+            bounds.bottom + bleed
+        )
+        val background = source.background
+        val foreground = source.foreground
+        val previousBackgroundBounds = background?.let { Rect(it.bounds) }
+        val previousForegroundBounds = foreground?.let { Rect(it.bounds) }
+        try {
+            background?.let { it.bounds = layerBounds; it.draw(canvas) }
+            foreground?.let { it.bounds = layerBounds; it.draw(canvas) }
+        } finally {
+            if (background != null && previousBackgroundBounds != null) background.bounds = previousBackgroundBounds
+            if (foreground != null && previousForegroundBounds != null) foreground.bounds = previousForegroundBounds
+        }
+    }
+
+    private fun drawDrawableWithoutAdaptiveMask(canvas: Canvas, drawable: Drawable) {
+        when (drawable) {
+            is AdaptiveIconDrawable -> drawAdaptiveLayers(canvas, drawable, Rect(drawable.bounds))
+            is DrawableWrapper -> drawable.drawable?.let {
+                drawDrawableWithoutAdaptiveMask(canvas, it)
+            } ?: drawable.draw(canvas)
+            is LayerDrawable -> {
+                for (index in 0 until drawable.numberOfLayers) {
+                    drawDrawableWithoutAdaptiveMask(canvas, drawable.getDrawable(index))
+                }
+            }
+            else -> drawable.draw(canvas)
+        }
+    }
+
+    private fun containsAdaptiveIcon(drawable: Drawable): Boolean =
+        when (drawable) {
+            is AdaptiveIconDrawable -> true
+            is DrawableWrapper -> drawable.drawable?.let(::containsAdaptiveIcon) == true
+            is LayerDrawable -> (0 until drawable.numberOfLayers).any {
+                containsAdaptiveIcon(drawable.getDrawable(it))
+            }
+            else -> false
+        }
+
     companion object {
         // The pixels behind a rendered icon, for code that reads them (cache
         // accounting, the dominant color); null for anything else.
@@ -964,6 +1042,7 @@ class IconRenderer(context: Context) {
             (icon as? BitmapDrawable)?.bitmap ?: (icon as? ShadowedIconDrawable)?.bitmap
 
         private const val LEGACY_FILE_CROP_PX = 2
+        private const val PACK_CIRCLE_CONTENT = 0.72f
         private const val ICON_SIZE_DP = 48f
         private const val LEGACY_INSET_FRACTION = 0.04f
         private const val LEGACY_SHAPE_FILL = 1.18f

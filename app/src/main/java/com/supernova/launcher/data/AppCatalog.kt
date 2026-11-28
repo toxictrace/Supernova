@@ -316,7 +316,7 @@ class AppCatalog(
             ?.let { calendar ->
                 runLogged("render calendar icon") {
                     val shape = shapeFor(override)
-                    iconRenderer.renderPackArt(calendar, shape, customShapeSpec)
+                    iconRenderer.render(calendar, shape = shape, customShape = customShapeSpec, glass = iconRenderer.glass, fillPackArtworkToShape = true)
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -406,22 +406,21 @@ class AppCatalog(
         }
 
         // ORIGINAL is the app's own icon, glass and all left off.
-        val glass = if (variant == "ORIGINAL" || finishedArt) IconGlass.OFF else iconRenderer.glass
+        val glass = if (variant == "ORIGINAL") IconGlass.OFF else iconRenderer.glass
         return runLogged("render icon") {
             val rendered = if (missingPackIcon) {
-                iconRenderer.renderMissingPackIcon(
+                iconRenderer.renderPackIcon(
                     source,
+                    decoration?.copy(mask = null, upon = null),
                     effectiveShape,
                     customShapeSpec,
-                    decoration?.backs.orEmpty(),
-                    decoration?.mask,
-                    decoration?.upon
+                    glass
                 )
             } else {
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
-                    finishedArt -> iconRenderer.renderPackArt(source, effectiveShape, customShapeSpec)
+                    finishedArt -> iconRenderer.render(source, shape = effectiveShape, customShape = customShapeSpec, glass = glass, fillPackArtworkToShape = true)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
                 }
             }
