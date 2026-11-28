@@ -54,6 +54,7 @@ import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.view.drawToBitmap
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import com.supernova.launcher.ui.DragPayload
 import com.supernova.launcher.ui.LiveDragController
@@ -557,11 +558,14 @@ class LauncherActivity :
     private fun addExportPngRow(menu: SupernovaPopupMenu, view: View, name: String) {
         if (!viewModel.state.value.prefs.labsExportPng) return
         menu.addRow(getString(R.string.export_png), R.drawable.ic_menu_export) {
-            viewModel.pendingExportPng = runLogged("draw icon for PNG export") {
-                view.drawToBitmap()
-            }.getOrNull() ?: return@addRow
-            val file = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "supernova" }
-            exportPngLauncher.launch("$file.png")
+            view.doOnLayout { laidOutView ->
+                if (laidOutView.width <= 0 || laidOutView.height <= 0) return@doOnLayout
+                viewModel.pendingExportPng = runLogged("draw icon for PNG export") {
+                    laidOutView.drawToBitmap()
+                }.getOrNull() ?: return@doOnLayout
+                val file = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "supernova" }
+                exportPngLauncher.launch("$file.png")
+            }
         }
     }
 
