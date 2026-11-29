@@ -262,7 +262,10 @@ class DrawerController(
     private fun discardTabSnapshot() {
         pendingTabSnapshot?.first?.recycle()
         pendingTabSnapshot = null
-        tabSnapshotView?.let { binding.drawerListContainer.removeView(it) }
+        tabSnapshotView?.let {
+            binding.drawerListContainer.removeView(it)
+            it.setImageDrawable(null)
+        }
         tabSnapshotView = null
         tabSnapshotBitmap?.takeIf { !it.isRecycled }?.recycle()
         tabSnapshotBitmap = null
@@ -276,11 +279,19 @@ class DrawerController(
         if (body.width <= 0 || body.height <= 0) return
 
         val offset = body.translationX
+        val scroller = binding.drawerFastScroller
+        val bubble = binding.drawerFastScrollBubble
+        val scrollerAlpha = scroller.alpha
+        val bubbleAlpha = bubble.alpha
         body.translationX = 0f
+        scroller.alpha = 0f
+        bubble.alpha = 0f
         val bitmap = android.graphics.Bitmap.createBitmap(
             body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
         )
         body.draw(android.graphics.Canvas(bitmap))
+        scroller.alpha = scrollerAlpha
+        bubble.alpha = bubbleAlpha
         body.translationX = offset
         pendingTabSnapshot = bitmap to (offset / body.width)
     }
