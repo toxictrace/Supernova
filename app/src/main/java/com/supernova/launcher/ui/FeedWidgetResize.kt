@@ -107,6 +107,10 @@ class FeedWidgetResize(
         // The frame covers the pane exactly, so the pane's coordinates
         // are its own.
         pane.offsetDescendantRectToMyCoords(widget, bounds)
+        // The overlay is a MATCH_PARENT child of the padded pane. Convert
+        // pane coordinates into this view's local coordinates before drawing
+        // and hit-testing, otherwise the frame is shifted by the system inset.
+        pane.offsetRectIntoDescendantCoords(this, bounds)
         return true
     }
 
