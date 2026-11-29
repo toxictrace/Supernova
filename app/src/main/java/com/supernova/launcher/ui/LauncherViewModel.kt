@@ -412,10 +412,9 @@ class LauncherViewModel(
             it.container == ContainerType.DOCK ||
                 (it.container == ContainerType.WORKSPACE && it.page == model.defaultPage)
         }
-        val folderIds = front.filter { it.itemType == ItemType.FOLDER }.map { it.id }.toSet()
-        val members = model.items.filter {
-            it.container == ContainerType.FOLDER && it.folderId in folderIds
-        }
+        // Include descendants: nested folder previews draw their own members.
+        val members = front.filter { it.itemType == ItemType.FOLDER }
+            .flatMap { com.supernova.launcher.data.NestedFolders.contents(model.items, it.id) }
         return (front + members).mapNotNull { item ->
             val pkg = item.packageName ?: return@mapNotNull null
             val cls = item.className ?: return@mapNotNull null
@@ -704,6 +703,14 @@ class LauncherViewModel(
     fun folderMembers(folderId: String): List<LauncherItem> {
         return state.value.model.items.filter { it.container == ContainerType.FOLDER && it.folderId == folderId }.sortedBy { it.rank }
     }
+
+    // Everything inside a folder, including nested folders and their members.
+    fun folderContents(folderId: String): List<LauncherItem> =
+        com.supernova.launcher.data.NestedFolders.contents(state.value.model.items, folderId)
+
+    // Apps and shortcuts at any depth. Folder badges count these leaves only.
+    fun folderLeaves(folderId: String): List<LauncherItem> =
+        com.supernova.launcher.data.NestedFolders.leaves(state.value.model.items, folderId)
 
     // The app a swipe-to-open folder's tap launches: the first one its window
     // shows.

@@ -4436,6 +4436,36 @@ class LauncherActivity :
         }
     }
 
+    // A nested folder opens in the same card position.
+    private fun openFolderMember(anchor: View, member: LauncherItem, closeCard: () -> Unit) {
+        if (member.itemType == ItemType.FOLDER) {
+            closeCard()
+            showFolderPopup(anchor, member)
+        } else {
+            if (viewModel.state.value.prefs.folderCloseOnLaunch) closeCard()
+            launchItem(member)
+        }
+    }
+
+    // Folder tiles use their own icon preview and the unread count of all leaves.
+    private fun drawFolderTiles(adapter: FolderMemberAdapter) {
+        adapter.decorateIcon = { icon, member ->
+            if (member.itemType == ItemType.FOLDER) {
+                val count = if (icon != null) itemIcons.folderBadgeCount(member) else 0
+                if (icon != null && count > 0) itemIcons.badgeDrawable(icon, count) else icon
+            } else {
+                itemIcons.withBadge(icon, member.packageName, member.className, member.userSerial)
+            }
+        }
+        adapter.shortcutIcon = { member ->
+            when (member.itemType) {
+                ItemType.SHORTCUT -> itemIcons.intentItemIcon(member)
+                ItemType.FOLDER -> itemIcons.folderPreviewDrawable(member)
+                else -> null
+            }
+        }
+    }
+
     private fun showFolderPopup(anchor: View, folder: LauncherItem) {
         var folderAdapter: FolderMemberAdapter? = null
         var popup: android.widget.PopupWindow? = null
@@ -4464,10 +4494,7 @@ class LauncherActivity :
             showLabels = folderPrefs.folderLabels,
             labelPrefs = folderPrefs,
             iconScale = if (folderPrefs.folderMatchDesktop) folderPrefs.iconScale else folderPrefs.folderIconScale,
-            onClick = {
-                if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
-                launchItem(it)
-            },
+            onClick = { openFolderMember(anchor, it) { popup?.dismiss() } },
             // An app in a home folder is a home icon like any other: its
             // menu while the finger is held, and a drag once it moves - to
             // another place in the folder, or out past the card's edge onto
@@ -4485,16 +4512,13 @@ class LauncherActivity :
                 reorder?.let(drag::armWindowDrag)
             }
         )
-        adapter.decorateIcon = { icon, member ->
-            itemIcons.withBadge(icon, member.packageName, member.className, member.userSerial)
-        }
-        adapter.shortcutIcon = { member ->
-            member.takeIf { it.itemType == ItemType.SHORTCUT }?.let(itemIcons::intentItemIcon)
-        }
-        // An app's swipes work in the open folder too, as on the home screen.
+        drawFolderTiles(adapter)
+        // Apps and shortcuts swipe normally. Nested folders open on tap.
         adapter.attachSwipe = { tile, member ->
-            attachIconSwipe(tile, member) {
-                if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
+            if (member.itemType != ItemType.FOLDER) {
+                attachIconSwipe(tile, member) {
+                    if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
+                }
             }
         }
         folderAdapter = adapter
