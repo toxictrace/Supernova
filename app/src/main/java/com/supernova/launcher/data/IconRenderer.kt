@@ -108,8 +108,7 @@ class IconRenderer(context: Context) {
         // Only raw legacy icons need it: adaptive icons and pack plates are
         // already uniform, and shaped rendering deliberately overfills.
         val isRawLegacy = shapePath == null &&
-            decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable &&
-            !fillPackArtworkToShape
+            decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable
         val shouldNormalize = reshapeLegacy != ReshapeLegacy.OFF && isRawLegacy
         // The pane's outline, when there is one: the shadow keeps clear of it.
         val glassMask = drawSource(canvas, source, decoration, shapePath, glass, fillPackArtworkToShape)
@@ -131,6 +130,7 @@ class IconRenderer(context: Context) {
     ): Drawable {
         val size = iconSizePx
         // Render the app artwork without Android's adaptive mask.
+        // The circular crop below is the only mask applied to this artwork.
         val sourceBitmap = createBitmap(size, size)
         val sourceCanvas = Canvas(sourceBitmap)
         if (source is AdaptiveIconDrawable) {
@@ -157,75 +157,92 @@ class IconRenderer(context: Context) {
             }
         }
 
-        // The generated plate follows the dominant colour of the app artwork.
         val plateColor = legacyPlateColor(sourceBitmap)
+        val platePath = shape.pathFor(size.toFloat(), customShape)
+            ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
         val output = createBitmap(size, size)
         val canvas = Canvas(output)
-        canvas.drawColor(plateColor)
 
-        // Choose the pack background closest to the generated artwork's colour.
-        val back = decoration?.backs?.minByOrNull { candidate ->
-            candidate.color?.let { color ->
-                val red = Color.red(color) - Color.red(plateColor)
-                val green = Color.green(color) - Color.green(plateColor)
-                val blue = Color.blue(color) - Color.blue(plateColor)
-                red * red + green * green + blue * blue
-            } ?: Int.MAX_VALUE
-        }
-        back?.drawable?.let { drawable ->
+        // The selected shape clips only the icon-pack background.
+        // The dominant-color plate remains visible through its texture.
+        canvas.drawPath(
+            platePath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
+        )
+
+        decoration?.backs?.firstOrNull()?.drawable?.let { back ->
             val backBitmap = createBitmap(size, size)
-            val oldBounds = Rect(drawable.bounds)
+            val oldBounds = Rect(back.bounds)
             try {
-                drawable.setBounds(0, 0, size, size)
-                drawable.draw(Canvas(backBitmap))
+                back.setBounds(0, 0, size, size)
+                back.draw(Canvas(backBitmap))
             } finally {
-                drawable.bounds = oldBounds
+                back.bounds = oldBounds
             }
+
+            val coverScale = iconBackCoverScale(backBitmap, platePath, size)
+            val drawnSize = size * coverScale
+            val offset = (size - drawnSize) / 2f
+            canvas.save()
+            canvas.clipPath(platePath)
             canvas.drawBitmap(
                 backBitmap,
                 null,
-                Rect(0, 0, size, size),
+                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 }
             )
+            canvas.restore()
             backBitmap.recycle()
         }
 
         val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
-        val drawnSize = size * packScale.coerceIn(0.05f, 1f)
-        val offset = (size - drawnSize) / 2f
-        canvas.drawBitmap(
+        val shapeCircleFraction = largestInscribedCircleFraction(platePath, size)
+        val circleFraction = minOf(
+            PACK_CIRCLE_CONTENT,
+            packScale.coerceIn(0.05f, 1f),
+            shapeCircleFraction
+        )
+        val circleRadius = size * circleFraction / 2f
+        val circlePath = Path().apply {
+            addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
+        }
+        val artworkCanvas = Canvas(output)
+        val inset = (size - size * circleFraction) / 2f
+        artworkCanvas.save()
+        artworkCanvas.clipPath(circlePath)
+        artworkCanvas.drawBitmap(
             sourceBitmap,
             null,
-            RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+            RectF(inset, inset, size - inset, size - inset),
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         )
+        artworkCanvas.restore()
 
         if (glass != IconGlass.OFF) {
-            glassPainter.drawPane(canvas, glass, plateColor, size, size)
-        }
-
-        // The pack's mask, not Android's circular fallback, defines the icon shape.
-        decoration?.mask?.let { mask ->
-            val maskBitmap = drawableToBitmap(mask)
-            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
-            }
-            canvas.drawBitmap(maskBitmap, null, Rect(0, 0, size, size), maskPaint)
+            artworkCanvas.save()
+            artworkCanvas.clipPath(circlePath)
+            glassPainter.drawPane(artworkCanvas, glass, plateColor, size, size)
+            artworkCanvas.restore()
+            glassPainter.drawEdge(artworkCanvas, circlePath, glass, size, size)
         }
 
         decoration?.upon?.let { upon ->
             val oldBounds = Rect(upon.bounds)
+            artworkCanvas.save()
+            artworkCanvas.clipPath(platePath)
             try {
                 upon.setBounds(0, 0, size, size)
-                upon.draw(canvas)
+                upon.draw(artworkCanvas)
             } finally {
                 upon.bounds = oldBounds
+                artworkCanvas.restore()
             }
         }
 
         sourceBitmap.recycle()
-        return if (shadow) withShadow(output) else output.toDrawable(resources)
+        return if (shadow) withShadow(output, platePath) else output.toDrawable(resources)
     }
+
 
     // A picture an app made for its shortcut (a contact's photo) that fills
     // its frame: drawn whole across the icon's shape - the chosen one, or
@@ -585,13 +602,7 @@ class IconRenderer(context: Context) {
                 } else null
                 drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
             } else if (glassMask == null) {
-                drawBase(
-                    canvas,
-                    source,
-                    scale,
-                    hasBack = back != null,
-                    fillPackArtworkToShape = fillPackArtworkToShape
-                )
+                drawBase(canvas, source, scale, hasBack = back != null)
             }
 
             decoration?.mask?.let { mask ->
@@ -617,38 +628,50 @@ class IconRenderer(context: Context) {
         }
     }
 
-    // Pick the dominant opaque colour, including neutral artwork, for a generated plate.
+    // Pick the most common opaque non-white colour for a Legacy plate.
+    // Quantized buckets combine nearby shades instead of counting RGB noise.
     private fun legacyPlateColor(bitmap: Bitmap): Int {
         val width = bitmap.width
         val height = bitmap.height
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val counts = HashMap<Int, Long>()
-        val sums = HashMap<Int, LongArray>()
-        for (pixel in pixels) {
-            val alpha = Color.alpha(pixel)
-            if (alpha < 96) continue
-            val red = Color.red(pixel)
-            val green = Color.green(pixel)
-            val blue = Color.blue(pixel)
-            val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
-            counts[key] = (counts[key] ?: 0L) + alpha.toLong()
-            val sum = sums.getOrPut(key) { LongArray(4) }
-            sum[0] += red.toLong() * alpha
-            sum[1] += green.toLong() * alpha
-            sum[2] += blue.toLong() * alpha
-            sum[3] += alpha.toLong()
+
+        fun dominantColor(includeNearWhite: Boolean): Int? {
+            val counts = HashMap<Int, Long>()
+            val sums = HashMap<Int, LongArray>()
+            for (pixel in pixels) {
+                val alpha = Color.alpha(pixel)
+                if (alpha < 96) continue
+                val red = Color.red(pixel)
+                val green = Color.green(pixel)
+                val blue = Color.blue(pixel)
+                val nearWhite = red >= 224 && green >= 224 && blue >= 224 &&
+                    maxOf(red, green, blue) - minOf(red, green, blue) <= 24
+                if (!includeNearWhite && nearWhite) continue
+
+                val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+                counts[key] = (counts[key] ?: 0L) + alpha.toLong()
+                val sum = sums.getOrPut(key) { LongArray(4) }
+                sum[0] += red.toLong() * alpha
+                sum[1] += green.toLong() * alpha
+                sum[2] += blue.toLong() * alpha
+                sum[3] += alpha.toLong()
+            }
+            val key = counts.maxByOrNull { it.value }?.key ?: return null
+            val sum = sums.getValue(key)
+            val weight = sum[3].coerceAtLeast(1)
+            val darken = 0.78f
+            return Color.rgb(
+                (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
+                (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
+                (sum[2].toFloat() / weight * darken).roundToInt().coerceIn(0, 255)
+            )
         }
-        val key = counts.maxByOrNull { it.value }?.key ?: return PLATE_COLOR
-        val sum = sums.getValue(key)
-        val weight = sum[3].coerceAtLeast(1)
-        // A small 10% reduction keeps the plate recognizably tied to the artwork.
-        val darken = 0.90f
-        return Color.rgb(
-            (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
-            (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
-            (sum[2].toFloat() / weight * darken).roundToInt().coerceIn(0, 255)
-        )
+
+        // Prefer a chromatic dominant colour, but retain white/grey artwork as a valid source.
+        return dominantColor(includeNearWhite = false)
+            ?: dominantColor(includeNearWhite = true)
+            ?: PLATE_COLOR
     }
 
     private fun largestInscribedCircleFraction(shape: Path, size: Int): Float {
@@ -907,18 +930,11 @@ class IconRenderer(context: Context) {
         return output
     }
 
-    private fun drawBase(
-        canvas: Canvas,
-        source: Drawable,
-        packScale: Float,
-        hasBack: Boolean,
-        fillPackArtworkToShape: Boolean = false
-    ) {
-        // Finished pack artwork keeps its authored footprint; Normalize icon size
-        // applies only to raw app icons and must not shrink a matched pack icon.
+    private fun drawBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean) {
+        // IconViewer sizing, with Supernova's Normalize icon size preference.
         val fraction = when {
             hasBack -> packScale.coerceIn(0.3f, 1f)
-            fillPackArtworkToShape || source is AdaptiveIconDrawable -> 1f
+            source is AdaptiveIconDrawable -> 1f
             else -> asIsFraction(source)
         }
         val drawnSize = (iconSizePx * fraction).roundToInt()
