@@ -1,4 +1,6 @@
 package com.supernova.launcher.ui
+import com.supernova.launcher.R
+import android.view.ViewGroup
 
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -471,7 +473,7 @@ class FeedController(
 
     // Resize a featured widget in the feed by dragging either horizontal edge.
     fun startResize(card: FeedCard, row: View) {
-        if (card.featuredType != com.supernova.launcher.feed.FeaturedType.WIDGET || card.appWidgetId == null) return
+        if (com.supernova.launcher.feed.FeaturedType.fromName(card.featuredType) != com.supernova.launcher.feed.FeaturedType.WIDGET || card.appWidgetId == null) return
         val pane = ui ?: return
         endResize()
         val container = row.findViewById<ViewGroup>(R.id.customFeatured) ?: return

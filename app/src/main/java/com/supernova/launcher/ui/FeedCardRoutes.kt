@@ -135,7 +135,7 @@ class FeedCardRoutes(
     private fun showCardMenu(card: FeedCard, anchor: View, onResize: ((FeedCard, View) -> Unit)?) {
         val entries = buildList<Pair<Int, () -> Unit>> {
             add(R.string.card_menu_edit to { edit(card) })
-            if (card.featuredType == FeaturedType.WIDGET && card.appWidgetId != null && onResize != null) {
+            if (FeaturedType.fromName(card.featuredType) == FeaturedType.WIDGET && card.appWidgetId != null && onResize != null) {
                 add(R.string.card_menu_resize to { onResize(card, anchor) })
             }
             add(
