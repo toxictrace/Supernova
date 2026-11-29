@@ -381,8 +381,16 @@ class DrawerController(
             incomingPages.forEach {
                 PageTransformers.resetTransforms(it)
                 it.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                // Match ViewPager2: prepare the incoming page before the
+                // transition starts, so its first visible frame is ready.
+                PageTransformers.applyEffect(it, effect, direction.toFloat())
+                it.translationX += direction * width
+                it.buildLayer()
             }
             outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            PageTransformers.applyEffect(outgoing, effect, oldStart)
+            outgoing.translationX += oldStart * width
+            outgoing.buildLayer()
             showFastScroller(false)
     
             val animator = android.animation.ValueAnimator.ofFloat(0f, 1f)
@@ -434,7 +442,15 @@ class DrawerController(
                 }
             })
             tabTransitionAnimator = animator
-            animator.start()
+            // Let the prepared page complete one draw before advancing the
+            // animator. Starting inside pre-draw skipped its first rendered frame.
+            body.postOnAnimation {
+                if (tabTransitionAnimator === animator && tabSnapshotView === outgoing &&
+                    body.isAttachedToWindow
+                ) {
+                    animator.start()
+                }
+            }
     
         }
     }
