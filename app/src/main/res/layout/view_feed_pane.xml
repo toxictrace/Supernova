@@ -6,15 +6,20 @@
      open drawer still wins. Its background is a wallpaper dim, set by the
      controller, and the desktop fades out under it as it comes in - the
      feed page shows dimmed wallpaper, never the home screen. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/feedPane"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clickable="true"
     android:elevation="10dp"
     android:focusable="true"
-    android:orientation="vertical"
     android:visibility="gone">
+
+    <!-- Feed content and resize controls are siblings in this FrameLayout. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
     <!-- Header: the search pill alone. Add card and Feed settings sit at
          the end of the list (item_feed_add); with the pill off there is no
@@ -34,6 +39,7 @@
             android:layout_height="48dp"
             android:layout_weight="1" />
     </LinearLayout>
+</FrameLayout>
 
     <com.supernova.launcher.ui.FeedRecyclerView
         android:id="@+id/feedRecycler"
