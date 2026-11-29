@@ -131,7 +131,7 @@ class IconRenderer(context: Context) {
     ): Drawable {
         val size = iconSizePx
         // Render the app artwork without Android's adaptive mask.
-        // The circular crop below is the only mask applied to this artwork.
+        // The selected launcher shape clips the artwork below.
         val sourceBitmap = createBitmap(size, size)
         val sourceCanvas = Canvas(sourceBitmap)
         if (source is AdaptiveIconDrawable) {
@@ -158,18 +158,8 @@ class IconRenderer(context: Context) {
             }
         }
 
-        // For adaptive app icons, the background layer represents the plate.
-        // Exclude the foreground artwork so its logo cannot skew the plate colour.
-        val adaptiveBackground = (source as? AdaptiveIconDrawable)?.let(::adaptiveBackgroundBitmap)
-        val plateColor = if (adaptiveBackground != null) {
-            try {
-                legacyPlateColor(adaptiveBackground)
-            } finally {
-                adaptiveBackground.recycle()
-            }
-        } else {
-            legacyPlateColor(sourceBitmap)
-        }
+        // Use the visible composition: both background and foreground contribute to its dominant colour.
+        val plateColor = legacyPlateColor(sourceBitmap)
         val platePath = shape.pathFor(size.toFloat(), customShape)
             ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
         val output = createBitmap(size, size)
@@ -207,35 +197,23 @@ class IconRenderer(context: Context) {
             backBitmap.recycle()
         }
 
-        val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
-        val shapeCircleFraction = largestInscribedCircleFraction(platePath, size)
-        val circleFraction = minOf(
-            PACK_CIRCLE_CONTENT,
-            packScale.coerceIn(0.05f, 1f),
-            shapeCircleFraction
-        )
-        val circleRadius = size * circleFraction / 2f
-        val circlePath = Path().apply {
-            addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
-        }
         val artworkCanvas = Canvas(output)
-        val inset = (size - size * circleFraction) / 2f
         artworkCanvas.save()
-        artworkCanvas.clipPath(circlePath)
+        artworkCanvas.clipPath(platePath)
         artworkCanvas.drawBitmap(
             sourceBitmap,
             null,
-            RectF(inset, inset, size - inset, size - inset),
+            RectF(0f, 0f, size.toFloat(), size.toFloat()),
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         )
         artworkCanvas.restore()
 
         if (glass != IconGlass.OFF) {
             artworkCanvas.save()
-            artworkCanvas.clipPath(circlePath)
+            artworkCanvas.clipPath(platePath)
             glassPainter.drawPane(artworkCanvas, glass, plateColor, size, size)
             artworkCanvas.restore()
-            glassPainter.drawEdge(artworkCanvas, circlePath, glass, size, size)
+            glassPainter.drawEdge(artworkCanvas, platePath, glass, size, size)
         }
 
         decoration?.upon?.let { upon ->
@@ -646,8 +624,7 @@ class IconRenderer(context: Context) {
         }
     }
 
-    // Pick the most common opaque chromatic colour for a Legacy plate.
-    // Neutral black, white and grey artwork uses the neutral default plate.
+    // Pick the dominant opaque colour, including neutral artwork, for a generated plate.
     private fun legacyPlateColor(bitmap: Bitmap): Int {
         val width = bitmap.width
         val height = bitmap.height
@@ -661,9 +638,6 @@ class IconRenderer(context: Context) {
             val red = Color.red(pixel)
             val green = Color.green(pixel)
             val blue = Color.blue(pixel)
-            // Ignore neutral pixels so monochrome artwork cannot tint the plate.
-            if (maxOf(red, green, blue) - minOf(red, green, blue) < 24) continue
-
             val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
             counts[key] = (counts[key] ?: 0L) + alpha.toLong()
             val sum = sums.getOrPut(key) { LongArray(4) }
@@ -675,7 +649,8 @@ class IconRenderer(context: Context) {
         val key = counts.maxByOrNull { it.value }?.key ?: return PLATE_COLOR
         val sum = sums.getValue(key)
         val weight = sum[3].coerceAtLeast(1)
-        val darken = 0.78f
+        // A small 10% reduction keeps the plate recognizably tied to the artwork.
+        val darken = 0.90f
         return Color.rgb(
             (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
             (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
