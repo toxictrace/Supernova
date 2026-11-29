@@ -1516,10 +1516,12 @@ class LauncherRepository(private val context: Context) {
             // the dragged item's page and cell; a dock or folder item's are
             // left over from long ago and may overlap or no longer exist.
             if (swapTarget != null && moving.container == ContainerType.FOLDER &&
-                !(moving.folderId?.let { NestedFolders.canHold(current.items, it, swapTarget) } ?: false)
+                !(moving.folderId?.let { folderId ->
+                    NestedFolders.canHold(current.items, folderId, swapTarget) &&
+                        NestedFolders.contents(current.items, swapTarget.id).isNotEmpty()
+                } ?: false)
             ) {
-                // The slot's folder can't go where the item came from (into
-                // itself): leave both where they are.
+                // A folder cannot be nested when it is empty or would create a cycle.
                 return current
             }
             val moved = current.copy(
