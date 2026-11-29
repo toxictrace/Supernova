@@ -350,6 +350,11 @@ class DrawerController(
 
         val bitmap = snapshot.first
         val width = body.width
+        // A successful swipe leaves the drawer container in a hardware layer.
+        // Its cached contents still represent the dragged page, so disable
+        // that layer before drawing the newly submitted tab into a bitmap.
+        body.setLayerType(View.LAYER_TYPE_NONE, null)
+        body.invalidate()
         PageTransformers.resetTransforms(body)
         body.translationX = 0f
         val oldStart = drag?.let {
