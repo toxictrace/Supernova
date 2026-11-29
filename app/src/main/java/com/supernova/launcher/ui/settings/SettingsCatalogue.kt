@@ -888,17 +888,18 @@ object SettingsCatalogue {
                     },
                     look = SettingItem.RowLook(end = 0)
                 ).hiddenWhen { needsOn(R.string.drawer_frequent_row, !it.drawerFrequentRow) }.nested(),
-                // Horizontal Scroll group: paged style only.
+                // Infinite scrolling is only used by the paged drawer.
                 SettingItem.Toggle(
                     R.string.drawer_infinite_scroll,
                     get = { it.drawerInfiniteScroll },
                     set = { viewModel.set(Pref.drawerInfiniteScroll, it) }
                 ).hiddenWhen { dependsOn(R.string.drawer_style, it.drawerStyle != DrawerStyle.PAGED_GRID) },
+                // The same page effects drive paged grids and tab transitions.
                 motionRows.choice(
                     R.string.drawer_page_effect, ChoicePreview.PageEffect,
                     { it.drawerPageEffect }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.drawerPageEffect, it) }.blockedWhen(animationsOff).hiddenWhen {
-                    dependsOn(R.string.drawer_style, it.drawerStyle != DrawerStyle.PAGED_GRID)
+                    it.drawerStyle != DrawerStyle.PAGED_GRID && it.drawerTabBar == DrawerTabBar.NONE
                 },
                 SettingItem.Header(R.string.group_layout),
                 SettingItem.Toggle(
