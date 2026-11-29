@@ -1518,10 +1518,11 @@ class LauncherRepository(private val context: Context) {
             if (swapTarget != null && moving.container == ContainerType.FOLDER &&
                 !(moving.folderId?.let { folderId ->
                     NestedFolders.canHold(current.items, folderId, swapTarget) &&
-                        NestedFolders.contents(current.items, swapTarget.id).isNotEmpty()
+                        (swapTarget.itemType != ItemType.FOLDER ||
+                            NestedFolders.contents(current.items, swapTarget.id).isNotEmpty())
                 } ?: false)
             ) {
-                // A folder cannot be nested when it is empty or would create a cycle.
+                // An empty folder cannot be nested; apps can still trade into the source folder.
                 return current
             }
             val moved = current.copy(
