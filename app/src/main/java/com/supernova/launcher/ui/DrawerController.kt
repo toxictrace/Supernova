@@ -245,60 +245,119 @@ class DrawerController(
         binding.drawerTabs.getTabAt(next)?.select()
     }
 
-    // A tab change animates only the app body, using the drawer page effect.
-    // The tab strip and pinned header never take part in this transition.
-    // A finger swipe follows the drag and settles in the pager's fling time.
+    // The outgoing page is captured before submit() replaces the adapter data.
+    // The incoming page remains live, so both pages can be transformed together.
     private var tabTransitionAnimator: android.animation.ValueAnimator? = null
+    private var pendingTabSnapshot: Pair<android.graphics.Bitmap, Float>? = null
+    private var tabSnapshotView: android.widget.ImageView? = null
+    private var tabSnapshotBitmap: android.graphics.Bitmap? = null
+
+    private fun transitionPages(): List<View> = listOf(
+        binding.drawerRecycler,
+        binding.drawerPager,
+        binding.drawerWorkPaused,
+        binding.drawerSearchResults
+    ).filter { it.visibility == View.VISIBLE }
+
+    private fun discardTabSnapshot() {
+        pendingTabSnapshot?.first?.recycle()
+        pendingTabSnapshot = null
+        tabSnapshotView?.let { binding.drawerListContainer.removeView(it) }
+        tabSnapshotView = null
+        tabSnapshotBitmap?.takeIf { !it.isRecycled }?.recycle()
+        tabSnapshotBitmap = null
+    }
+
+    private fun captureTabSnapshot() {
+        val body = binding.drawerListContainer
+        tabTransitionAnimator?.cancel()
+        tabTransitionAnimator = null
+        discardTabSnapshot()
+        if (body.width <= 0 || body.height <= 0) return
+
+        val offset = body.translationX
+        body.translationX = 0f
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        body.draw(android.graphics.Canvas(bitmap))
+        body.translationX = offset
+        pendingTabSnapshot = bitmap to (offset / body.width)
+    }
 
     private fun slideInTab(direction: Int) {
         val prefs = viewModel.state.value.prefs
         val drag = dragSettle
         dragSettle = null
         val body = binding.drawerListContainer
-        tabTransitionAnimator?.cancel()
-        tabTransitionAnimator = null
-        body.animate().cancel()
+        val snapshot = pendingTabSnapshot
+        pendingTabSnapshot = null
 
         val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
-        val effect = prefs.drawerPageEffect
         val still = !Animations.pageEffects(prefs) || !isVisible || body.width == 0
-        if (still || filtering || direction == 0) {
+        if (still || filtering || direction == 0 || snapshot == null) {
+            snapshot?.first?.takeIf { !it.isRecycled }?.recycle()
             PageTransformers.resetTransforms(body)
+            transitionPages().forEach(PageTransformers::resetTransforms)
+            body.translationX = 0f
             body.setLayerType(View.LAYER_TYPE_NONE, null)
             showFastScroller(true)
             return
         }
 
+        val bitmap = snapshot.first
+        val oldStart = snapshot.second.coerceIn(-1f, 1f)
         val width = body.width
-        // A drag already moved the old content. Continue from that exact
-        // offset, but apply the selected page effect while the new tab settles.
-        val startPosition = if (drag != null) {
-            (body.translationX / width).takeIf { kotlin.math.abs(it) > 0.001f }
-                ?: (-direction * (1f - drag.first / width).coerceIn(0f, 1f))
-        } else {
-            direction.toFloat()
-        }
-        if (kotlin.math.abs(startPosition) < 0.001f) {
-            PageTransformers.resetTransforms(body)
-            body.setLayerType(View.LAYER_TYPE_NONE, null)
-            showFastScroller(true)
+        val effect = prefs.drawerPageEffect
+        val incomingPages = transitionPages()
+        if (incomingPages.isEmpty()) {
+            bitmap.recycle()
             return
         }
 
+        val outgoing = android.widget.ImageView(context).apply {
+            setImageBitmap(bitmap)
+            scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isClickable = false
+            isFocusable = false
+            translationX = oldStart * width
+        }
+        body.addView(
+            outgoing,
+            android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        outgoing.bringToFront()
+        tabSnapshotView = outgoing
+        tabSnapshotBitmap = bitmap
+
+        body.translationX = 0f
+        incomingPages.forEach {
+            PageTransformers.resetTransforms(it)
+            it.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
+        outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         showFastScroller(false)
-        body.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        val animator = android.animation.ValueAnimator.ofFloat(startPosition, 0f)
+
+        val animator = android.animation.ValueAnimator.ofFloat(0f, 1f)
         val duration = drag?.let {
             PageFlingSettle.durationMs(
                 it.first.toInt(), width, it.second, body.resources.displayMetrics.density
             ).toLong()
         } ?: Animations.duration(prefs, TAB_SLIDE_MS)
         if (duration <= 0L) {
-            PageTransformers.resetTransforms(body)
-            body.setLayerType(View.LAYER_TYPE_NONE, null)
+            discardTabSnapshot()
+            incomingPages.forEach {
+                PageTransformers.resetTransforms(it)
+                it.setLayerType(View.LAYER_TYPE_NONE, null)
+            }
             showFastScroller(true)
             return
         }
+
         animator.duration = duration
         animator.interpolator = if (drag != null) {
             PageFlingSettle.QuinticOut
@@ -306,17 +365,26 @@ class DrawerController(
             android.view.animation.DecelerateInterpolator()
         }
         animator.addUpdateListener { frame ->
-            val position = frame.animatedValue as Float
-            PageTransformers.applyEffect(body, effect, position)
-            // ViewPager2 supplies this offset for its pages. The drawer has
-            // one body view, so reproduce it after applying the page effect.
-            body.translationX += position * width
+            val fraction = frame.animatedValue as Float
+            val outgoingPosition = oldStart + (-direction - oldStart) * fraction
+            val incomingPosition = direction * (1f - fraction)
+
+            PageTransformers.applyEffect(outgoing, effect, outgoingPosition)
+            outgoing.translationX += outgoingPosition * width
+
+            incomingPages.forEach { page ->
+                PageTransformers.applyEffect(page, effect, incomingPosition)
+                page.translationX += incomingPosition * width
+            }
         }
         animator.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 if (tabTransitionAnimator === animator) tabTransitionAnimator = null
-                PageTransformers.resetTransforms(body)
-                body.setLayerType(View.LAYER_TYPE_NONE, null)
+                if (tabSnapshotView === outgoing) discardTabSnapshot()
+                incomingPages.forEach {
+                    PageTransformers.resetTransforms(it)
+                    it.setLayerType(View.LAYER_TYPE_NONE, null)
+                }
                 showFastScroller(true)
             }
         })
@@ -877,7 +945,8 @@ class DrawerController(
                 swipeDirection = 0
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
-                // Another tab's list replaces this one outright, from its top.
+                // Keep the outgoing tab visible until the incoming tab starts moving.
+                if (slide) captureTabSnapshot() else discardTabSnapshot()
                 submit(replace = true)
                 binding.drawerRecycler.scrollToPosition(0)
                 // submit() has cut the pages; only a query filters again.
