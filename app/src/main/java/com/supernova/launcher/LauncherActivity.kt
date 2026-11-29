@@ -3935,6 +3935,7 @@ class LauncherActivity :
             val model = viewModel.persistedModel() ?: return@launch
             val launcherApps = getSystemService(LauncherApps::class.java) ?: return@launch
             if (!launcherApps.hasShortcutHostPermission()) return@launch
+            com.supernova.launcher.data.ShortcutPins.repin(this@LauncherActivity, model.items)
             val userManager = getSystemService(android.os.UserManager::class.java) ?: return@launch
             withContext(kotlinx.coroutines.Dispatchers.IO) {
                 launcherApps.profiles.forEach { user ->

@@ -1031,6 +1031,9 @@ class LauncherRepository(private val context: Context) {
             }
         }
 
+        // Restored layouts from another install no longer own their shortcut pins.
+        ShortcutPins.repin(context, validated.items)
+
         return ImportResult(
             restored = validated.items.size,
             droppedMissingApps = missing.size,
