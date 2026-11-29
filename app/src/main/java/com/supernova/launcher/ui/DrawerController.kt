@@ -359,14 +359,16 @@ class DrawerController(
             isFocusable = false
             translationX = oldStart * width
         }
+        // Keep the outgoing snapshot behind the live incoming page.
+        // ViewPager2 draws both pages together; the drawer must preserve that order too.
         body.addView(
             outgoing,
+            0,
             android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
-        outgoing.bringToFront()
         tabSnapshotView = outgoing
         tabSnapshotBitmap = bitmap
 
