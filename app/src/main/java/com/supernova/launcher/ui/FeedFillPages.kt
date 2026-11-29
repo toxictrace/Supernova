@@ -24,6 +24,9 @@ class FeedFillPages(
     private var forward = true
 
     fun attach(list: RecyclerView) {
+        (list as? FeedRecyclerView)?.fullPageRow = { row ->
+            isFill(list.getChildAdapterPosition(row))
+        }
         binder.fillSpace = { contentBox(list) }
         list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val space = contentBox(list)

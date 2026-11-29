@@ -597,9 +597,9 @@ class FeedController(
         pane.feedRecycler.adapter = adapter
         pane.feedRecycler.itemAnimator = null
         FeedFillPages(adapter, cardBinder) { cardDrag.holding }.attach(pane.feedRecycler)
-        pane.feedRecycler.layoutManager =
-            androidx.recyclerview.widget.LinearLayoutManager(context)
-        cardDrag.attach(pane.feedRecycler)
+        val list = pane.feedRecycler
+        list.layoutManager = FeedLayoutManager(context) { list.widgetHolds && !cardDrag.holding }
+        cardDrag.attach(list)
         pane.feedSearchBar.onTap = { host.onOpenSearch() }
         pane.feedSearchBar.prefs = { viewModel.state.value.prefs }
         // The feed's Settings button opens the Feed page.
