@@ -266,7 +266,7 @@ class LauncherActivity :
                 }
 
                 override fun decorate(icon: android.graphics.drawable.Drawable?, item: LauncherItem) =
-                    itemIcons.withBadge(icon, item.packageName, item.className, item.userSerial)
+                    itemIcons.withBadge(icon, item)
 
                 override fun showMenu(anchor: View, rows: (SupernovaPopupMenu) -> Unit) {
                     drag.activeItemPopup?.dismiss()
@@ -4455,7 +4455,7 @@ class LauncherActivity :
                 val count = if (icon != null) itemIcons.folderBadgeCount(member) else 0
                 if (icon != null && count > 0) itemIcons.badgeDrawable(icon, count) else icon
             } else {
-                itemIcons.withBadge(icon, member.packageName, member.className, member.userSerial)
+                itemIcons.withBadge(icon, member)
             }
         }
         adapter.shortcutIcon = { member ->

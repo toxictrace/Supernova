@@ -1,33 +1,23 @@
 package com.supernova.launcher.notification
 
-// Which notifications count toward an app's badge, and how much each adds.
-// Launcher3's rules:
-// - a notification the app (or the user, per channel) set not to badge
-//   doesn't count;
-// - a group summary doesn't count while its group has children, badged or
-//   not: they are the messages, and counting both showed a chat's two
-//   messages as 3 (a summary posted alone, with no children, still counts);
-// - neither does anything ongoing or not clearable (music, downloads,
-//   navigation), nor a notification with no title and no text;
-// - one notification counts as its own number when the app set one (a
-//   "5 new messages" summary line is 5), and as 1 otherwise.
-object BadgeCounting {
+// What a badge counts for: an app ("$userHash/$packageName"), or one of its shortcuts.
+data class BadgeTarget(val appKey: String, val shortcutId: String? = null)
 
-    // The parts of a StatusBarNotification (and its Ranking) the rules read,
-    // so they can be tested without the framework.
+// Which notifications count toward an app's badge, and how much each adds.
+// Ongoing notifications count on app-created channels, but not the default channel.
+object BadgeCounting {
     data class Candidate(
         val appKey: String,
         val number: Int,
         val isGroupSummary: Boolean,
         val canShowBadge: Boolean,
-        val clearable: Boolean,
         val ongoing: Boolean,
+        val defaultChannel: Boolean,
         val hasContent: Boolean,
-        // StatusBarNotification.groupKey: which summary a child belongs to.
-        val groupKey: String = ""
+        val groupKey: String = "",
+        val shortcutId: String? = null
     )
 
-    // The candidates that count, in their order.
     fun badged(candidates: List<Candidate>): List<Candidate> {
         val groupsWithChildren = candidates.filterNot { it.isGroupSummary }.mapTo(HashSet()) { it.groupKey }
         return candidates.filter { eligible(it) && (!it.isGroupSummary || it.groupKey !in groupsWithChildren) }
@@ -41,10 +31,15 @@ object BadgeCounting {
         return counts
     }
 
-    // Everything but the summary rule, which needs the whole group.
+    fun shortcutCounts(candidates: List<Candidate>): Map<BadgeTarget, Int> {
+        val counts = HashMap<BadgeTarget, Int>()
+        for (candidate in badged(candidates)) {
+            val id = candidate.shortcutId ?: continue
+            counts.merge(BadgeTarget(candidate.appKey, id), candidate.number.coerceAtLeast(1), Int::plus)
+        }
+        return counts
+    }
+
     private fun eligible(candidate: Candidate): Boolean =
-        candidate.canShowBadge &&
-            candidate.clearable &&
-            !candidate.ongoing &&
-            candidate.hasContent
+        candidate.canShowBadge && !(candidate.ongoing && candidate.defaultChannel) && candidate.hasContent
 }
