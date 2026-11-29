@@ -245,14 +245,9 @@ class DrawerController(
         binding.drawerTabs.getTabAt(next)?.select()
     }
 
-    // A tab the user switches to slides in from its side and fades up:
-    // from the right for a later tab (or a swipe left), from the left for
-    // an earlier one. Not while the drawer is still opening, a query
-    // filters the list, or Supernova's animations are off.
-    //
-    // After a swipe (TabSwipeDrag) the new tab's list comes in from where
-    // the next page would lie, the rest of the width away, in the pager's
-    // settle time for the finger's speed.
+    // A tab change animates only the app body, using the drawer page effect.
+    // The tab strip and pinned header never take part in this transition.
+    // A finger swipe follows the drag and settles in the pager's fling time.
     private var tabTransitionAnimator: android.animation.ValueAnimator? = null
 
     private fun slideInTab(direction: Int) {
@@ -292,25 +287,25 @@ class DrawerController(
         }
         showFastScroller(false)
         body.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        val animator = android.animation.ValueAnimator.ofFloat(1f, 0f).apply {
-            duration = Animations.duration(prefs, TAB_SLIDE_MS)
-            interpolator = android.view.animation.DecelerateInterpolator()
-            addUpdateListener { frame ->
-                val position = direction * (frame.animatedValue as Float)
-                PageTransformers.applyEffect(body, effect, position)
-                // ViewPager2 normally positions a page beside the current one.
-                // This body is a single view, so reproduce that layout offset.
-                body.translationX += direction * body.width * (frame.animatedValue as Float)
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (tabTransitionAnimator === this@apply) tabTransitionAnimator = null
-                    PageTransformers.resetTransforms(body)
-                    body.setLayerType(View.LAYER_TYPE_NONE, null)
-                    showFastScroller(true)
-                }
-            })
+        val animator = android.animation.ValueAnimator.ofFloat(1f, 0f)
+        animator.duration = Animations.duration(prefs, TAB_SLIDE_MS)
+        animator.interpolator = android.view.animation.DecelerateInterpolator()
+        animator.addUpdateListener { frame ->
+            val fraction = frame.animatedValue as Float
+            val position = direction * fraction
+            PageTransformers.applyEffect(body, effect, position)
+            // ViewPager2 normally positions a page beside the current one.
+            // This body is a single view, so reproduce that layout offset.
+            body.translationX += direction * body.width * fraction
         }
+        animator.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (tabTransitionAnimator === animator) tabTransitionAnimator = null
+                PageTransformers.resetTransforms(body)
+                body.setLayerType(View.LAYER_TYPE_NONE, null)
+                showFastScroller(true)
+            }
+        })
         tabTransitionAnimator = animator
         animator.start()
     }
@@ -607,14 +602,9 @@ class DrawerController(
         return Pair(if (shown && !below) 0 else endPad, if (shown && below) 0 else endPad)
     }
 
-    // The recents row scrolls away with the app list rather than sitting
-    // fixed above it, so the row and its hairline ride as the list's first,
-    // full-width item. The paged style has no scrolling list; there they
-    // stay put above the pages. Built with the controller, before init: taken
-    // out of the sheet on first use instead, as it once was, that could land
-    // inside the sheet's view-state restore and crash it.
-    // The sort picker rides in the same header, with the hairline, over the
-    // list.
+    // Recent, tabs and sort controls stay in a fixed header above the app body.
+    // Built with the controller, before init: moving it out of the sheet on
+    // first use could land inside the sheet's view-state restore and crash it.
     private val sortBars = DrawerSortBars(context, binding.drawerFrequentDivider, viewModel)
 
     private val listHeader: LinearLayout = LinearLayout(context).apply {
