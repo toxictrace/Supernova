@@ -270,6 +270,7 @@ class DrawerController(
                 .translationX(0f)
                 .setDuration(ms.toLong())
                 .setInterpolator(PageFlingSettle.QuinticOut)
+                .withEndAction { showFastScroller(true) }
                 .start()
             return
         }
