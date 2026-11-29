@@ -217,7 +217,26 @@ class DrawerController(
                     }
                 },
                 animate = { Animations.enabled(viewModel.state.value.prefs) },
-                onMoving = { moving -> showFastScroller(!moving) }
+                onDrag = { offset ->
+                    val body = binding.drawerListContainer
+                    val width = body.width.toFloat()
+                    if (width > 0f) {
+                        val position = (offset / width).coerceIn(-0.999f, 0.999f)
+                        PageTransformers.applyEffect(
+                            body, viewModel.state.value.prefs.drawerPageEffect, position
+                        )
+                        body.translationX += offset
+                    }
+                },
+                onMoving = { moving ->
+                    if (moving) {
+                        captureTabSnapshot()
+                        showFastScroller(false)
+                    } else {
+                        discardTabSnapshot()
+                        showFastScroller(true)
+                    }
+                }
             )
         )
     }
@@ -956,8 +975,19 @@ class DrawerController(
                 swipeDirection = 0
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
-                // Keep the outgoing tab visible until the incoming tab starts moving.
-                if (slide) captureTabSnapshot() else discardTabSnapshot()
+                // A swipe captured its page before the finger started moving.
+                // A tab tap captures it here, before replacing the adapter data.
+                if (slide && dragSettle == null) {
+                    captureTabSnapshot()
+                } else if (!slide) {
+                    discardTabSnapshot()
+                } else {
+                    val width = binding.drawerListContainer.width.toFloat()
+                    val remaining = dragSettle?.first ?: width
+                    pendingTabSnapshot = pendingTabSnapshot?.first?.let { bitmap ->
+                        bitmap to (-direction * (1f - remaining / width.coerceAtLeast(1f)))
+                    }
+                }
                 submit(replace = true)
                 binding.drawerRecycler.scrollToPosition(0)
                 // submit() has cut the pages; only a query filters again.
