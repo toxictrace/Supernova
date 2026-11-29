@@ -39,7 +39,6 @@
             android:layout_height="48dp"
             android:layout_weight="1" />
     </LinearLayout>
-</FrameLayout>
 
     <com.supernova.launcher.ui.FeedRecyclerView
         android:id="@+id/feedRecycler"
@@ -51,3 +50,4 @@
         android:paddingTop="@dimen/space_sm"
         android:paddingBottom="@dimen/space_lg" />
 </LinearLayout>
+</FrameLayout>
