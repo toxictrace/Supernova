@@ -101,8 +101,7 @@ internal class TabSwipeDrag(
         currentOffset = 0f
         list.animate().cancel()
         onMoving(true)
-        // The fade below would otherwise redraw the whole list offscreen on
-        // every frame.
+        // Keep the transformed page in a hardware layer during the gesture.
         list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         rv.parent?.requestDisallowInterceptTouchEvent(true)
     }
@@ -197,8 +196,6 @@ internal class TabSwipeDrag(
         const val RETURN_THRESHOLD = 0.33f
         const val FLING_THRESHOLD_DP = 500f
         const val EDGE_RESISTANCE = 0.25f
-        // How far the leaving list fades by a full width's drag.
-        const val FADE = 0.5f
         const val MS_PER_S = 1000
     }
 }
