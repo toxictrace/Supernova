@@ -894,16 +894,6 @@ object SettingsCatalogue {
                     get = { it.drawerInfiniteScroll },
                     set = { viewModel.set(Pref.drawerInfiniteScroll, it) }
                 ).hiddenWhen { dependsOn(R.string.drawer_style, it.drawerStyle != DrawerStyle.PAGED_GRID) },
-                // The same page effects drive paged grids and tab transitions.
-                motionRows.choice(
-                    R.string.drawer_page_effect, ChoicePreview.PageEffect,
-                    { it.drawerPageEffect }, { EnumLabels.of(it) }
-                ) { viewModel.set(Pref.drawerPageEffect, it) }.blockedWhen(animationsOff).hiddenWhen {
-                    dependsOn(
-                        R.string.drawer_tab_bar,
-                        it.drawerStyle != DrawerStyle.PAGED_GRID && it.drawerTabBar == DrawerTabBar.NONE
-                    )
-                },
                 SettingItem.Header(R.string.group_layout),
                 SettingItem.Toggle(
                     R.string.dock_match_desktop,
@@ -975,6 +965,16 @@ object SettingsCatalogue {
                     drawerBarLabel(DrawerBarPlacement.fromConfig(SearchBarPrefs.drawerBar(it)))
                 },
                 SettingItem.Header(R.string.group_tabs),
+                // The same page effects drive paged grids and tab transitions.
+                motionRows.choice(
+                    R.string.drawer_page_effect, ChoicePreview.PageEffect,
+                    { it.drawerPageEffect }, { EnumLabels.of(it) }
+                ) { viewModel.set(Pref.drawerPageEffect, it) }.blockedWhen(animationsOff).hiddenWhen {
+                    dependsOn(
+                        R.string.drawer_tab_bar,
+                        it.drawerStyle != DrawerStyle.PAGED_GRID && it.drawerTabBar == DrawerTabBar.NONE
+                    )
+                },
                 rows.choice(
                     R.string.drawer_tab_bar, DrawerTabBar.entries,
                     { it.drawerTabBar }, { EnumLabels.of(it) },

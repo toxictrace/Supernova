@@ -279,7 +279,7 @@ class DrawerController(
         val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
         val effect = prefs.drawerPageEffect
         val still = !Animations.pageEffects(prefs) || progress < 1f || body.width == 0
-        if (still || filtering || direction == 0 || effect == ScrollEffect.NONE) {
+        if (still || filtering || direction == 0) {
             PageTransformers.resetTransforms(body)
             body.setLayerType(View.LAYER_TYPE_NONE, null)
             showFastScroller(true)

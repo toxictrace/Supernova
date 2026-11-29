@@ -456,7 +456,7 @@
     <string name="dock_bg_padding">Inset background from edges</string>
     <string name="folder_shadow">Window shadow</string>
     <string name="drawer_infinite_scroll">Infinite scroll</string>
-    <string name="drawer_page_effect">Page and tab transition effect</string>
+    <string name="drawer_page_effect">Transition effect</string>
     <string name="drawer_transition">Transition animation</string>
     <string name="transition_slide_up">Slide up</string>
     <string name="transition_zoom">Zoom</string>
