@@ -450,31 +450,8 @@ class IconRenderer(context: Context) {
     // a plate with its logo) takes the shape as before; art drawn on nothing
     // (line art, a glyph) is drawn whole, since the shape's overfill and clip
     // cut its outer lines away.
-    fun renderPackArt(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable {
-        // With the platform shape, finished pack art should occupy the same
-        // visual footprint as an adaptive icon. Keep the fork's shaped path
-        // unchanged, including its custom-shape fill algorithm.
-        if (shape == IconShape.SYSTEM && glass == IconGlass.OFF && !containsAdaptiveIcon(source)) {
-            val size = iconSizePx
-            val drawn = (size * packArtFraction(source, shape, customShape)).roundToInt()
-            val margin = ((drawn - size + 1) / 2).coerceAtLeast(0)
-            val side = size + 2 * margin
-            val bitmap = createBitmap(side, side)
-            val offset = (side - drawn) / 2
-            val oldBounds = Rect(source.bounds)
-            try {
-                source.setBounds(offset, offset, offset + drawn, offset + drawn)
-                source.draw(Canvas(bitmap))
-            } finally {
-                source.bounds = oldBounds
-            }
-            return when {
-                shadow -> withShadow(bitmap, inset = margin)
-                margin > 0 -> ShadowedIconDrawable(bitmap, margin)
-                else -> bitmap.toDrawable(resources)
-            }
-        }
-        return render(
+    fun renderPackArt(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable =
+        render(
             source,
             decoration = null,
             shape = shape,
@@ -482,35 +459,6 @@ class IconRenderer(context: Context) {
             glass = this.glass,
             fillPackArtworkToShape = true
         )
-    }
-
-    // Size finished pack art against the platform's adaptive-icon footprint.
-    // Normalize icon size limits unusually large art without shrinking small art.
-    private fun packArtFraction(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Float {
-        val (scale, maskBox) = adaptiveFootprint(shape, customShape)
-        val full = 1f / scale
-        val art = if (normalizeSize) IconNormalizer.footprint(source, iconSizePx, ART_ALPHA_MIN) else null
-        val allowance = if (art?.round == true) IconNormalizer.roundAllowance else 1f
-        return if (art == null) full else minOf(full, maskBox * allowance / art.box)
-    }
-
-    // Measure the selected mask once for the current icon size and shape.
-    private fun adaptiveFootprint(shape: IconShape, customShape: CustomShapeSpec?): Pair<Float, Float> {
-        val size = iconSizePx
-        val key = "$size|$shape|$customShape"
-        adaptiveMemo?.let { (memoKey, footprint) -> if (memoKey == key) return footprint }
-        val mask = shape.pathFor(size.toFloat(), customShape)
-            ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
-        val pixels = maskPixels(mask, size)
-        val alpha = IntArray(pixels.size) { pixels[it] ushr ALPHA_SHIFT }
-        val scale = IconNormalizer.scale(alpha, size, size, size).coerceIn(MIN_ADAPTIVE_SCALE, 1f)
-        val box = IconNormalizer.footprint(alpha, size)?.box ?: 1f
-        val footprint = scale to box
-        adaptiveMemo = key to footprint
-        return footprint
-    }
-
-    private var adaptiveMemo: Pair<String, Pair<Float, Float>>? = null
 
     // Whether the drawable, drawn at the icon's size, is one solid body.
     private fun solid(source: Drawable): Boolean {
@@ -907,8 +855,8 @@ class IconRenderer(context: Context) {
     // A glass icon's shadow is cast by its outline, not its pixels - a pane
     // is mostly see-through - and only what falls outside the pane is kept,
     // since a shadow seen through glass just muddies it.
-    private fun withShadow(bitmap: Bitmap, glassMask: Path? = null, inset: Int = 0): Drawable {
-        val size = bitmap.width
+    private fun withShadow(bitmap: Bitmap, glassMask: Path? = null): Drawable {
+        val size = iconSizePx
         val density = resources.displayMetrics.density * resolutionScale
         val margin = ((SHADOW_BLUR_DP + SHADOW_OFFSET_Y_DP) * density).roundToInt()
         val blurPaint = Paint().apply {
@@ -939,7 +887,7 @@ class IconRenderer(context: Context) {
             canvas.withTranslation(margin.toFloat(), margin.toFloat()) { drawPath(glassMask, clear) }
         }
         canvas.drawBitmap(bitmap, margin.toFloat(), margin.toFloat(), null)
-        return ShadowedIconDrawable(output, margin + inset)
+        return ShadowedIconDrawable(output, margin)
     }
 
     // Finds the opaque bounding box (sampled every other pixel) and rescales
@@ -1104,9 +1052,6 @@ class IconRenderer(context: Context) {
         private const val PLATFORM_BLEED = 0.25f
         private const val NORMALIZED_CONTENT = 0.72f
         private const val ALPHA_THRESHOLD = 40
-        private const val ALPHA_SHIFT = 24
-        private const val ART_ALPHA_MIN = 127
-        private const val MIN_ADAPTIVE_SCALE = 0.7f
         // White like the platform's default adaptive plate; content sits at
         // roughly the adaptive foreground safe-zone fraction.
         private const val PLATE_COLOR = 0xFFF3F3F3.toInt()
