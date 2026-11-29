@@ -168,7 +168,7 @@ class NestedFoldersTest {
     }
 
     @Test
-    fun aDockFolderNeverGoesIntoAFolderItHolds() {
+    fun dockInsertionDoesNotNestTheDockFolderInsideItsFormerChild() {
         val model = LauncherModel(
             items = listOf(
                 folder("D", container = ContainerType.DOCK, rank = 0),
@@ -178,12 +178,17 @@ class NestedFoldersTest {
                 app("c", "I", rank = 1)
             )
         )
-        // b, dragged out of I onto D's slot, would trade D into I.
-        assertSame(model, LauncherRepository.movedToDock(model, "b", 0))
+        val next = LauncherRepository.movedToDock(model, "b", 0)
+        assertEquals(ContainerType.DOCK, next.item("b").container)
+        assertEquals(0, next.item("b").rank)
+        assertEquals(ContainerType.DOCK, next.item("D").container)
+        assertNull(next.item("D").folderId)
+        assertFalse(next.has("I"))
+        assertEquals("D", next.item("c").folderId)
     }
 
     @Test
-    fun aDockTradeCanPutAFolderInAFolder() {
+    fun dockInsertionKeepsTheDockFolderSeparateFromWorkspaceFolders() {
         val model = LauncherModel(
             items = listOf(
                 folder("D", container = ContainerType.DOCK, rank = 0),
@@ -193,7 +198,11 @@ class NestedFoldersTest {
         )
         val next = LauncherRepository.movedToDock(model, "b", 0)
         assertEquals(ContainerType.DOCK, next.item("b").container)
-        assertEquals("I", next.item("D").folderId)
+        assertEquals(0, next.item("b").rank)
+        assertEquals(ContainerType.DOCK, next.item("D").container)
+        assertNull(next.item("D").folderId)
         assertEquals("D", next.item("d1").folderId)
+        assertFalse(next.has("I"))
+        assertEquals("O", next.item("c").folderId)
     }
 }

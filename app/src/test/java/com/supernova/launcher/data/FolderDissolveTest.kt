@@ -89,7 +89,7 @@ class FolderDissolveTest {
     }
 
     @Test
-    fun anAppOutToAnEmptyDockSlotDissolvesItsFolder() {
+    fun anAppOutToAnEmptyDockDissolvesItsFolder() {
         val model = LauncherModel(
             items = listOf(
                 pageFolder,
@@ -100,7 +100,7 @@ class FolderDissolveTest {
         )
         val moved = LauncherRepository.movedToDock(model, "a", 2)
         assertEquals(ContainerType.DOCK, moved.item("a").container)
-        assertEquals(2, moved.item("a").rank)
+        assertEquals(0, moved.item("a").rank)
         assertTrue(moved.items.none { it.id == "f" })
         val last = moved.item("b")
         assertEquals(ContainerType.WORKSPACE, last.container)
@@ -109,8 +109,7 @@ class FolderDissolveTest {
     }
 
     @Test
-    fun aDockTradeKeepsTheFolderAsFullAsItWas() {
-        // The slot's icon goes into the folder in the app's place.
+    fun dockInsertionKeepsTheExistingIconAndDissolvesTheSourceFolder() {
         val model = LauncherModel(
             items = listOf(
                 pageFolder,
@@ -121,9 +120,15 @@ class FolderDissolveTest {
             pageCount = 2
         )
         val moved = LauncherRepository.movedToDock(model, "a", 0)
-        assertEquals(model.item("f"), moved.item("f"))
-        assertEquals("f", moved.item("d").folderId)
-        assertEquals("f", moved.item("b").folderId)
+        assertTrue(moved.items.none { it.id == "f" })
+        assertEquals(ContainerType.DOCK, moved.item("a").container)
+        assertEquals(0, moved.item("a").rank)
+        assertEquals(ContainerType.DOCK, moved.item("d").container)
+        assertEquals(1, moved.item("d").rank)
+        val last = moved.item("b")
+        assertEquals(ContainerType.WORKSPACE, last.container)
+        assertEquals(2, last.cellX)
+        assertEquals(3, last.cellY)
     }
 
     private val checklistFolder = LauncherModel(

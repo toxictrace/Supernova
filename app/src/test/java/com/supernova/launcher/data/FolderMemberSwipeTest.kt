@@ -26,8 +26,7 @@ class FolderMemberSwipeTest {
     private val folder = LauncherItem(id = "f", itemType = ItemType.FOLDER, cellX = 1, cellY = 1, label = "F")
 
     @Test
-    fun aDockTradeKeepsBothAppsSwipes() {
-        // The member goes to the dock, the dock app into the folder.
+    fun dockInsertionKeepsBothAppsSwipesWithoutTradingThem() {
         val model = LauncherModel(
             items = listOf(
                 folder,
@@ -39,9 +38,13 @@ class FolderMemberSwipeTest {
         )
         val moved = LauncherRepository.movedToDock(model, "m", 0)
         assertEquals(ContainerType.DOCK, moved.item("m").container)
-        assertEquals(ContainerType.FOLDER, moved.item("d").container)
+        assertEquals(0, moved.item("m").rank)
+        assertEquals(ContainerType.DOCK, moved.item("d").container)
+        assertEquals(1, moved.item("d").rank)
+        assertEquals(ContainerType.WORKSPACE, moved.item("n").container)
         assertSwipes(moved.item("m"))
         assertSwipes(moved.item("d"))
+        assertSwipes(moved.item("n"))
     }
 
     @Test

@@ -1369,8 +1369,9 @@ class LauncherRepository(private val context: Context) {
             return current.copy(items = current.items + placed + members)
         }
 
-        // addNewItemToDock's model change, pure for tests. Insert at the
-        // requested position and shift later dock items without displacing them.
+        // addNewItemToDock's model change, pure for tests. An icon already
+        // in the slot moves out to a real free cell: on the page in view,
+        // else any page. With no room anywhere the drop is refused.
         internal fun withNewDockItem(
             current: LauncherModel,
             item: LauncherItem,
@@ -1380,14 +1381,33 @@ class LauncherRepository(private val context: Context) {
             rows: Int,
             preferredPage: Int
         ): LauncherModel {
-            val dockItems = current.items
-                .filter { it.container == ContainerType.DOCK }
-                .sortedBy { it.rank }
-            val insertAt = rank.coerceIn(0, dockItems.size)
-            val ordered = dockItems.toMutableList().apply { add(insertAt, item.copy(rank = insertAt)) }
-            val ranks = ordered.mapIndexed { index, dockItem -> dockItem.id to dockItem.copy(rank = index) }.toMap()
-            val shifted = current.items.map { existing -> ranks[existing.id] ?: existing }
-            return current.copy(items = shifted + item.copy(rank = insertAt) + members)
+            val displaced = current.items.firstOrNull {
+                it.container == ContainerType.DOCK && it.rank == rank
+            }
+            val movedOut = if (displaced == null) {
+                current.items
+            } else {
+                val pages = listOf(preferredPage) + (0 until current.pageCount).filter { it != preferredPage }
+                val (page, cell) = pages.firstNotNullOfOrNull { page ->
+                    WorkspaceGeometry.findFreeCell(current, page, 1, 1, cols, rows)?.let { page to it }
+                } ?: return current
+                current.items.map {
+                    if (it.id == displaced.id) {
+                        it.copy(
+                            container = ContainerType.WORKSPACE,
+                            page = page,
+                            cellX = cell.first,
+                            cellY = cell.second,
+                            workspaceX = null,
+                            workspaceY = null,
+                            rank = 0
+                        )
+                    } else {
+                        it
+                    }
+                }
+            }
+            return current.copy(items = movedOut + item + members)
         }
 
         private fun resolvePlacement(
