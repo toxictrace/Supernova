@@ -271,6 +271,8 @@ class DrawerController(
     private var pendingTabSnapshot: Pair<android.graphics.Bitmap, Float>? = null
     private var tabSnapshotView: android.widget.ImageView? = null
     private var tabSnapshotBitmap: android.graphics.Bitmap? = null
+    private var tabIncomingSnapshotView: android.widget.ImageView? = null
+    private var tabHiddenIncomingViews: List<Pair<View, Int>> = emptyList()
 
     private fun transitionPages(): List<View> = listOf(
         binding.drawerRecycler,
@@ -289,6 +291,13 @@ class DrawerController(
         tabSnapshotView = null
         tabSnapshotBitmap?.takeIf { !it.isRecycled }?.recycle()
         tabSnapshotBitmap = null
+        tabIncomingSnapshotView?.let {
+            binding.drawerListContainer.removeView(it)
+            it.setImageDrawable(null)
+        }
+        tabIncomingSnapshotView = null
+        tabHiddenIncomingViews.forEach { (view, visibility) -> view.visibility = visibility }
+        tabHiddenIncomingViews = emptyList()
     }
 
     private fun captureTabSnapshot() {
@@ -338,19 +347,12 @@ class DrawerController(
 
         val bitmap = snapshot.first
         val width = body.width
-        // The live container followed the finger. Restore it before animating
-        // the captured outgoing page and the new incoming page independently.
         PageTransformers.resetTransforms(body)
         body.translationX = 0f
         val oldStart = drag?.let {
             (-direction * (1f - it.first / width.coerceAtLeast(1))).coerceIn(-1f, 1f)
         } ?: snapshot.second.coerceIn(-1f, 1f)
         val effect = prefs.drawerPageEffect
-        val incomingPages = transitionPages()
-        if (incomingPages.isEmpty()) {
-            bitmap.recycle()
-            return
-        }
 
         val outgoing = android.widget.ImageView(context).apply {
             setImageBitmap(bitmap)
@@ -358,10 +360,7 @@ class DrawerController(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             isClickable = false
             isFocusable = false
-            translationX = oldStart * width
         }
-        // Keep the outgoing snapshot behind the live incoming page.
-        // ViewPager2 draws both pages together; the drawer must preserve that order too.
         body.addView(
             outgoing,
             0,
@@ -373,26 +372,61 @@ class DrawerController(
         tabSnapshotView = outgoing
         tabSnapshotBitmap = bitmap
 
-        body.translationX = 0f
-        // Wait until RecyclerView has laid out the newly selected tab.
-        // Starting ValueAnimator before that layout makes the incoming page
-        // appear late, after its first animation frames have already passed.
         body.doOnPreDraw {
-            incomingPages.forEach {
-                PageTransformers.resetTransforms(it)
-                it.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                // Match ViewPager2: prepare the incoming page before the
-                // transition starts, so its first visible frame is ready.
-                PageTransformers.applyEffect(it, effect, direction.toFloat())
-                it.translationX += direction * width
-                it.buildLayer()
+            val livePages = transitionPages()
+            if (livePages.isEmpty() || !body.isAttachedToWindow || tabSnapshotView !== outgoing) {
+                discardTabSnapshot()
+                return@doOnPreDraw
             }
-            outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+            // Capture the incoming content after the adapter and RecyclerView
+            // have completed layout, but before hiding the live page.
+            val scroller = binding.drawerFastScroller
+            val bubble = binding.drawerFastScrollBubble
+            val scrollerAlpha = scroller.alpha
+            val bubbleAlpha = bubble.alpha
+            val outgoingVisibility = outgoing.visibility
+            scroller.alpha = 0f
+            bubble.alpha = 0f
+            outgoing.visibility = View.INVISIBLE
+            val incomingBitmap = android.graphics.Bitmap.createBitmap(
+                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+            )
+            body.draw(android.graphics.Canvas(incomingBitmap))
+            outgoing.visibility = outgoingVisibility
+            scroller.alpha = scrollerAlpha
+            bubble.alpha = bubbleAlpha
+
+            val incoming = android.widget.ImageView(context).apply {
+                setImageBitmap(incomingBitmap)
+                scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                isClickable = false
+                isFocusable = false
+            }
+            body.addView(
+                incoming,
+                android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            tabIncomingSnapshotView = incoming
+            tabHiddenIncomingViews = livePages.map { it to it.visibility }
+            livePages.forEach { it.visibility = View.INVISIBLE }
+
+            PageTransformers.resetTransforms(outgoing)
+            PageTransformers.resetTransforms(incoming)
             PageTransformers.applyEffect(outgoing, effect, oldStart)
             outgoing.translationX += oldStart * width
+            PageTransformers.applyEffect(incoming, effect, direction.toFloat())
+            incoming.translationX += direction * width
+            outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            incoming.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             outgoing.buildLayer()
+            incoming.buildLayer()
             showFastScroller(false)
-    
+
             val animator = android.animation.ValueAnimator.ofFloat(0f, 1f)
             val duration = drag?.let {
                 PageFlingSettle.durationMs(
@@ -401,14 +435,11 @@ class DrawerController(
             } ?: Animations.duration(prefs, TAB_SLIDE_MS)
             if (duration <= 0L) {
                 discardTabSnapshot()
-                incomingPages.forEach {
-                    PageTransformers.resetTransforms(it)
-                    it.setLayerType(View.LAYER_TYPE_NONE, null)
-                }
+                PageTransformers.resetTransforms(body)
                 showFastScroller(true)
                 return@doOnPreDraw
             }
-    
+
             animator.duration = duration
             animator.interpolator = if (drag != null) {
                 PageFlingSettle.QuinticOut
@@ -419,31 +450,22 @@ class DrawerController(
                 val fraction = frame.animatedValue as Float
                 val outgoingPosition = oldStart + (-direction - oldStart) * fraction
                 val incomingPosition = direction * (1f - fraction)
-    
+
                 PageTransformers.applyEffect(outgoing, effect, outgoingPosition)
                 outgoing.translationX += outgoingPosition * width
-    
-                incomingPages.forEach { page ->
-                    PageTransformers.applyEffect(page, effect, incomingPosition)
-                    page.translationX += incomingPosition * width
-                }
+                PageTransformers.applyEffect(incoming, effect, incomingPosition)
+                incoming.translationX += incomingPosition * width
             }
             animator.addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (tabTransitionAnimator === animator) tabTransitionAnimator = null
                     if (tabSnapshotView === outgoing) discardTabSnapshot()
-                    incomingPages.forEach {
-                        PageTransformers.resetTransforms(it)
-                        it.setLayerType(View.LAYER_TYPE_NONE, null)
-                    }
                     PageTransformers.resetTransforms(body)
                     body.setLayerType(View.LAYER_TYPE_NONE, null)
                     showFastScroller(true)
                 }
             })
             tabTransitionAnimator = animator
-            // Let the prepared page complete one draw before advancing the
-            // animator. Starting inside pre-draw skipped its first rendered frame.
             body.postOnAnimation {
                 if (tabTransitionAnimator === animator && tabSnapshotView === outgoing &&
                     body.isAttachedToWindow
@@ -451,7 +473,6 @@ class DrawerController(
                     animator.start()
                 }
             }
-    
         }
     }
 
