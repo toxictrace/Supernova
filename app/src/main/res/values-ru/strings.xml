@@ -652,6 +652,8 @@
     <string name="desktop_padding_v">Вертикальный отступ страницы</string>
     <string name="padding_dp_value">%1$d dp</string>
     <string name="desktop_locked">Заблокировать расположение</string>
+    <string name="desktop_folder_nesting">Разрешить вложение папок</string>
+    <string name="dock_folder_nesting">Разрешить вложение папок в доке</string>
     <string name="widget_overlap">Разрешить размещение поверх виджетов</string>
     <string name="widget_padding">Отступ виджета</string>
     <string name="desktop_locked_toast">Расположение заблокировано</string>
