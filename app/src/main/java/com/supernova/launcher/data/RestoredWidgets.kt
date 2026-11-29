@@ -11,6 +11,29 @@ internal object RestoredWidgets {
         model.items.count { it.itemType == ItemType.WIDGET && it.appWidgetId == null } +
             model.feedCards.count { it.widgetProvider != null && it.appWidgetId == null }
 
+    // Android's host restore supplies a map of old ids to live new ids.
+    // Adopt only ids still bound to the saved provider.
+    fun withRemappedIds(
+        model: LauncherModel,
+        oldToNew: Map<Int, Int>,
+        widgetBound: (appWidgetId: Int, provider: String?) -> Boolean
+    ): LauncherModel {
+        if (oldToNew.isEmpty()) return model
+        fun remap(id: Int?, provider: String?): Int? {
+            val moved = id?.let(oldToNew::get) ?: return id
+            return if (widgetBound(moved, provider)) moved else id
+        }
+        return model.copy(
+            items = model.items.map { item ->
+                if (item.itemType != ItemType.WIDGET) item
+                else item.copy(appWidgetId = remap(item.appWidgetId, item.widgetProvider))
+            },
+            feedCards = model.feedCards.map { card ->
+                card.copy(appWidgetId = remap(card.appWidgetId, card.widgetProvider))
+            }
+        )
+    }
+
     fun withStaleCleared(
         model: LauncherModel,
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean

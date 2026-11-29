@@ -951,6 +951,18 @@ class LauncherViewModel(
             listOfNotNull(searchBarWidget.takeIf { it != 0 })).toSet()
     }
 
+    // Update the restored layout and its search-bar widget from Android's host ID map.
+    suspend fun adoptRestoredWidgetIds(oldToNew: Map<Int, Int>): Boolean {
+        val bound = widgetBoundCheck()
+        if (!repository.adoptRestoredWidgetIds(oldToNew, bound)) return false
+        val prefs = preferences.snapshot()
+        val moved = oldToNew[prefs.searchBarWidgetId]
+        if (moved != null && bound(moved, prefs.searchBarWidgetProvider)) {
+            preferences.setSearchBarWidget(moved, prefs.searchBarWidgetProvider)
+        }
+        return true
+    }
+
     fun setWidgetId(itemId: String, appWidgetId: Int) = persist { repository.setWidgetId(itemId, appWidgetId) }
 
     fun resizeWidget(

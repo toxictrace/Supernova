@@ -199,6 +199,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Android restores app-widget host ids during device transfers. -->
+        <receiver
+            android:name=".widget.WidgetHostRestoredReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_HOST_RESTORED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Device admin (force-lock only) backing the device-admin screen
              lock method, as an alternative to the accessibility service. -->
         <receiver

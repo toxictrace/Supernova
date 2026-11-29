@@ -825,6 +825,16 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // Apply Android's host-restore id map. False means the layout wasn't readable.
+    suspend fun adoptRestoredWidgetIds(
+        oldToNew: Map<Int, Int>,
+        widgetBound: (appWidgetId: Int, provider: String?) -> Boolean
+    ): Boolean {
+        if (!modelReadable()) return false
+        mutate { current -> RestoredWidgets.withRemappedIds(current, oldToNew, widgetBound) }
+        return true
+    }
+
     // Sets a bound widget as a card's featured content. The old host id (if
     // any) is freed by the caller before this runs.
     // A widget restored without a live id has one again.

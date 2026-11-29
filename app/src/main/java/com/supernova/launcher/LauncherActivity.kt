@@ -743,7 +743,7 @@ class LauncherActivity :
         observeState()
                 reconcilePinnedShortcutState()
         maybeShowOnboarding()
-        widgets.sweepOrphanIds()
+        widgets.adoptRestoredIdsAndSweep()
         observeBadges()
         restoreDockPage()
 

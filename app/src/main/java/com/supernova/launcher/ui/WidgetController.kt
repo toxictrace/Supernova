@@ -34,6 +34,7 @@ import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.runLogged
 import com.supernova.launcher.widget.SupernovaWidgetHost
+import com.supernova.launcher.widget.WidgetHostRestore
 import com.supernova.launcher.widget.SupernovaWidgetHostView
 import com.supernova.launcher.widget.WidgetFeatures
 import com.supernova.launcher.widget.WidgetResizeFrame
@@ -235,11 +236,19 @@ class WidgetController(
                 abortPendingWidget()
                 Toast.makeText(activity, R.string.widget_provider_missing, Toast.LENGTH_SHORT).show()
             } else {
+                (pending.target as? Target.Restored)?.let { retryRestoredBinds(it.itemId) }
                 proceedToConfigure(info)
             }
         } else {
             abortPendingWidget()
         }
+    }
+
+    // After one restored widget's bind permission is granted, retry the rest.
+    private fun retryRestoredBinds(tappedItemId: String) {
+        rebindsTried.clear()
+        rebindsTried += tappedItemId
+        rebindRestoredWidgets(viewModel.state.value.model)
     }
 
     private val configureWidgetLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -264,10 +273,13 @@ class WidgetController(
         registry.registerSavedStateProvider(PENDING_WIDGET_STATE) { pendingWidget?.toBundle() ?: Bundle() }
     }
 
-    // Reclaims host ids leaked by any interrupted add flow or by uninstall-driven
-    // item removal; deleting an already-deleted id is a no-op.
-    fun sweepOrphanIds() {
+    // Adopt Android-restored ids before sweeping orphaned host ids.
+    fun adoptRestoredIdsAndSweep() {
         activity.lifecycleScope.launch {
+            val oldToNew = WidgetHostRestore.pending(activity)
+            if (oldToNew.isNotEmpty() && viewModel.adoptRestoredWidgetIds(oldToNew)) {
+                WidgetHostRestore.clear(activity)
+            }
             val referenced = viewModel.persistedWidgetIds() ?: return@launch
             appWidgetHost.appWidgetIds
                 .filter { it !in referenced && it != pendingWidget?.widgetId && it !in reboundIds }
