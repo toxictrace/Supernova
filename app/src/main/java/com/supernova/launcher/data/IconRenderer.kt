@@ -108,7 +108,8 @@ class IconRenderer(context: Context) {
         // Only raw legacy icons need it: adaptive icons and pack plates are
         // already uniform, and shaped rendering deliberately overfills.
         val isRawLegacy = shapePath == null &&
-            decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable
+            decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable &&
+            !fillPackArtworkToShape
         val shouldNormalize = reshapeLegacy != ReshapeLegacy.OFF && isRawLegacy
         // The pane's outline, when there is one: the shadow keeps clear of it.
         val glassMask = drawSource(canvas, source, decoration, shapePath, glass, fillPackArtworkToShape)
@@ -613,7 +614,13 @@ class IconRenderer(context: Context) {
                 } else null
                 drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
             } else if (glassMask == null) {
-                drawBase(canvas, source, scale, hasBack = back != null)
+                drawBase(
+                    canvas,
+                    source,
+                    scale,
+                    hasBack = back != null,
+                    fillPackArtworkToShape = fillPackArtworkToShape
+                )
             }
 
             decoration?.mask?.let { mask ->
@@ -639,50 +646,41 @@ class IconRenderer(context: Context) {
         }
     }
 
-    // Pick the most common opaque non-white colour for a Legacy plate.
-    // Quantized buckets combine nearby shades instead of counting RGB noise.
+    // Pick the most common opaque chromatic colour for a Legacy plate.
+    // Neutral black, white and grey artwork uses the neutral default plate.
     private fun legacyPlateColor(bitmap: Bitmap): Int {
         val width = bitmap.width
         val height = bitmap.height
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val counts = HashMap<Int, Long>()
+        val sums = HashMap<Int, LongArray>()
+        for (pixel in pixels) {
+            val alpha = Color.alpha(pixel)
+            if (alpha < 96) continue
+            val red = Color.red(pixel)
+            val green = Color.green(pixel)
+            val blue = Color.blue(pixel)
+            // Ignore neutral pixels so monochrome artwork cannot tint the plate.
+            if (maxOf(red, green, blue) - minOf(red, green, blue) < 24) continue
 
-        fun dominantColor(includeNearWhite: Boolean): Int? {
-            val counts = HashMap<Int, Long>()
-            val sums = HashMap<Int, LongArray>()
-            for (pixel in pixels) {
-                val alpha = Color.alpha(pixel)
-                if (alpha < 96) continue
-                val red = Color.red(pixel)
-                val green = Color.green(pixel)
-                val blue = Color.blue(pixel)
-                val nearWhite = red >= 224 && green >= 224 && blue >= 224 &&
-                    maxOf(red, green, blue) - minOf(red, green, blue) <= 24
-                if (!includeNearWhite && nearWhite) continue
-
-                val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
-                counts[key] = (counts[key] ?: 0L) + alpha.toLong()
-                val sum = sums.getOrPut(key) { LongArray(4) }
-                sum[0] += red.toLong() * alpha
-                sum[1] += green.toLong() * alpha
-                sum[2] += blue.toLong() * alpha
-                sum[3] += alpha.toLong()
-            }
-            val key = counts.maxByOrNull { it.value }?.key ?: return null
-            val sum = sums.getValue(key)
-            val weight = sum[3].coerceAtLeast(1)
-            val darken = 0.78f
-            return Color.rgb(
-                (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
-                (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
-                (sum[2].toFloat() / weight * darken).roundToInt().coerceIn(0, 255)
-            )
+            val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+            counts[key] = (counts[key] ?: 0L) + alpha.toLong()
+            val sum = sums.getOrPut(key) { LongArray(4) }
+            sum[0] += red.toLong() * alpha
+            sum[1] += green.toLong() * alpha
+            sum[2] += blue.toLong() * alpha
+            sum[3] += alpha.toLong()
         }
-
-        // Prefer a chromatic dominant colour, but retain white/grey artwork as a valid source.
-        return dominantColor(includeNearWhite = false)
-            ?: dominantColor(includeNearWhite = true)
-            ?: PLATE_COLOR
+        val key = counts.maxByOrNull { it.value }?.key ?: return PLATE_COLOR
+        val sum = sums.getValue(key)
+        val weight = sum[3].coerceAtLeast(1)
+        val darken = 0.78f
+        return Color.rgb(
+            (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
+            (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
+            (sum[2].toFloat() / weight * darken).roundToInt().coerceIn(0, 255)
+        )
     }
 
     private fun largestInscribedCircleFraction(shape: Path, size: Int): Float {
@@ -941,11 +939,18 @@ class IconRenderer(context: Context) {
         return output
     }
 
-    private fun drawBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean) {
-        // IconViewer sizing, with Supernova's Normalize icon size preference.
+    private fun drawBase(
+        canvas: Canvas,
+        source: Drawable,
+        packScale: Float,
+        hasBack: Boolean,
+        fillPackArtworkToShape: Boolean = false
+    ) {
+        // Finished pack artwork keeps its authored footprint; Normalize icon size
+        // applies only to raw app icons and must not shrink a matched pack icon.
         val fraction = when {
             hasBack -> packScale.coerceIn(0.3f, 1f)
-            source is AdaptiveIconDrawable -> 1f
+            fillPackArtworkToShape || source is AdaptiveIconDrawable -> 1f
             else -> asIsFraction(source)
         }
         val drawnSize = (iconSizePx * fraction).roundToInt()
