@@ -579,7 +579,6 @@ class DrawerController(
                 body.translationX = 0f
                 body.setLayerType(View.LAYER_TYPE_NONE, null)
                 showFastScroller(true)
-                scheduleSwipeSnapshotCache()
             }
         })
         tabTransitionAnimator = animator
@@ -736,7 +735,6 @@ class DrawerController(
                     PageTransformers.resetTransforms(body)
                     body.setLayerType(View.LAYER_TYPE_NONE, null)
                     showFastScroller(true)
-                    scheduleSwipeSnapshotCache()
                 }
             })
             tabTransitionAnimator = animator
@@ -1326,7 +1324,6 @@ class DrawerController(
                 }
                 if (slide && !swipePreviewCommit) slideInTab(direction)
                 if (!swipePreviewCommit) binding.drawerListContainer.postOnAnimation {
-                    scheduleSwipeSnapshotCache()
                 }
             }
 
