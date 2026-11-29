@@ -2277,8 +2277,13 @@ class LauncherActivity :
 
         // Fewer pages than the one showing: back to the main page.
         if (dockPage >= prefs.dockPages) dockPage = 0
-        val dockByRank = viewModel.dockItems().associateBy { it.rank }
+        val dockItems = viewModel.dockItems()
+        val dockByRank = dockItems.associateBy { it.rank }
         val rankBase = dockPage * prefs.dockCount
+        val pageItems = dockItems.filter { it.rank in rankBase until rankBase + prefs.dockCount }
+        val slotPlacements = DockSlotLayout.placements(
+            pageItems, rankBase, prefs.dockCount, prefs.dockSpreadIcons
+        )
         // What each icon column has to work with, so the icon can be sized to
         // its slot rather than overflowing it. The dock's laid-out width is
         // authoritative once there is one; before that the window minus the
@@ -2290,7 +2295,8 @@ class LauncherActivity :
             dp(DOCK_ITEM_PADDING_V_DP * 2 + DOCK_SLOT_PADDING_V_DP * 2)
 
         repeat(prefs.dockCount) { slotIndex ->
-            val rank = rankBase + slotIndex
+            val placement = slotPlacements[slotIndex]
+            val rank = placement.rank
             val slot = FrameLayout(this).apply {
                 // No horizontal inset: the LinearLayout already spaces the
                 // slots evenly, so padding here only narrowed the label - the
@@ -2315,6 +2321,7 @@ class LauncherActivity :
                 // drag-source hiding on a reused view - but an item whose
                 // drop is still settling stays hidden until it lands.
                 itemView.alpha = if (drag.isSettling(item.id)) 0f else 1f
+                itemView.translationX = placement.offsetFraction * dockSlotWidthPx
                 slot.addView(
                     itemView,
                     FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

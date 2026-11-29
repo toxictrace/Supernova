@@ -672,6 +672,12 @@ object SettingsCatalogue {
                     display = { it.toString() },
                     preview = { p, v -> p.copy(dockCount = v) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
+                SettingItem.Toggle(
+                    R.string.dock_spread_icons,
+                    get = { it.dockSpreadIcons },
+                    set = { viewModel.set(Pref.dockSpreadIcons, it) },
+                    subtitle = R.string.dock_spread_icons_summary
+                ).waitsOn(R.string.dock_enabled, dockOff),
                 SettingItem.Slider(
                     R.string.dock_pages,
                     min = 1, max = Pref.DOCK_PAGES_MAX,

@@ -191,6 +191,7 @@ object Pref {
     val desktopFolderNesting = bool("desktop_folder_nesting")
     val dockEnabled = bool("dock_enabled")
     val dockFolderNesting = bool("dock_folder_nesting")
+    val dockSpreadIcons = bool("dock_spread_icons")
     val dockPages = int("dock_pages", 1..DOCK_PAGES_MAX)
     val dockBgStyle = choice("dock_bg_style", DockBgStyle.entries)
     val dockBgOpacity = float("dock_bg_opacity", 0f..1f)

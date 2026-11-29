@@ -96,6 +96,8 @@
     <string name="grid_rows">Строки</string>
     <string name="grid_cols">Столбцы</string>
     <string name="dock_count">Количество мест на панели</string>
+    <string name="dock_spread_icons">Равномерно распределять значки</string>
+    <string name="dock_spread_icons_summary">Распределять значки по всей ширине панели.</string>
     <string name="show_labels">Показывать подписи иконок</string>
     <string name="wallpaper_scroll">Прокручивать обои вместе со страницами</string>
     <string name="subgrid">Точное позиционирование по половине ячейки</string>

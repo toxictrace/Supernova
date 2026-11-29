@@ -217,6 +217,8 @@ data class LauncherPrefs(
     val dockEnabled: Boolean = true,
     // Allow a dock folder to be dropped inside another dock folder.
     val dockFolderNesting: Boolean = true,
+    // Spread occupied dock slots evenly across the bar instead of keeping their stored ranks fixed.
+    val dockSpreadIcons: Boolean = true,
     // Dock rank space is page * dockCount + slot; extra pages swipe in place.
     val dockPages: Int = 1,
     val dockBgStyle: DockBgStyle = DockBgStyle.NONE,
