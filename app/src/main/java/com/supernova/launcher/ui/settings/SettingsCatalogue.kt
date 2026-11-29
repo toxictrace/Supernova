@@ -437,15 +437,6 @@ object SettingsCatalogue {
                 // Only does something where labels may take two lines: the
                 // drawer and folders, whose rows otherwise follow their
                 // longest label (#347).
-                SettingItem.Toggle(
-                    R.string.label_even_rows,
-                    get = { it.labelEvenRows },
-                    set = { viewModel.set(Pref.labelEvenRows, it) },
-                    subtitle = R.string.label_even_rows_summary
-                ).waitsOn(R.string.label_group) {
-                    LabelStyler.singleLineFor(LabelContext.DRAWER, it) &&
-                        LabelStyler.singleLineFor(LabelContext.FOLDER, it)
-                },
                 rows.color(R.string.desktop_label_color, { it.desktopLabelColor }) {
                     viewModel.set(Pref.desktopLabelColor, it)
                 },
@@ -960,6 +951,9 @@ object SettingsCatalogue {
                 *labelOverrideItems(context, viewModel, actions, LabelContext.DRAWER) {
                     needsOn(R.string.drawer_labels, !it.drawerLabels)
                 }.toTypedArray(),
+                evenRowsItem(viewModel, LabelContext.DRAWER) {
+                    needsOn(R.string.drawer_labels, !it.drawerLabels)
+                },
                 SettingItem.Toggle(
                     R.string.drawer_fast_scroller,
                     get = { it.drawerFastScroller },
@@ -1510,6 +1504,9 @@ object SettingsCatalogue {
                 *labelOverrideItems(context, viewModel, actions, LabelContext.FOLDER) {
                     needsOn(R.string.folder_labels, !it.folderLabels)
                 }.toTypedArray(),
+                evenRowsItem(viewModel, LabelContext.FOLDER) {
+                    needsOn(R.string.folder_labels, !it.folderLabels)
+                },
                 SettingItem.Toggle(
                     R.string.folder_close_on_launch,
                     get = { it.folderCloseOnLaunch },
@@ -2296,6 +2293,32 @@ private fun dependsOn(@StringRes setting: Int, unmet: Boolean) =
 private val drawerFieldOff: (LauncherPrefs) -> Boolean = { !SearchBarPrefs.drawerFieldShown(it) }
 private val desktopBarOff: (LauncherPrefs) -> Boolean = {
     SearchBarPlacement.fromName(SearchBarPrefs.desktopBar(it).placement) == SearchBarPlacement.NONE
+}
+
+// Each page keeps its own even-row setting. The old shared value remains a
+// fallback until a page is changed for the first time.
+private fun evenRowsItem(
+    viewModel: LauncherViewModel,
+    labelContext: LabelContext,
+    sectionHidden: (LauncherPrefs) -> SettingItem.HiddenBy?
+): SettingItem {
+    fun customized(prefs: LauncherPrefs) =
+        LabelConfig.decode(prefs.labelConfig).stored(labelContext).active()
+
+    return SettingItem.Toggle(
+        R.string.label_even_rows,
+        get = { LabelStyler.evenRows(labelContext, it) },
+        set = { on ->
+            viewModel.setAll(LabelStyler.evenRowsWrites(labelContext, on, viewModel.state.value.prefs))
+        },
+        subtitle = R.string.label_even_rows_summary
+    ).hiddenWhen(sectionHidden).nested().waitsOn(R.string.label_single_line) {
+        customized(it) && LabelStyler.singleLineFor(labelContext, it)
+    }.blockedWhen {
+        R.string.needs_two_line_labels.takeIf { _ ->
+            !customized(it) && LabelStyler.singleLineFor(labelContext, it)
+        }
+    }
 }
 
 private fun SettingItem.waitsOnDrawerField() = waitsOn(R.string.search_bar_placement, drawerFieldOff)

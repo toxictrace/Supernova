@@ -722,7 +722,8 @@
     <string name="label_font">Шрифт подписи</string>
     <string name="label_single_line">Подписи в одну строку</string>
     <string name="label_even_rows">Равные интервалы между рядами</string>
-    <string name="label_even_rows_summary">В списке приложений и папках предусмотрено место для двухстрочных подписей</string>
+    <string name="label_even_rows_summary">В рядах предусмотрено место для двухстрочных подписей</string>
+    <string name="needs_two_line_labels">На главном экране включены однострочные подписи</string>
     <string name="icon_size">Размер иконок</string>
     <string name="icon_size_fitted">Иконки имеют максимальный размер для этой сетки. Уменьшите количество строк или столбцов либо отключите подписи, чтобы увеличить иконки.</string>
     <string name="label_group">Подписи иконок</string>
