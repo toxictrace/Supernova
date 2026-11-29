@@ -258,45 +258,59 @@ class DrawerController(
         tabTransitionAnimator?.cancel()
         tabTransitionAnimator = null
         body.animate().cancel()
-        if (drag != null) {
-            // The body follows the finger. The pinned header stays outside it.
-            val (remaining, velocity) = drag
-            val ms = PageFlingSettle.durationMs(
-                remaining.toInt(), body.width, velocity, body.resources.displayMetrics.density
-            )
-            body.animate()
-                .translationX(0f)
-                .alpha(1f)
-                .setDuration(ms.toLong())
-                .setInterpolator(PageFlingSettle.QuinticOut)
-                .withEndAction {
-                    body.setLayerType(View.LAYER_TYPE_NONE, null)
-                    showFastScroller(true)
-                }
-                .start()
-            return
-        }
+
         val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
         val effect = prefs.drawerPageEffect
-        val still = !Animations.pageEffects(prefs) || progress < 1f || body.width == 0
+        val still = !Animations.pageEffects(prefs) || !isVisible || body.width == 0
         if (still || filtering || direction == 0) {
             PageTransformers.resetTransforms(body)
             body.setLayerType(View.LAYER_TYPE_NONE, null)
             showFastScroller(true)
             return
         }
+
+        val width = body.width
+        // A drag already moved the old content. Continue from that exact
+        // offset, but apply the selected page effect while the new tab settles.
+        val startPosition = if (drag != null) {
+            (body.translationX / width).takeIf { kotlin.math.abs(it) > 0.001f }
+                ?: (-direction * (1f - drag.first / width).coerceIn(0f, 1f))
+        } else {
+            direction.toFloat()
+        }
+        if (kotlin.math.abs(startPosition) < 0.001f) {
+            PageTransformers.resetTransforms(body)
+            body.setLayerType(View.LAYER_TYPE_NONE, null)
+            showFastScroller(true)
+            return
+        }
+
         showFastScroller(false)
         body.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        val animator = android.animation.ValueAnimator.ofFloat(1f, 0f)
-        animator.duration = Animations.duration(prefs, TAB_SLIDE_MS)
-        animator.interpolator = android.view.animation.DecelerateInterpolator()
+        val animator = android.animation.ValueAnimator.ofFloat(startPosition, 0f)
+        val duration = drag?.let {
+            PageFlingSettle.durationMs(
+                it.first.toInt(), width, it.second, body.resources.displayMetrics.density
+            ).toLong()
+        } ?: Animations.duration(prefs, TAB_SLIDE_MS)
+        if (duration <= 0L) {
+            PageTransformers.resetTransforms(body)
+            body.setLayerType(View.LAYER_TYPE_NONE, null)
+            showFastScroller(true)
+            return
+        }
+        animator.duration = duration
+        animator.interpolator = if (drag != null) {
+            PageFlingSettle.QuinticOut
+        } else {
+            android.view.animation.DecelerateInterpolator()
+        }
         animator.addUpdateListener { frame ->
-            val fraction = frame.animatedValue as Float
-            val position = direction * fraction
+            val position = frame.animatedValue as Float
             PageTransformers.applyEffect(body, effect, position)
-            // ViewPager2 normally positions a page beside the current one.
-            // This body is a single view, so reproduce that layout offset.
-            body.translationX += direction * body.width * fraction
+            // ViewPager2 supplies this offset for its pages. The drawer has
+            // one body view, so reproduce it after applying the page effect.
+            body.translationX += position * width
         }
         animator.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
