@@ -204,7 +204,7 @@ class DrawerController(
     private fun attachTabSwipe() {
         binding.drawerRecycler.addOnItemTouchListener(
             TabSwipeDrag(
-                binding.drawerListContainer,
+                binding.drawerTabs,
                 swipeable = ::tabSwipeable,
                 hasTab = { delta -> adjacentTab(delta) != null },
                 onCommit = { delta, remaining, velocity ->
@@ -255,9 +255,25 @@ class DrawerController(
     // settle time for the finger's speed.
     private fun slideInTab(direction: Int) {
         val prefs = viewModel.state.value.prefs
-        val list = binding.drawerListContainer
         val drag = dragSettle
         dragSettle = null
+        if (drag != null) {
+            // During a finger swipe only the tab strip follows the gesture.
+            // The app area and the separated Recent row stay in place.
+            val tabs = binding.drawerTabs
+            tabs.animate().cancel()
+            val (remaining, velocity) = drag
+            val ms = PageFlingSettle.durationMs(
+                remaining.toInt(), tabs.width, velocity, tabs.resources.displayMetrics.density
+            )
+            tabs.animate()
+                .translationX(0f)
+                .setDuration(ms.toLong())
+                .setInterpolator(PageFlingSettle.QuinticOut)
+                .start()
+            return
+        }
+        val list = binding.drawerListContainer
         list.animate().cancel()
         val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
         val still = !Animations.enabled(prefs) || progress < 1f || list.width == 0
@@ -269,24 +285,12 @@ class DrawerController(
             return
         }
         showFastScroller(false)
-        // A layer for the fade: without one, every frame drew the whole list
-        // offscreen (about 20ms a frame on the Samsung).
         list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        val animator = if (drag != null) {
-            val (remaining, velocity) = drag
-            list.translationX = direction * remaining
-            list.alpha = TAB_DRAG_START_ALPHA
-            val ms = PageFlingSettle.durationMs(
-                remaining.toInt(), list.width, velocity, list.resources.displayMetrics.density
-            )
-            list.animate().setDuration(ms.toLong()).setInterpolator(PageFlingSettle.QuinticOut)
-        } else {
-            list.translationX = direction * list.width * TAB_SLIDE_FRACTION
-            list.alpha = 0f
-            list.animate().setDuration(Animations.duration(prefs, TAB_SLIDE_MS))
-                .setInterpolator(android.view.animation.DecelerateInterpolator())
-        }
-        animator.translationX(0f).alpha(1f)
+        list.translationX = direction * list.width * TAB_SLIDE_FRACTION
+        list.alpha = 0f
+        list.animate().translationX(0f).alpha(1f)
+            .setDuration(Animations.duration(prefs, TAB_SLIDE_MS))
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
             .withEndAction {
                 list.setLayerType(View.LAYER_TYPE_NONE, null)
                 showFastScroller(true)
