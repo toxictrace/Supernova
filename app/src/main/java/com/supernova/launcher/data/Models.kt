@@ -212,7 +212,11 @@ data class LauncherPrefs(
     val desktopPaddingH: Int = 0,
     val desktopPaddingV: Int = 12,
     val desktopLocked: Boolean = false,
+    // Allow a workspace folder to be dropped inside another workspace folder.
+    val desktopFolderNesting: Boolean = true,
     val dockEnabled: Boolean = true,
+    // Allow a dock folder to be dropped inside another dock folder.
+    val dockFolderNesting: Boolean = true,
     // Dock rank space is page * dockCount + slot; extra pages swipe in place.
     val dockPages: Int = 1,
     val dockBgStyle: DockBgStyle = DockBgStyle.NONE,

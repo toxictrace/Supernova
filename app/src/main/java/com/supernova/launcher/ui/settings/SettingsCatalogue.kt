@@ -622,6 +622,11 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.desktopLocked, it) }
                 ),
                 SettingItem.Toggle(
+                    R.string.desktop_folder_nesting,
+                    get = { it.desktopFolderNesting },
+                    set = { viewModel.set(Pref.desktopFolderNesting, it) }
+                ),
+                SettingItem.Toggle(
                     R.string.widget_overlap,
                     get = { it.widgetOverlap },
                     set = { viewModel.set(Pref.widgetOverlap, it) }
@@ -765,6 +770,11 @@ object SettingsCatalogue {
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
                 SettingItem.Accordion(R.string.advanced),
+                SettingItem.Toggle(
+                    R.string.dock_folder_nesting,
+                    get = { it.dockFolderNesting },
+                    set = { viewModel.set(Pref.dockFolderNesting, it) }
+                ).waitsOn(R.string.dock_enabled, dockOff),
                 SettingItem.Toggle(
                     R.string.dock_infinite_scroll,
                     get = { it.dockInfiniteScroll },

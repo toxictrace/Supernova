@@ -630,6 +630,7 @@
     <string name="style_strip_sample">Aa</string>
 
     <string name="dock_enabled">Show dock</string>
+    <string name="dock_folder_nesting">Allow nested folders</string>
     <string name="dock_pages">Dock pages</string>
     <string name="dock_bg_style">Dock background</string>
     <string name="dock_bg_opacity">Background opacity</string>
@@ -654,6 +655,7 @@
     <string name="desktop_padding_v">Vertical page padding</string>
     <string name="padding_dp_value">%1$d dp</string>
     <string name="desktop_locked">Lock layout</string>
+    <string name="desktop_folder_nesting">Allow nested folders</string>
     <string name="widget_overlap">Allow placing items over widgets</string>
     <string name="widget_padding">Widget padding</string>
     <string name="desktop_locked_toast">Layout is locked</string>

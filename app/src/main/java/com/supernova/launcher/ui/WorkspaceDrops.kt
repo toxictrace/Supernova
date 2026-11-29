@@ -15,6 +15,7 @@ import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherModel
+import com.supernova.launcher.data.NestedFolders
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.data.isLargeIcon
 import kotlin.math.abs
@@ -302,22 +303,33 @@ class WorkspaceDrops(
     // The centre-zone rule: hovering the middle of a folder-eligible item
     // still means "merge into a folder"; anywhere else means "make space".
     private fun folderHover(payload: DragPayload, page: Int, rawCellX: Float, rawCellY: Float): Boolean {
+        val prefs = viewModel.state.value.prefs
+        val model = viewModel.state.value.model
         val excludeId: String?
+        var movingFolder: LauncherItem? = null
         when (payload) {
             is DragPayload.DrawerApp, is DragPayload.DrawerShortcut -> excludeId = null
-            // A folder goes into no folder, and makes none with an icon.
+            // Drawer folders are still placed as new workspace folders.
             is DragPayload.DrawerFolder -> return false
             is DragPayload.ExistingItem -> {
-                val item = viewModel.state.value.model.items.firstOrNull { it.id == payload.itemId } ?: return false
-                if (item.itemType != ItemType.APP && item.itemType != ItemType.SHORTCUT) return false
-                // A large icon makes room where it lands rather than a folder.
-                if (item.isLargeIcon) return false
+                val item = model.items.firstOrNull { it.id == payload.itemId } ?: return false
+                if (item.itemType == ItemType.FOLDER) {
+                    if (!prefs.desktopFolderNesting) return false
+                    movingFolder = item
+                } else {
+                    if (item.itemType != ItemType.APP && item.itemType != ItemType.SHORTCUT) return false
+                    // A large icon makes room where it lands rather than a folder.
+                    if (item.isLargeIcon) return false
+                }
                 excludeId = item.id
             }
             // Nor does a sheet's widget or shortcut row, still to be made.
             is DragPayload.NewWidget, is DragPayload.NewShortcut -> return false
         }
-        return folderTargetId(page, rawCellX, rawCellY, excludeId) != null
+        val targetId = folderTargetId(page, rawCellX, rawCellY, excludeId) ?: return false
+        val folder = movingFolder ?: return true
+        val target = model.items.firstOrNull { it.id == targetId } ?: return false
+        return target.itemType == ItemType.FOLDER && NestedFolders.canHold(model.items, target.id, folder)
     }
 
     // The folder-eligible item whose centre zone the hover is in, if any.

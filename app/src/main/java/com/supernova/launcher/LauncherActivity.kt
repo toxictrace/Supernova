@@ -4933,10 +4933,12 @@ class LauncherActivity :
     override fun isSettling(itemId: String): Boolean = drag.isSettling(itemId)
 
     // False when the drop can't be taken: the picture then flies back.
-    override fun canMergeIntoDock(payload: DragPayload, rank: Int): Boolean =
-        dockMergeItem(payload, preview = true)?.let {
-            com.supernova.launcher.data.DockFolders.target(viewModel.state.value.model, it, rank)
-        } != null
+    override fun canMergeIntoDock(payload: DragPayload, rank: Int): Boolean {
+        val prefs = viewModel.state.value.prefs
+        val moving = dockMergeItem(payload, preview = true) ?: return false
+        if (moving.itemType == ItemType.FOLDER && !prefs.dockFolderNesting) return false
+        return com.supernova.launcher.data.DockFolders.target(viewModel.state.value.model, moving, rank) != null
+    }
 
     // The item a dock merge drops: the dragged one, or a new one for an app
     // or shortcut from the drawer. preview: only asking, so a shortcut isn't
