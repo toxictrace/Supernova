@@ -5049,7 +5049,7 @@ class LauncherActivity :
             val count = itemIcons.folderBadgeCount(item)
             if (count > 0 && icon != null) itemIcons.badgeDrawable(icon, count) else icon
         } else {
-            itemIcons.withBadge(icon, item.packageName, item.className, item.userSerial)
+            itemIcons.withBadge(icon, item)
         }
 
     // Each home and dock item's last icon (before its badge), by item id.
