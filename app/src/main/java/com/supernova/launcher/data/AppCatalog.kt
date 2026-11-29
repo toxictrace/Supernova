@@ -315,7 +315,7 @@ class AppCatalog(
         return iconCache.get(calKey) ?: iconPacks.calendarDrawable(app.packageName, app.className, day)
             ?.let { calendar ->
                 runLogged("render calendar icon") {
-                    iconRenderer.renderPackArtwork(calendar)
+                    iconRenderer.renderPackArtwork(calendar, shape, customShapeSpec)
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -420,7 +420,7 @@ class AppCatalog(
             } else {
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
-                    packArtwork -> iconRenderer.renderPackArtwork(source)
+                    packArtwork -> iconRenderer.renderPackArtwork(source, effectiveShape, customShapeSpec)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
                     finishedArt -> iconRenderer.render(source, shape = effectiveShape, customShape = customShapeSpec, glass = glass, fillPackArtworkToShape = true)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)

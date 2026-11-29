@@ -121,17 +121,26 @@ class IconRenderer(context: Context) {
         return if (shadow) withShadow(flat, glassMask) else BitmapDrawable(resources, flat)
     }
 
-    // Flatten a ready-made icon from an icon pack without applying launcher
-    // normalization, a selected shape, pack decoration, or glass.
-    fun renderPackArtwork(source: Drawable): Drawable {
+    // Keep a themed pack icon intact for System, or clip its full-size artwork
+    // to the user's selected shape without adding a plate or scaling it down.
+    fun renderPackArtwork(
+        source: Drawable,
+        shape: IconShape = IconShape.SYSTEM,
+        customShape: CustomShapeSpec? = null
+    ): Drawable {
         val size = iconSizePx
         val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val shapePath = shape.pathFor(size.toFloat(), customShape)
+        val save = canvas.save()
         val oldBounds = Rect(source.bounds)
         try {
+            if (shapePath != null) canvas.clipPath(shapePath)
             source.setBounds(0, 0, size, size)
-            source.draw(Canvas(bitmap))
+            drawDrawableWithoutAdaptiveMask(canvas, source)
         } finally {
             source.bounds = oldBounds
+            canvas.restoreToCount(save)
         }
         return if (shadow) withShadow(bitmap) else bitmap.toDrawable(resources)
     }
