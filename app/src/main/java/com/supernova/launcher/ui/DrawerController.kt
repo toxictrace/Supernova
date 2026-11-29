@@ -209,12 +209,21 @@ class DrawerController(
                 swipeable = ::tabSwipeable,
                 hasTab = { delta -> adjacentTab(delta) != null },
                 onCommit = { delta, remaining, velocity ->
-                    dragSettle = remaining to velocity
-                    selectAdjacentTab(delta)
-                    // No change after all (the bar changed under the finger).
-                    if (dragSettle != null) {
-                        dragSettle = null
-                        slideInTab(0)
+                    if (tabSwipePreviewDirection != delta) {
+                        prepareSwipePreview(delta)
+                    }
+                    if (tabIncomingSnapshotView != null && tabSwipePreviewDirection == delta) {
+                        swipePreviewCommit = true
+                        selectAdjacentTab(delta)
+                        swipePreviewCommit = false
+                        settleSwipePreview(delta, remaining, velocity)
+                    } else {
+                        dragSettle = remaining to velocity
+                        selectAdjacentTab(delta)
+                        if (dragSettle != null) {
+                            dragSettle = null
+                            slideInTab(0)
+                        }
                     }
                 },
                 animate = { Animations.enabled(viewModel.state.value.prefs) },
@@ -222,19 +231,39 @@ class DrawerController(
                     val body = binding.drawerListContainer
                     val width = body.width.toFloat()
                     if (width > 0f) {
-                        val position = (offset / width).coerceIn(-0.999f, 0.999f)
-                        PageTransformers.applyEffect(
-                            body, viewModel.state.value.prefs.drawerPageEffect, position
-                        )
-                        body.translationX += offset
+                        val delta = if (offset < 0f) 1 else -1
+                        if (tabIncomingSnapshotView != null) {
+                            applySwipePreview(offset)
+                        } else if (offset != 0f && adjacentTab(delta) != null) {
+                            prepareSwipePreview(delta)
+                            if (tabIncomingSnapshotView != null) {
+                                applySwipePreview(offset)
+                            } else {
+                                val position = (offset / width).coerceIn(-0.999f, 0.999f)
+                                PageTransformers.applyEffect(
+                                    body, viewModel.state.value.prefs.drawerPageEffect, position
+                                )
+                                body.translationX = offset
+                            }
+                        } else {
+                            val position = (offset / width).coerceIn(-0.999f, 0.999f)
+                            PageTransformers.applyEffect(
+                                body, viewModel.state.value.prefs.drawerPageEffect, position
+                            )
+                            body.translationX = offset
+                        }
                     }
                 },
                 onMoving = { moving ->
+                    val body = binding.drawerListContainer
                     if (moving) {
                         captureTabSnapshot()
                         showFastScroller(false)
                     } else {
                         discardTabSnapshot()
+                        PageTransformers.resetTransforms(body)
+                        body.translationX = 0f
+                        body.setLayerType(View.LAYER_TYPE_NONE, null)
                         showFastScroller(true)
                     }
                 }
@@ -264,6 +293,11 @@ class DrawerController(
         swipeDirection = delta
         binding.drawerTabs.getTabAt(next)?.select()
     }
+
+    // A swipe preview renders the adjacent tab off-screen, then keeps both
+    // page snapshots under the finger until the gesture settles.
+    private var tabSwipePreviewDirection = 0
+    private var swipePreviewCommit = false
 
     // The outgoing page is captured before submit() replaces the adapter data.
     // The incoming page remains live, so both pages can be transformed together.
@@ -301,6 +335,7 @@ class DrawerController(
         tabIncomingSnapshotBitmap = null
         tabHiddenIncomingViews.forEach { (view, visibility) -> view.visibility = visibility }
         tabHiddenIncomingViews = emptyList()
+        tabSwipePreviewDirection = 0
     }
 
     private fun captureTabSnapshot() {
@@ -326,6 +361,204 @@ class DrawerController(
         bubble.alpha = bubbleAlpha
         body.translationX = offset
         pendingTabSnapshot = bitmap to (offset / body.width)
+    }
+
+    // Render the adjacent tab through the real drawer adapter, without
+    // changing the selected TabLayout tab or exposing the temporary content.
+    private fun renderTabSnapshot(tab: Any?): android.graphics.Bitmap? {
+        val body = binding.drawerListContainer
+        val recycler = binding.drawerRecycler
+        if (body.width <= 0 || body.height <= 0) return null
+
+        val previousTab = selectedTab
+        val previousState = recycler.layoutManager?.onSaveInstanceState()
+        val scroller = binding.drawerFastScroller
+        val bubble = binding.drawerFastScrollBubble
+        val scrollerAlpha = scroller.alpha
+        val bubbleAlpha = bubble.alpha
+        var result: android.graphics.Bitmap? = null
+
+        body.setLayerType(View.LAYER_TYPE_NONE, null)
+        body.translationX = 0f
+        PageTransformers.resetTransforms(body)
+        try {
+            selectedTab = tab
+            submit(replace = true)
+            recycler.scrollToPosition(0)
+            layoutDrawerBodyNow()
+
+            scroller.alpha = 0f
+            bubble.alpha = 0f
+            result = android.graphics.Bitmap.createBitmap(
+                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+            ).also { body.draw(android.graphics.Canvas(it)) }
+        } finally {
+            selectedTab = previousTab
+            submit(replace = true)
+            recycler.layoutManager?.onRestoreInstanceState(previousState)
+            layoutDrawerBodyNow()
+            scroller.alpha = scrollerAlpha
+            bubble.alpha = bubbleAlpha
+        }
+        return result
+    }
+
+    // RecyclerView defers adapter updates until its next traversal. Force the
+    // fixed-size drawer container through measure/layout before taking a preview.
+    private fun layoutDrawerBodyNow() {
+        val body = binding.drawerListContainer
+        val width = body.width
+        val height = body.height
+        if (width <= 0 || height <= 0) return
+        body.requestLayout()
+        body.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        body.layout(body.left, body.top, body.left + width, body.top + height)
+    }
+
+    private fun prepareSwipePreview(delta: Int) {
+        if (delta == 0 || adjacentTab(delta) == null) return
+        if (tabSwipePreviewDirection == delta && tabIncomingSnapshotView != null) return
+
+        val body = binding.drawerListContainer
+        if (tabSwipePreviewDirection != 0) {
+            discardTabSnapshot()
+            body.translationX = 0f
+            PageTransformers.resetTransforms(body)
+            captureTabSnapshot()
+        }
+        if (pendingTabSnapshot == null) captureTabSnapshot()
+        val outgoingBitmap = pendingTabSnapshot?.first ?: return
+        val nextIndex = adjacentTab(delta) ?: return
+        val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
+        val incomingBitmap = renderTabSnapshot(nextTab) ?: return
+
+        pendingTabSnapshot = null
+        tabSwipePreviewDirection = delta
+        val outgoing = android.widget.ImageView(context).apply {
+            setImageBitmap(outgoingBitmap)
+            scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isClickable = false
+            isFocusable = false
+        }
+        val incoming = android.widget.ImageView(context).apply {
+            setImageBitmap(incomingBitmap)
+            scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isClickable = false
+            isFocusable = false
+        }
+
+        // Add the incoming image first. The outgoing page stays above it where
+        // the two pages overlap during effects such as depth and card stack.
+        body.addView(
+            incoming, 0,
+            android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        body.addView(
+            outgoing,
+            android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        tabSnapshotView = outgoing
+        tabSnapshotBitmap = outgoingBitmap
+        tabIncomingSnapshotView = incoming
+        tabIncomingSnapshotBitmap = incomingBitmap
+        tabHiddenIncomingViews = transitionPages().map { it to it.visibility }
+        tabHiddenIncomingViews.forEach { (view, _) -> view.visibility = View.INVISIBLE }
+        outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        incoming.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        outgoing.buildLayer()
+        incoming.buildLayer()
+        body.translationX = 0f
+        showFastScroller(false)
+        applySwipePreview(0f)
+    }
+
+    private fun applySwipePreview(offset: Float) {
+        val outgoing = tabSnapshotView ?: return
+        val incoming = tabIncomingSnapshotView ?: return
+        val body = binding.drawerListContainer
+        val width = body.width.toFloat()
+        if (width <= 0f) return
+        val direction = tabSwipePreviewDirection
+        val outgoingPosition = (offset / width).coerceIn(-1f, 1f)
+        val incomingPosition = direction + outgoingPosition
+        val effect = viewModel.state.value.prefs.drawerPageEffect
+
+        PageTransformers.applyEffect(outgoing, effect, outgoingPosition)
+        outgoing.translationX += outgoingPosition * width
+        PageTransformers.applyEffect(incoming, effect, incomingPosition)
+        incoming.translationX += incomingPosition * width
+    }
+
+    private fun settleSwipePreview(delta: Int, remaining: Float, velocity: Float) {
+        val body = binding.drawerListContainer
+        val outgoing = tabSnapshotView
+        val incoming = tabIncomingSnapshotView
+        val width = body.width.toFloat()
+        if (outgoing == null || incoming == null || width <= 0f) {
+            discardTabSnapshot()
+            PageTransformers.resetTransforms(body)
+            body.translationX = 0f
+            showFastScroller(true)
+            return
+        }
+
+        val startPosition = -delta * (1f - remaining / width.coerceAtLeast(1f))
+        val incomingStart = delta + startPosition
+        val effect = viewModel.state.value.prefs.drawerPageEffect
+        val prefs = viewModel.state.value.prefs
+        val duration = PageFlingSettle.durationMs(
+            remaining.toInt(), width.toInt(), velocity, body.resources.displayMetrics.density
+        ).toLong()
+
+        if (duration <= 0L) {
+            discardTabSnapshot()
+            PageTransformers.resetTransforms(body)
+            body.translationX = 0f
+            showFastScroller(true)
+            return
+        }
+
+        val animator = android.animation.ValueAnimator.ofFloat(0f, 1f)
+        animator.duration = duration
+        animator.interpolator = PageFlingSettle.QuinticOut
+        animator.addUpdateListener { frame ->
+            val fraction = frame.animatedValue as Float
+            val outgoingPosition = startPosition + (-delta - startPosition) * fraction
+            val incomingPosition = incomingStart * (1f - fraction)
+            PageTransformers.applyEffect(outgoing, effect, outgoingPosition)
+            outgoing.translationX += outgoingPosition * width
+            PageTransformers.applyEffect(incoming, effect, incomingPosition)
+            incoming.translationX += incomingPosition * width
+        }
+        animator.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (tabTransitionAnimator === animator) tabTransitionAnimator = null
+                if (tabSnapshotView === outgoing) discardTabSnapshot()
+                PageTransformers.resetTransforms(body)
+                body.translationX = 0f
+                body.setLayerType(View.LAYER_TYPE_NONE, null)
+                showFastScroller(true)
+            }
+        })
+        tabTransitionAnimator = animator
+        body.postOnAnimation {
+            if (tabTransitionAnimator === animator && tabSnapshotView === outgoing &&
+                body.isAttachedToWindow
+            ) {
+                animator.start()
+            }
+        }
     }
 
     private fun slideInTab(direction: Int) {
@@ -1040,11 +1273,11 @@ class DrawerController(
                 selectedTab = tab.tag
                 // A swipe captured its page before the finger started moving.
                 // A tab tap captures it here, before replacing the adapter data.
-                if (slide && dragSettle == null) {
+                if (slide && !swipePreviewCommit && dragSettle == null) {
                     captureTabSnapshot()
                 } else if (!slide) {
                     discardTabSnapshot()
-                } else {
+                } else if (slide && !swipePreviewCommit) {
                     val width = binding.drawerListContainer.width.toFloat()
                     val remaining = dragSettle?.first ?: width
                     pendingTabSnapshot = pendingTabSnapshot?.first?.let { bitmap ->
@@ -1059,7 +1292,7 @@ class DrawerController(
                     adapter.filter(query)
                     syncPages()
                 }
-                if (slide) slideInTab(direction)
+                if (slide && !swipePreviewCommit) slideInTab(direction)
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
