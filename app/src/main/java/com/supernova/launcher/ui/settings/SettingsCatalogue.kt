@@ -899,7 +899,10 @@ object SettingsCatalogue {
                     R.string.drawer_page_effect, ChoicePreview.PageEffect,
                     { it.drawerPageEffect }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.drawerPageEffect, it) }.blockedWhen(animationsOff).hiddenWhen {
-                    it.drawerStyle != DrawerStyle.PAGED_GRID && it.drawerTabBar == DrawerTabBar.NONE
+                    dependsOn(
+                        R.string.drawer_tab_bar,
+                        it.drawerStyle != DrawerStyle.PAGED_GRID && it.drawerTabBar == DrawerTabBar.NONE
+                    )
                 },
                 SettingItem.Header(R.string.group_layout),
                 SettingItem.Toggle(
