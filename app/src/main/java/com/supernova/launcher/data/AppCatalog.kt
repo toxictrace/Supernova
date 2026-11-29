@@ -315,8 +315,7 @@ class AppCatalog(
         return iconCache.get(calKey) ?: iconPacks.calendarDrawable(app.packageName, app.className, day)
             ?.let { calendar ->
                 runLogged("render calendar icon") {
-                    val shape = shapeFor(override)
-                    iconRenderer.render(calendar, shape = shape, customShape = customShapeSpec, glass = iconRenderer.glass, fillPackArtworkToShape = true)
+                    iconRenderer.renderPackArtwork(calendar)
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -366,6 +365,7 @@ class AppCatalog(
         // A pack's own art or a picked picture is finished as it is:
         // glass leaves it alone.
         var finishedArt = false
+        var packArtwork = false
         // The app's own icon, left as it comes: no pack, no pick in Edit.
         var ownIcon = false
         var missingPackIcon = false
@@ -402,6 +402,7 @@ class AppCatalog(
             decoration = if (themed == null && mono == null) iconPacks.decoration(packComponent) else null
             missingPackIcon = themed == null && mono == null && !iconPacks.loadedPack().isNullOrBlank()
             finishedArt = themed != null
+            packArtwork = themed != null
             ownIcon = themed == null && mono == null && decoration == null
         }
 
@@ -419,6 +420,7 @@ class AppCatalog(
             } else {
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
+                    packArtwork -> iconRenderer.renderPackArtwork(source)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
                     finishedArt -> iconRenderer.render(source, shape = effectiveShape, customShape = customShapeSpec, glass = glass, fillPackArtworkToShape = true)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
@@ -954,7 +956,7 @@ class AppCatalog(
     companion object {
         // Bumped when a render changes how an icon looks for the same
         // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 32
+        const val DISK_FORMAT = 33
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
