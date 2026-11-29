@@ -336,8 +336,14 @@ class DrawerController(
         }
 
         val bitmap = snapshot.first
-        val oldStart = snapshot.second.coerceIn(-1f, 1f)
         val width = body.width
+        // The live container followed the finger. Restore it before animating
+        // the captured outgoing page and the new incoming page independently.
+        PageTransformers.resetTransforms(body)
+        body.translationX = 0f
+        val oldStart = drag?.let {
+            (-direction * (1f - it.first / width.coerceAtLeast(1))).coerceIn(-1f, 1f)
+        } ?: snapshot.second.coerceIn(-1f, 1f)
         val effect = prefs.drawerPageEffect
         val incomingPages = transitionPages()
         if (incomingPages.isEmpty()) {
@@ -415,6 +421,8 @@ class DrawerController(
                     PageTransformers.resetTransforms(it)
                     it.setLayerType(View.LAYER_TYPE_NONE, null)
                 }
+                PageTransformers.resetTransforms(body)
+                body.setLayerType(View.LAYER_TYPE_NONE, null)
                 showFastScroller(true)
             }
         })
@@ -3009,7 +3017,7 @@ class DrawerController(
         // A switched-to tab's list starts a quarter of its width aside and
         // settles in this long (before the animation speed pref).
         const val TAB_SLIDE_FRACTION = 0.25f
-        const val TAB_SLIDE_MS = 220L
+        const val TAB_SLIDE_MS = 420L
         // A swiped-to tab's list fades up from here as it settles.
         const val TAB_DRAG_START_ALPHA = 0.5f
         const val FAST_SCROLLER_FADE_MS = 150L
