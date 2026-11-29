@@ -160,6 +160,9 @@ object PageTransformers {
     }
 
     private fun cube(page: View, position: Float) {
+        // Keep the cube faces on a consistent perspective camera. The default
+        // camera distance creates a visible gap between the rotating snapshots.
+        page.cameraDistance = FLIP_CAMERA_DISTANCE * page.resources.displayMetrics.density
         page.pivotX = if (position < 0) page.width.toFloat() else 0f
         page.pivotY = page.height / 2f
         page.rotationY = 90f * position
