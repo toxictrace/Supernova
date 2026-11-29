@@ -137,7 +137,7 @@ class IconRenderer(context: Context) {
         try {
             if (shapePath != null) canvas.clipPath(shapePath)
             source.setBounds(0, 0, size, size)
-            drawDrawableWithoutAdaptiveMask(canvas, source)
+            if (shapePath == null) source.draw(canvas) else drawDrawableWithoutAdaptiveMask(canvas, source)
         } finally {
             source.bounds = oldBounds
             canvas.restoreToCount(save)
