@@ -1027,6 +1027,13 @@ class LiveDragController(
             (visual != null && bar.contains(visual.centerX().toInt(), visual.centerY().toInt()))
     }
 
+    private data class DockHitSlot(
+        val view: View,
+        val rank: Int,
+        val iconRect: RectF?,
+        val slotRect: Rect
+    )
+
     // The dock bar is the drop area. Its nearest slot is selected by horizontal position.
     private fun dockHit(fingerX: Int, fingerY: Int): DragTarget.Dock? {
         if (!aimedAtDock(fingerX, fingerY)) return null
@@ -1037,23 +1044,47 @@ class LiveDragController(
         } else {
             fingerX
         }
-        var nearest: DragTarget.Dock? = null
-        var nearestGap = Int.MAX_VALUE
-        for (i in 0 until bar.childCount) {
-            val slot = bar.getChildAt(i)
-            val rank = slot.getTag(R.id.tag_dock_rank) as? Int ?: continue
-            val box = slot.screenRect()
-            val gap = if (aimX >= box.left && aimX < box.right) {
-                0
-            } else {
-                minOf(abs(aimX - box.left), abs(aimX - box.right))
-            }
-            if (gap < nearestGap) {
-                nearestGap = gap
-                nearest = DragTarget.Dock(slot, rank)
-            }
+        val slots = (0 until bar.childCount).mapNotNull { index ->
+            val slot = bar.getChildAt(index)
+            val rank = slot.getTag(R.id.tag_dock_rank) as? Int ?: return@mapNotNull null
+            val icon = (slot as? ViewGroup)?.takeIf { it.childCount > 0 }
+            DockHitSlot(
+                view = slot,
+                rank = rank,
+                iconRect = icon?.let { dockIconRect(slot, viewModel.state.value.prefs) },
+                slotRect = slot.screenRect()
+            )
         }
-        return nearest
+
+        // A spread icon may be translated away from its original slot centre.
+        // Resolve a direct hit against the icon's visible bounds first. Using
+        // the unshifted slot rectangle here can select a neighbouring rank and
+        // unexpectedly replace that neighbour on drop.
+        val iconHit = slots.asSequence()
+            .filter { it.iconRect?.contains(aimX.toFloat(), visual?.centerY() ?: fingerY.toFloat()) == true }
+            .minByOrNull { hit ->
+                val icon = hit.iconRect!!
+                abs(aimX - icon.centerX()).toDouble()
+            }
+        if (iconHit != null) return DragTarget.Dock(iconHit.view, iconHit.rank)
+
+        // If the user drops between icons, prefer a genuinely empty rank.
+        // This lets a new app join the dock instead of ejecting an unrelated
+        // icon simply because its visual position differs from its stored rank.
+        val emptyHit = slots.asSequence()
+            .filter { it.iconRect == null }
+            .minByOrNull { hit ->
+                val rect = hit.slotRect
+                if (aimX >= rect.left && aimX < rect.right) 0
+                else minOf(abs(aimX - rect.left), abs(aimX - rect.right))
+            }
+        if (emptyHit != null) return DragTarget.Dock(emptyHit.view, emptyHit.rank)
+
+        // A full dock has no empty rank. Fall back to the nearest visible icon.
+        val nearestIcon = slots.asSequence()
+            .filter { it.iconRect != null }
+            .minByOrNull { hit -> abs(aimX - hit.iconRect!!.centerX()) }
+        return nearestIcon?.let { DragTarget.Dock(it.view, it.rank) }
     }
 
     // How far the page holding this canvas is from where it will come to
