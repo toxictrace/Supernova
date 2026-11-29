@@ -1507,7 +1507,10 @@ class LiveDragController(
     private fun dockIconRect(slot: View, prefs: LauncherPrefs): RectF {
         val rect = slot.screenRect()
         val box = host.dockIconBoxPx(prefs).toFloat()
-        val left = rect.exactCenterX() - box / 2f
+        // Spread mode can offset the icon inside its fixed drop slot. Merge
+        // detection and the settle animation must follow the visible icon.
+        val iconOffsetX = (slot as? ViewGroup)?.getChildAt(0)?.translationX ?: 0f
+        val left = rect.exactCenterX() + iconOffsetX - box / 2f
         val top = rect.top + host.dockIconTopInsetPx().toFloat()
         return RectF(left, top, left + box, top + box)
     }
