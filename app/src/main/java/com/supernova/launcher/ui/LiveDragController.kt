@@ -1009,19 +1009,51 @@ class LiveDragController(
         // it counts as a release over nothing, and a placed widget flies back.
         // Nor does a shortcut row from the add sheet.
         val dockable = activeDragPayload?.let(::dockable) != false
-        if (binding.dockBar.isVisible && dockable) {
-            for (i in 0 until binding.dockBar.childCount) {
-                val slot = binding.dockBar.getChildAt(i)
-                val rank = slot.getTag(R.id.tag_dock_rank) as? Int ?: continue
-                if (slot.screenRect().contains(x, y)) return DragTarget.Dock(slot, rank)
-            }
-        }
+        if (dockable) dockHit(x, y)?.let { return it }
         binding.workspacePager.currentWorkspaceCanvas()?.let { canvas ->
             val page = canvas.getTag(R.id.tag_page) as? Int ?: return@let
             val rect = canvas.screenRect().apply { offset(-pageSlideX(canvas), 0) }
             if (rect.contains(x, y)) return DragTarget.Workspace(canvas, page)
         }
         return DragTarget.None
+    }
+
+    // Whether a drop here is aimed at the dock. The dragged picture also counts.
+    private fun aimedAtDock(fingerX: Int, fingerY: Int): Boolean {
+        if (!binding.dockBar.isVisible) return false
+        val bar = binding.dockBar.screenRect()
+        val visual = dragLayer.visualRect()
+        return bar.contains(fingerX, fingerY) ||
+            (visual != null && bar.contains(visual.centerX().toInt(), visual.centerY().toInt()))
+    }
+
+    // The dock bar is the drop area. Its nearest slot is selected by horizontal position.
+    private fun dockHit(fingerX: Int, fingerY: Int): DragTarget.Dock? {
+        if (!aimedAtDock(fingerX, fingerY)) return null
+        val bar = binding.dockBar
+        val visual = dragLayer.visualRect()
+        val aimX = if (visual != null && !bar.screenRect().contains(fingerX, fingerY)) {
+            visual.centerX().toInt()
+        } else {
+            fingerX
+        }
+        var nearest: DragTarget.Dock? = null
+        var nearestGap = Int.MAX_VALUE
+        for (i in 0 until bar.childCount) {
+            val slot = bar.getChildAt(i)
+            val rank = slot.getTag(R.id.tag_dock_rank) as? Int ?: continue
+            val box = slot.screenRect()
+            val gap = if (aimX >= box.left && aimX < box.right) {
+                0
+            } else {
+                minOf(abs(aimX - box.left), abs(aimX - box.right))
+            }
+            if (gap < nearestGap) {
+                nearestGap = gap
+                nearest = DragTarget.Dock(slot, rank)
+            }
+        }
+        return nearest
     }
 
     // How far the page holding this canvas is from where it will come to
@@ -1280,7 +1312,7 @@ class LiveDragController(
         dropHaptic(landed = false)
         // A widget let go over the dock: findDragTarget keeps it off the dock,
         // and the fly-back alone didn't say why.
-        val overDock = binding.dockBar.isShown && binding.dockBar.screenRect().contains(rawX.toInt(), rawY.toInt())
+        val overDock = aimedAtDock(rawX.toInt(), rawY.toInt())
         if (overDock && !dockable(payload)) {
             val why = if (isWidgetPayload(payload)) R.string.widget_not_in_dock else R.string.shortcut_not_in_dock
             android.widget.Toast.makeText(context, why, android.widget.Toast.LENGTH_SHORT).show()
