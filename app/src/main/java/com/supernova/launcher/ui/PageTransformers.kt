@@ -37,8 +37,36 @@ enum class ScrollEffect {
 object PageTransformers {
 
     fun forEffect(effect: ScrollEffect): ViewPager2.PageTransformer? {
-        val transform: (View, Float) -> Unit = when (effect) {
-            ScrollEffect.NONE -> return null
+        if (effect == ScrollEffect.NONE) return null
+        return ViewPager2.PageTransformer { page, position ->
+            applyEffect(page, effect, position)
+        }
+    }
+
+    // The same page transform can drive a drawer-tab entrance. ViewPager2
+    // supplies the page's layout offset itself; a single drawer body does not,
+    // so its caller adds that horizontal offset after this effect is applied.
+    fun applyEffect(page: View, effect: ScrollEffect, position: Float) {
+        val transform = transformFor(effect) ?: run {
+            resetTransforms(page)
+            return
+        }
+        // A page a whole page or more away is out of view in a plain slide,
+        // and no effect may bring it back. Reset every property first because
+        // a recycled page or an interrupted drawer animation may carry state.
+        if (abs(position) >= 1f) {
+            resetTransforms(page)
+            page.alpha = 0f
+        } else {
+            resetTransforms(page)
+            page.alpha = 1f
+            transform(page, position)
+        }
+    }
+
+    private fun transformFor(effect: ScrollEffect): ((View, Float) -> Unit)? =
+        when (effect) {
+            ScrollEffect.NONE -> null
             ScrollEffect.SIMPLE -> ::simple
             ScrollEffect.ZOOM -> ::zoom
             ScrollEffect.ACCORDION -> ::accordion
@@ -55,30 +83,6 @@ object PageTransformers {
             ScrollEffect.ZOOM_FADE -> ::zoomFade
             ScrollEffect.THROW -> ::throwAway
         }
-        return ViewPager2.PageTransformer { page, position ->
-            // A page a whole page or more away is out of view in a plain
-            // slide, and no effect may bring it back. Home pages are see-
-            // through, so one held or turned into view shows: at rest Card
-            // stack kept the previous page under the one in view, and mid-
-            // swipe Cube swung the page two away past edge-on, mirrored, into
-            // the screen. Each effect fades or turns its pages out by then.
-            //
-            // And put back where a plain slide has it: at rest a neighbour is
-            // last called here at exactly one page away, so it kept the
-            // transform of the swipe's final frame. Under Glass that is the
-            // next page held 98% over the one in view, a level above it -
-            // invisible, yet taking every touch: a long-press there opened
-            // edit mode, or the menu of an icon on the hidden page, whose
-            // Remove took that unseen icon while the one in view stayed.
-            if (abs(position) >= 1f) {
-                resetTransforms(page)
-                page.alpha = 0f
-            } else {
-                page.alpha = 1f
-                transform(page, position)
-            }
-        }
-    }
 
     // Transformers only restore what they themselves mutate; call this on the
     // live pages when the effect pref changes so nothing stale survives the
