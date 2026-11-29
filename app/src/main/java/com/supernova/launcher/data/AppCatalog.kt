@@ -315,7 +315,14 @@ class AppCatalog(
         return iconCache.get(calKey) ?: iconPacks.calendarDrawable(app.packageName, app.className, day)
             ?.let { calendar ->
                 runLogged("render calendar icon") {
-                    iconRenderer.renderPackArtwork(calendar, iconShape, customShapeSpec)
+                    val shape = shapeFor(override)
+                    iconRenderer.render(
+                        calendar,
+                        shape = shape,
+                        customShape = customShapeSpec,
+                        glass = iconRenderer.glass,
+                        fillPackArtworkToShape = true
+                    )
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -365,7 +372,6 @@ class AppCatalog(
         // A pack's own art or a picked picture is finished as it is:
         // glass leaves it alone.
         var finishedArt = false
-        var packArtwork = false
         // The app's own icon, left as it comes: no pack, no pick in Edit.
         var ownIcon = false
         var missingPackIcon = false
@@ -402,7 +408,6 @@ class AppCatalog(
             decoration = if (themed == null && mono == null) iconPacks.decoration(packComponent) else null
             missingPackIcon = themed == null && mono == null && !iconPacks.loadedPack().isNullOrBlank()
             finishedArt = themed != null
-            packArtwork = themed != null
             ownIcon = themed == null && mono == null && decoration == null
         }
 
@@ -420,7 +425,6 @@ class AppCatalog(
             } else {
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
-                    packArtwork -> iconRenderer.renderPackArtwork(source, effectiveShape, customShapeSpec)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
                     finishedArt -> iconRenderer.render(source, shape = effectiveShape, customShape = customShapeSpec, glass = glass, fillPackArtworkToShape = true)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
