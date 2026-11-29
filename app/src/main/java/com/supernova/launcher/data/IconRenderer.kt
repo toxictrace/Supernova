@@ -157,7 +157,18 @@ class IconRenderer(context: Context) {
             }
         }
 
-        val plateColor = legacyPlateColor(sourceBitmap)
+        // For adaptive app icons, the background layer represents the plate.
+        // Exclude the foreground artwork so its logo cannot skew the plate colour.
+        val adaptiveBackground = (source as? AdaptiveIconDrawable)?.let(::adaptiveBackgroundBitmap)
+        val plateColor = if (adaptiveBackground != null) {
+            try {
+                legacyPlateColor(adaptiveBackground)
+            } finally {
+                adaptiveBackground.recycle()
+            }
+        } else {
+            legacyPlateColor(sourceBitmap)
+        }
         val platePath = shape.pathFor(size.toFloat(), customShape)
             ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
         val output = createBitmap(size, size)
