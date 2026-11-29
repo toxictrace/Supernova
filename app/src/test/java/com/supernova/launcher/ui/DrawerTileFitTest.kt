@@ -60,23 +60,22 @@ class DrawerTileFitTest {
     private val icon = 135
 
     @Test
-    fun thenTheLabelShrinksAndTheIconKeepsItsSize() {
+    fun thenTheIconAloneShrinks() {
         val fit = DrawerTileFit.of(150, pad, content, compact, icon)
         assertTrue(fit.singleLine)
-        // The icon is the size the bar asked for; the 50px the row is short
-        // comes off the label (#383).
-        assertEquals(1f, fit.iconScale)
-        assertEquals(15f / (compact - icon), fit.labelScale, 0.0001f)
-        // Scaled, the one-line tile is the row's height.
-        assertEquals(150f, icon + (compact - icon) * fit.labelScale, 0.5f)
+        assertEquals(1f, fit.labelScale)
+        // The 50px it is short comes off the icon.
+        assertEquals(85f, icon * fit.iconScale, 0.5f)
     }
 
     @Test
-    fun aRowShorterThanTheIconShrinksTheIcon() {
+    fun belowHalfAnIconTheLabelShrinksWithIt() {
         val fit = DrawerTileFit.of(100, pad, content, compact, icon)
-        assertEquals(100f, icon * fit.iconScale, 0.5f)
-        // Nothing left for a label beside it.
-        assertEquals(0f, fit.labelScale)
+        val rest = compact - icon
+        assertTrue(fit.labelScale < 1f)
+        assertEquals(DrawerTileFit.ICON_ALONE_MIN * fit.labelScale, fit.iconScale, 0.0001f)
+        // Scaled, the one-line tile is the row's height.
+        assertEquals(100f, icon * fit.iconScale + rest * fit.labelScale, 0.5f)
     }
 
     @Test

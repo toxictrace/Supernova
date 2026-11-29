@@ -670,6 +670,11 @@ class AppCatalog(
             )
         return runCatching { launcherApps.getShortcuts(query, user) ?: emptyList() }
             .getOrElse { emptyList() }
+            // Activity aliases can expose the same shortcuts repeatedly.
+            // Keep shortcuts belonging to launchable activities only.
+            .filter { shortcut ->
+                shortcut.activity?.let { resolveActivity(it.packageName, it.className, user) != null } ?: true
+            }
     }
 
     // The package's first launchable activity, for auto-adding new installs,
