@@ -10,8 +10,11 @@ internal object DockFolders {
     // a folder goes into no folder, and an app already in that folder stays.
     fun target(current: LauncherModel, moving: LauncherItem, rank: Int): LauncherItem? =
         current.items.firstOrNull { it.container == ContainerType.DOCK && it.rank == rank && it.id != moving.id }
-            ?.takeIf {
-                foldable(moving) && (it.itemType == ItemType.FOLDER || foldable(it)) && moving.folderId != it.id
+            ?.takeIf { slot ->
+                moving.folderId != slot.id && when (slot.itemType) {
+                    ItemType.FOLDER -> NestedFolders.canHold(current.items, slot.id, moving)
+                    else -> foldable(moving) && foldable(slot)
+                }
             }
 
     // folderId names the folder it makes, if it makes one. An item new to

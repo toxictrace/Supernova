@@ -10,7 +10,7 @@ object ItemRemoval {
         val removedItem = current.items.firstOrNull { it.id == itemId }
         val removeIds = mutableSetOf(itemId)
         if (removedItem?.itemType == ItemType.FOLDER) {
-            current.items.filter { it.folderId == itemId }.forEach { removeIds.add(it.id) }
+            NestedFolders.contents(current.items, itemId).forEach { removeIds.add(it.id) }
         }
         val next = current.copy(items = current.items.filterNot { it.id in removeIds })
         return if (removedItem?.container == ContainerType.FOLDER) {
