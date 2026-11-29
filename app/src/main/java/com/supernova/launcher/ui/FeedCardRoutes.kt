@@ -62,7 +62,11 @@ class FeedCardRoutes(
     // not (search and the drawer close themselves, the feed stays). In the
     // feed a long-press picks the card up, and the menu opens when it is let
     // go unmoved (FeedCardDrag); elsewhere the long-press is the menu.
-    fun binder(afterLaunch: (() -> Unit)?, inFeed: Boolean = false): CardViewBinder =
+    fun binder(
+        afterLaunch: (() -> Unit)?,
+        inFeed: Boolean = false,
+        onResize: ((FeedCard, View) -> Unit)? = null
+    ): CardViewBinder =
         CardViewBinder(
             CardViewBinder.Callbacks(
                 onLaunchTarget = { type, target, _ ->
@@ -72,7 +76,7 @@ class FeedCardRoutes(
                 widgetView = { card -> widgets().cardWidgetView(card) },
                 iconForTarget = ::iconForCardTarget,
                 labelForTarget = ::labelForCardTarget,
-                onMenu = { card, anchor -> showCardMenu(card, anchor) },
+                onMenu = { card, anchor -> showCardMenu(card, anchor, onResize) },
                 caption = ::caption
             ),
             longPressMenu = !inFeed
@@ -128,13 +132,17 @@ class FeedCardRoutes(
 
     // The card menu: Edit, Pin to top (or Unpin), Remove with an Undo. Cards
     // move by dragging.
-    private fun showCardMenu(card: FeedCard, anchor: View) {
-        val entries = listOf<Pair<Int, () -> Unit>>(
-            R.string.card_menu_edit to { edit(card) },
+    private fun showCardMenu(card: FeedCard, anchor: View, onResize: ((FeedCard, View) -> Unit)?) {
+        val entries = buildList<Pair<Int, () -> Unit>> {
+            add(R.string.card_menu_edit to { edit(card) })
+            if (card.featuredType == FeaturedType.WIDGET && card.appWidgetId != null && onResize != null) {
+                add(R.string.card_menu_resize to { onResize(card, anchor) })
+            }
+            add(
             (if (card.pinned) R.string.card_menu_unpin else R.string.card_menu_pin) to
-                { viewModel.setFeedCardPinned(card.id, !card.pinned) },
-            R.string.card_menu_remove to { remove(card, anchor) }
-        )
+                { viewModel.setFeedCardPinned(card.id, !card.pinned) })
+            add(R.string.card_menu_remove to { remove(card, anchor) })
+        }
         ChoiceMenu.showActions(
             anchor, viewModel.state.value.prefs, entries.map { activity.getString(it.first) }
         ) { which -> entries[which].second() }

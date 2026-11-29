@@ -1803,7 +1803,7 @@ class LauncherActivity :
             scope = lifecycleScope,
             // In the feed a long-press picks a card up; its menu opens when
             // it is let go unmoved.
-            cardBinder = cards.binder(afterLaunch = null, inFeed = true),
+            cardBinder = cards.binder(afterLaunch = null, inFeed = true, onResize = { card, row -> feed.startResize(card, row) }),
             canPullFromWorkspace = ::feedPullAllowed,
             itemDragArmed = { drag.isArmed || drag.isActive },
             host = object : FeedController.Host {

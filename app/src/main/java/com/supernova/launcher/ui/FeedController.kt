@@ -14,6 +14,7 @@ import com.supernova.launcher.databinding.ViewFeedPaneBinding
 import com.supernova.launcher.feed.CalendarCardSource
 import com.supernova.launcher.feed.ContactsCardSource
 import com.supernova.launcher.feed.FeedOrder
+import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.MediaCardSource
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
@@ -468,9 +469,46 @@ class FeedController(
     // source, or their system listeners keep the old activity alive.
     fun release() = endShown()
 
+    // Resize a featured widget in the feed by dragging either horizontal edge.
+    fun startResize(card: FeedCard, row: View) {
+        if (card.featuredType != com.supernova.launcher.feed.FeaturedType.WIDGET || card.appWidgetId == null) return
+        val pane = ui ?: return
+        endResize()
+        val container = row.findViewById<ViewGroup>(R.id.customFeatured) ?: return
+        val hosted = container.getChildAt(0) ?: return
+        val range = FeedWidgetResize.heightRange(context)
+        val frame = FeedWidgetResize(
+            context,
+            list = pane.feedRecycler,
+            widget = hosted,
+            heights = range,
+            card = FeedWidgetResize.Card(
+                onHeight = { px ->
+                    val params = hosted.layoutParams
+                    params.height = px
+                    hosted.layoutParams = params
+                },
+                onCommit = { px ->
+                    viewModel.upsertFeedCard(card.copy(widgetHeightDp = FeedWidgetResize.heightDp(context, px)))
+                },
+                onDismiss = { resizing = null }
+            )
+        )
+        resizing = frame
+        frame.show(pane.root)
+    }
+
+    private var resizing: FeedWidgetResize? = null
+
+    private fun endResize() {
+        resizing?.hide()
+        resizing = null
+    }
+
     private fun endShown() {
         if (!shown) return
         shown = false
+        endResize()
         collectJob?.cancel()
         collectJob = null
         mediaSource.onHidden()

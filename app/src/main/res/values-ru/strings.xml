@@ -1027,6 +1027,7 @@
     <string name="card_add_action">Добавить действие</string>
     <string name="card_menu_edit">Изменить</string>
     <string name="card_menu_pin">Закрепить сверху</string>
+    <string name="card_menu_resize">Изменить размер</string>
     <string name="card_menu_unpin">Открепить</string>
     <string name="card_untitled">Карточка</string>
     <string name="card_widget_unavailable">Виджет недоступен</string>
