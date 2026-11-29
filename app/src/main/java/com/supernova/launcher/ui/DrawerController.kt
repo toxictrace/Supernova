@@ -204,7 +204,7 @@ class DrawerController(
     private fun attachTabSwipe() {
         binding.drawerRecycler.addOnItemTouchListener(
             TabSwipeDrag(
-                binding.drawerTabs,
+                binding.drawerListContainer,
                 swipeable = ::tabSwipeable,
                 hasTab = { delta -> adjacentTab(delta) != null },
                 onCommit = { delta, remaining, velocity ->
@@ -253,50 +253,66 @@ class DrawerController(
     // After a swipe (TabSwipeDrag) the new tab's list comes in from where
     // the next page would lie, the rest of the width away, in the pager's
     // settle time for the finger's speed.
+    private var tabTransitionAnimator: android.animation.ValueAnimator? = null
+
     private fun slideInTab(direction: Int) {
         val prefs = viewModel.state.value.prefs
         val drag = dragSettle
         dragSettle = null
+        val body = binding.drawerListContainer
+        tabTransitionAnimator?.cancel()
+        tabTransitionAnimator = null
+        body.animate().cancel()
         if (drag != null) {
-            // During a finger swipe only the tab strip follows the gesture.
-            // The app area and the separated Recent row stay in place.
-            val tabs = binding.drawerTabs
-            tabs.animate().cancel()
+            // The body follows the finger. The pinned header stays outside it.
             val (remaining, velocity) = drag
             val ms = PageFlingSettle.durationMs(
-                remaining.toInt(), tabs.width, velocity, tabs.resources.displayMetrics.density
+                remaining.toInt(), body.width, velocity, body.resources.displayMetrics.density
             )
-            tabs.animate()
+            body.animate()
                 .translationX(0f)
+                .alpha(1f)
                 .setDuration(ms.toLong())
                 .setInterpolator(PageFlingSettle.QuinticOut)
-                .withEndAction { showFastScroller(true) }
+                .withEndAction {
+                    body.setLayerType(View.LAYER_TYPE_NONE, null)
+                    showFastScroller(true)
+                }
                 .start()
             return
         }
-        val list = binding.drawerListContainer
-        list.animate().cancel()
         val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
-        val still = !Animations.enabled(prefs) || progress < 1f || list.width == 0
-        if (still || filtering || direction == 0) {
-            list.translationX = 0f
-            list.alpha = 1f
-            list.setLayerType(View.LAYER_TYPE_NONE, null)
+        val effect = prefs.drawerPageEffect
+        val still = !Animations.pageEffects(prefs) || progress < 1f || body.width == 0
+        if (still || filtering || direction == 0 || effect == ScrollEffect.NONE) {
+            PageTransformers.resetTransforms(body)
+            body.setLayerType(View.LAYER_TYPE_NONE, null)
             showFastScroller(true)
             return
         }
         showFastScroller(false)
-        list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        list.translationX = direction * list.width * TAB_SLIDE_FRACTION
-        list.alpha = 0f
-        list.animate().translationX(0f).alpha(1f)
-            .setDuration(Animations.duration(prefs, TAB_SLIDE_MS))
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .withEndAction {
-                list.setLayerType(View.LAYER_TYPE_NONE, null)
-                showFastScroller(true)
+        body.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        val animator = android.animation.ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = Animations.duration(prefs, TAB_SLIDE_MS)
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { frame ->
+                val position = direction * (frame.animatedValue as Float)
+                PageTransformers.applyEffect(body, effect, position)
+                // ViewPager2 normally positions a page beside the current one.
+                // This body is a single view, so reproduce that layout offset.
+                body.translationX += direction * body.width * (frame.animatedValue as Float)
             }
-            .start()
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (tabTransitionAnimator === this@apply) tabTransitionAnimator = null
+                    PageTransformers.resetTransforms(body)
+                    body.setLayerType(View.LAYER_TYPE_NONE, null)
+                    showFastScroller(true)
+                }
+            })
+        }
+        tabTransitionAnimator = animator
+        animator.start()
     }
 
     // The fast scrollbar rides in the list's container, so a tab's slide
@@ -2052,15 +2068,12 @@ class DrawerController(
         // takes the same itself, so the row lines up with the columns.
         val side = if (currentStyle == DrawerStyle.PAGED_GRID) sidePaddingPx() else 0
         header.setPadding(side, 0, side, 0)
-        if (currentStyle == DrawerStyle.PAGED_GRID) {
-            adapter.setHeader(null)
-            if (header.parent !== sheet) {
-                (header.parent as? ViewGroup)?.removeView(header)
-                sheet.addView(header, sheet.indexOfChild(binding.drawerListContainer))
-            }
-        } else {
-            if (header.parent === sheet) sheet.removeView(header)
-            adapter.setHeader(if (headerVisible) header else null)
+        // Keep Recent, tabs and sort controls outside the scrolling body.
+        // This pins the header for every drawer style, not only paged grids.
+        adapter.setHeader(null)
+        if (header.parent !== sheet) {
+            (header.parent as? ViewGroup)?.removeView(header)
+            sheet.addView(header, sheet.indexOfChild(binding.drawerListContainer))
         }
     }
 
