@@ -402,7 +402,13 @@ class DrawerController(
         } finally {
             selectedTab = previousTab
             submit(replace = true)
+            val restoreQuery = binding.drawerSearch.text?.toString().orEmpty()
+            if (restoreQuery.isNotEmpty()) {
+                adapter.filter(restoreQuery)
+                syncPages()
+            }
             recycler.layoutManager?.onRestoreInstanceState(previousState)
+            recycler.itemAnimator?.endAnimations()
             layoutDrawerBodyNow()
             scroller.alpha = scrollerAlpha
             bubble.alpha = bubbleAlpha
