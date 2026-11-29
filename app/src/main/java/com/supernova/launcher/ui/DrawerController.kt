@@ -216,6 +216,7 @@ class DrawerController(
                         swipePreviewCommit = true
                         selectAdjacentTab(delta)
                         swipePreviewCommit = false
+                        refreshSwipePreviewHiddenViews()
                         settleSwipePreview(delta, remaining, velocity)
                     } else {
                         dragSettle = remaining to velocity
@@ -384,7 +385,13 @@ class DrawerController(
         try {
             selectedTab = tab
             submit(replace = true)
+            val query = binding.drawerSearch.text?.toString().orEmpty()
+            if (query.isNotEmpty()) {
+                adapter.filter(query)
+                syncPages()
+            }
             recycler.scrollToPosition(0)
+            recycler.itemAnimator?.endAnimations()
             layoutDrawerBodyNow()
 
             scroller.alpha = 0f
@@ -483,6 +490,14 @@ class DrawerController(
         applySwipePreview(0f)
     }
 
+    // The preview initially hides the old tab's live views. After the
+    // real tab is selected, transfer that hide to the newly active views.
+    private fun refreshSwipePreviewHiddenViews() {
+        tabHiddenIncomingViews.forEach { (view, visibility) -> view.visibility = visibility }
+        tabHiddenIncomingViews = transitionPages().map { it to it.visibility }
+        tabHiddenIncomingViews.forEach { (view, _) -> view.visibility = View.INVISIBLE }
+    }
+
     private fun applySwipePreview(offset: Float) {
         val outgoing = tabSnapshotView ?: return
         val incoming = tabIncomingSnapshotView ?: return
@@ -515,8 +530,17 @@ class DrawerController(
 
         val startPosition = -delta * (1f - remaining / width.coerceAtLeast(1f))
         val incomingStart = delta + startPosition
-        val effect = viewModel.state.value.prefs.drawerPageEffect
         val prefs = viewModel.state.value.prefs
+        val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
+        if (!Animations.pageEffects(prefs) || !isVisible || filtering) {
+            discardTabSnapshot()
+            PageTransformers.resetTransforms(body)
+            body.translationX = 0f
+            body.setLayerType(View.LAYER_TYPE_NONE, null)
+            showFastScroller(true)
+            return
+        }
+        val effect = prefs.drawerPageEffect
         val duration = PageFlingSettle.durationMs(
             remaining.toInt(), width.toInt(), velocity, body.resources.displayMetrics.density
         ).toLong()
