@@ -1323,6 +1323,9 @@ class DrawerController(
                     syncPages()
                 }
                 if (slide && !swipePreviewCommit) slideInTab(direction)
+                if (!swipePreviewCommit) binding.drawerListContainer.postOnAnimation {
+                    scheduleSwipeSnapshotCache()
+                }
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
