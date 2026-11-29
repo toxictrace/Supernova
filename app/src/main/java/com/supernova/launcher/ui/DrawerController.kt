@@ -240,18 +240,15 @@ class DrawerController(
                             if (tabIncomingSnapshotView != null) {
                                 applySwipePreview(offset)
                             } else {
-                                val position = (offset / width).coerceIn(-0.999f, 0.999f)
-                                PageTransformers.applyEffect(
-                                    body, viewModel.state.value.prefs.drawerPageEffect, position
-                                )
-                                body.translationX = offset
+                                // Keep the live drawer untouched if the preview
+                                // could not be prepared. Transforming the container
+                                // exposes its background during the first drag frame.
+                                PageTransformers.resetTransforms(body)
+                                body.translationX = 0f
                             }
                         } else {
-                            val position = (offset / width).coerceIn(-0.999f, 0.999f)
-                            PageTransformers.applyEffect(
-                                body, viewModel.state.value.prefs.drawerPageEffect, position
-                            )
-                            body.translationX = offset
+                            PageTransformers.resetTransforms(body)
+                            body.translationX = 0f
                         }
                     }
                 },
