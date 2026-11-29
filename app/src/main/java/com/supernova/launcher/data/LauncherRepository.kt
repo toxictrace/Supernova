@@ -1369,8 +1369,8 @@ class LauncherRepository(private val context: Context) {
             return current.copy(items = current.items + placed + members)
         }
 
-        // Insert a new dock item at the requested position. Existing items
-        // keep their relative order and move one place to the right.
+        // addNewItemToDock's model change, pure for tests. Insert at the
+        // requested position and shift later dock items without displacing them.
         internal fun withNewDockItem(
             current: LauncherModel,
             item: LauncherItem,
@@ -1390,6 +1390,57 @@ class LauncherRepository(private val context: Context) {
             return current.copy(items = shifted + item.copy(rank = insertAt) + members)
         }
 
+        private fun resolvePlacement(
+            current: LauncherModel,
+            item: LauncherItem,
+            cols: Int,
+            rows: Int
+        ): LauncherItem? {
+            val rect = WorkspaceGeometry.itemRect(item, cols, rows)
+            val exclude = setOf(item.id)
+            // Overlap-when-placing keeps the requested spot whenever it is inside
+            // the grid, occupied or not.
+            if (WorkspaceGeometry.isAreaFree(
+                    current, item.page, rect, cols, rows, exclude,
+                    ignoreItems = WorkspaceGeometry.allowPlacementOverlap
+                )
+            ) {
+                return item
+            }
+
+            // A widget on half cells settles on whole ones when it has to
+            // move somewhere else.
+            val (spanX, spanY) = WorkspaceGeometry.wholeSpans(rect)
+            val cell = WorkspaceGeometry.nearestFreeCell(
+                model = current,
+                page = item.page,
+                nearCellX = (rect.left + rect.right) / 2f,
+                nearCellY = (rect.top + rect.bottom) / 2f,
+                spanX = if (item.itemType == ItemType.WIDGET) spanX else item.spanX,
+                spanY = if (item.itemType == ItemType.WIDGET) spanY else item.spanY,
+                cols = cols,
+                rows = rows,
+                excludeIds = exclude
+            ) ?: return null
+
+            return if (item.itemType == ItemType.WIDGET) {
+                WorkspaceGeometry.widgetOn(item, WorkspaceGeometry.cellRect(cell.first, cell.second, spanX, spanY))
+            } else if (item.workspaceX == null || item.workspaceY == null) {
+                item.copy(cellX = cell.first, cellY = cell.second)
+            } else {
+                val (centerX, centerY) = WorkspaceGeometry.cellCenteredPosition(
+                    cell.first, cell.second, cols, rows, item.spanX to item.spanY
+                )
+                item.copy(cellX = cell.first, cellY = cell.second, workspaceX = centerX, workspaceY = centerY)
+            }
+        }
+
+        // restoreItems' model change (undo of a removal), pure for tests. A
+        // page item goes back to its spot or the nearest free one. A dock
+        // item goes back to its slot if that is still free, else to the
+        // first free slot, else to the nearest free cell of the home page.
+        // Keeping the original spot is the last resort, rather than
+        // dropping the undo.
         internal fun restored(
             current: LauncherModel,
             items: List<LauncherItem>,
@@ -1428,8 +1479,7 @@ class LauncherRepository(private val context: Context) {
             return item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT
         }
 
-        // Insert a moved item at a logical dock position. Existing dock
-        // items shift without leaving the dock or exchanging places.
+        // moveItemToDock's insertion model change, pure so ordering can be tested.
         internal fun movedToDock(
             current: LauncherModel,
             itemId: String,
