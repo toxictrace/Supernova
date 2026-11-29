@@ -398,7 +398,7 @@ class DrawerController(
                     it.setLayerType(View.LAYER_TYPE_NONE, null)
                 }
                 showFastScroller(true)
-                return
+                return@doOnPreDraw
             }
     
             animator.duration = duration
