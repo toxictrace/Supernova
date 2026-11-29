@@ -396,9 +396,21 @@ class DrawerController(
 
             scroller.alpha = 0f
             bubble.alpha = 0f
-            result = android.graphics.Bitmap.createBitmap(
-                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
-            ).also { body.draw(android.graphics.Canvas(it)) }
+            val outgoingOverlay = tabSnapshotView
+            val outgoingVisibility = outgoingOverlay?.visibility
+            outgoingOverlay?.visibility = View.INVISIBLE
+            val previewViews = transitionPages()
+            previewViews.forEach { it.visibility = View.VISIBLE }
+            try {
+                result = android.graphics.Bitmap.createBitmap(
+                    body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+                ).also { body.draw(android.graphics.Canvas(it)) }
+            } finally {
+                previewViews.forEach { it.visibility = View.INVISIBLE }
+                if (outgoingOverlay != null && outgoingVisibility != null) {
+                    outgoingOverlay.visibility = outgoingVisibility
+                }
+            }
         } finally {
             selectedTab = previousTab
             submit(replace = true)
@@ -410,6 +422,9 @@ class DrawerController(
             recycler.layoutManager?.onRestoreInstanceState(previousState)
             recycler.itemAnimator?.endAnimations()
             layoutDrawerBodyNow()
+            tabHiddenIncomingViews.forEach { (view, visibility) -> view.visibility = visibility }
+            tabHiddenIncomingViews = transitionPages().map { it to it.visibility }
+            tabHiddenIncomingViews.forEach { (view, _) -> view.visibility = View.INVISIBLE }
             scroller.alpha = scrollerAlpha
             bubble.alpha = bubbleAlpha
         }
@@ -446,8 +461,9 @@ class DrawerController(
         val outgoingBitmap = pendingTabSnapshot?.first ?: return
         val nextIndex = adjacentTab(delta) ?: return
         val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
-        val incomingBitmap = renderTabSnapshot(nextTab) ?: return
 
+        // Put the outgoing snapshot over the live page before changing adapter
+        // data. This prevents the temporary tab render from flashing onscreen.
         pendingTabSnapshot = null
         tabSwipePreviewDirection = delta
         val outgoing = android.widget.ImageView(context).apply {
@@ -457,23 +473,6 @@ class DrawerController(
             isClickable = false
             isFocusable = false
         }
-        val incoming = android.widget.ImageView(context).apply {
-            setImageBitmap(incomingBitmap)
-            scaleType = android.widget.ImageView.ScaleType.FIT_XY
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            isClickable = false
-            isFocusable = false
-        }
-
-        // Add the incoming image first. The outgoing page stays above it where
-        // the two pages overlap during effects such as depth and card stack.
-        body.addView(
-            incoming, 0,
-            android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
         body.addView(
             outgoing,
             android.widget.FrameLayout.LayoutParams(
@@ -483,13 +482,36 @@ class DrawerController(
         )
         tabSnapshotView = outgoing
         tabSnapshotBitmap = outgoingBitmap
-        tabIncomingSnapshotView = incoming
-        tabIncomingSnapshotBitmap = incomingBitmap
         tabHiddenIncomingViews = transitionPages().map { it to it.visibility }
         tabHiddenIncomingViews.forEach { (view, _) -> view.visibility = View.INVISIBLE }
         outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        incoming.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         outgoing.buildLayer()
+
+        val incomingBitmap = renderTabSnapshot(nextTab)
+        if (incomingBitmap == null) {
+            discardTabSnapshot()
+            showFastScroller(true)
+            return
+        }
+        val incoming = android.widget.ImageView(context).apply {
+            setImageBitmap(incomingBitmap)
+            scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isClickable = false
+            isFocusable = false
+        }
+
+        // The incoming image sits behind the outgoing image during overlap.
+        body.addView(
+            incoming, 0,
+            android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        tabIncomingSnapshotView = incoming
+        tabIncomingSnapshotBitmap = incomingBitmap
+        incoming.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         incoming.buildLayer()
         body.translationX = 0f
         showFastScroller(false)
