@@ -465,7 +465,7 @@
     <string name="dock_bg_padding">Отступ фона от краёв</string>
     <string name="folder_shadow">Тень окна</string>
     <string name="drawer_infinite_scroll">Бесконечная прокрутка</string>
-    <string name="drawer_page_effect">Эффект смены страниц</string>
+    <string name="drawer_page_effect">Эффект смены страниц и вкладок</string>
     <string name="drawer_transition">Анимация перехода</string>
     <string name="transition_slide_up">Сдвиг вверх</string>
     <string name="transition_zoom">Увеличение</string>
