@@ -272,6 +272,7 @@ class DrawerController(
     private var tabSnapshotView: android.widget.ImageView? = null
     private var tabSnapshotBitmap: android.graphics.Bitmap? = null
     private var tabIncomingSnapshotView: android.widget.ImageView? = null
+    private var tabIncomingSnapshotBitmap: android.graphics.Bitmap? = null
     private var tabHiddenIncomingViews: List<Pair<View, Int>> = emptyList()
 
     private fun transitionPages(): List<View> = listOf(
@@ -296,6 +297,8 @@ class DrawerController(
             it.setImageDrawable(null)
         }
         tabIncomingSnapshotView = null
+        tabIncomingSnapshotBitmap?.takeIf { !it.isRecycled }?.recycle()
+        tabIncomingSnapshotBitmap = null
         tabHiddenIncomingViews.forEach { (view, visibility) -> view.visibility = visibility }
         tabHiddenIncomingViews = emptyList()
     }
@@ -412,6 +415,7 @@ class DrawerController(
                 )
             )
             tabIncomingSnapshotView = incoming
+            tabIncomingSnapshotBitmap = incomingBitmap
             tabHiddenIncomingViews = livePages.map { it to it.visibility }
             livePages.forEach { it.visibility = View.INVISIBLE }
 
