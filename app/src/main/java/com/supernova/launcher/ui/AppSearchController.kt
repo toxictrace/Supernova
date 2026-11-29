@@ -240,6 +240,7 @@ class AppSearchController(
                     }
                 },
                 animate = { true },
+                onDrag = { offset -> list.translationX = offset },
                 onMoving = { moving ->
                     if (!moving) {
                         list.translationX = 0f
