@@ -29,8 +29,9 @@ internal class TabSwipeDrag(
     // page would sit and the finger left at velocityPxPerS.
     private val onCommit: (delta: Int, remainingPx: Float, velocityPxPerS: Float) -> Unit,
     private val animate: () -> Boolean,
-    // True as the list starts to move, false once a drag that changed
-    // nothing is back in place (a commit's settle is the caller's).
+    // Called for every drag frame with the raw horizontal page offset.
+    private val onDrag: (Float) -> Unit,
+    // True at drag start; false after a cancelled drag returns to rest.
     private val onMoving: (Boolean) -> Unit
 ) : RecyclerView.SimpleOnItemTouchListener() {
 
@@ -45,6 +46,7 @@ internal class TabSwipeDrag(
     private var startX = 0f
     private var totalMotion = 0f
     private var lastX = 0f
+    private var currentOffset = 0f
     private var dragging = false
     private var tracker: VelocityTracker? = null
 
@@ -96,6 +98,7 @@ internal class TabSwipeDrag(
         startX = x
         lastX = x
         totalMotion = 0f
+        currentOffset = 0f
         list.animate().cancel()
         onMoving(true)
         // The fade below would otherwise redraw the whole list offscreen on
@@ -107,9 +110,8 @@ internal class TabSwipeDrag(
     private fun follow(x: Float) {
         totalMotion += abs(x - lastX)
         lastX = x
-        list.translationX = offsetFor(x - startX)
-        val width = list.width.takeIf { it > 0 } ?: return
-        list.alpha = 1f - FADE * (abs(list.translationX) / width).coerceAtMost(1f)
+        currentOffset = offsetFor(x - startX)
+        onDrag(currentOffset)
     }
 
     // Past the first or last tab (Loop tabs off) the list gives a little and
@@ -130,7 +132,7 @@ internal class TabSwipeDrag(
         val dx = x - downX
         val delta = if (cancelled || width <= 0f) 0 else target(dx, velocity, width)
         if (delta != 0 && hasTab(delta)) {
-            onCommit(delta, (width - abs(list.translationX)).coerceAtLeast(0f), abs(velocity))
+            onCommit(delta, (width - abs(currentOffset)).coerceAtLeast(0f), abs(velocity))
         } else {
             springBack(abs(velocity))
         }
@@ -154,21 +156,32 @@ internal class TabSwipeDrag(
     // Back in the pager's settle time for the finger's speed.
     private fun springBack(velocityPxPerS: Float) {
         val settled = {
+            currentOffset = 0f
             list.setLayerType(View.LAYER_TYPE_NONE, null)
             onMoving(false)
         }
-        if (!animate() || (list.translationX == 0f && list.alpha == 1f)) {
-            list.translationX = 0f
-            list.alpha = 1f
+        if (!animate() || currentOffset == 0f) {
+            onDrag(0f)
             settled()
             return
         }
-        val ms = PageFlingSettle.durationMs(abs(list.translationX).toInt(), list.width, velocityPxPerS, density)
-        list.animate().translationX(0f).alpha(1f)
-            .setDuration(ms.toLong())
-            .setInterpolator(PageFlingSettle.QuinticOut)
-            .withEndAction(settled)
-            .start()
+        val ms = PageFlingSettle.durationMs(
+            abs(currentOffset).toInt(), list.width, velocityPxPerS, density
+        )
+        android.animation.ValueAnimator.ofFloat(currentOffset, 0f).apply {
+            duration = ms.toLong()
+            interpolator = PageFlingSettle.QuinticOut
+            addUpdateListener {
+                currentOffset = it.animatedValue as Float
+                onDrag(currentOffset)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    settled()
+                }
+            })
+            start()
+        }
     }
 
     private fun release() {
