@@ -411,7 +411,7 @@ class AppCatalog(
             val rendered = if (missingPackIcon) {
                 iconRenderer.renderPackIcon(
                     source,
-                    decoration?.copy(mask = null, upon = null),
+                    decoration,
                     effectiveShape,
                     customShapeSpec,
                     glass

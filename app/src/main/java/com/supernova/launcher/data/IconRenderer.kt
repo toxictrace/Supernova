@@ -131,7 +131,6 @@ class IconRenderer(context: Context) {
     ): Drawable {
         val size = iconSizePx
         // Render the app artwork without Android's adaptive mask.
-        // The selected launcher shape clips the artwork below.
         val sourceBitmap = createBitmap(size, size)
         val sourceCanvas = Canvas(sourceBitmap)
         if (source is AdaptiveIconDrawable) {
@@ -158,81 +157,75 @@ class IconRenderer(context: Context) {
             }
         }
 
-        // Use the visible composition: both background and foreground contribute to its dominant colour.
+        // The generated plate follows the dominant colour of the app artwork.
         val plateColor = legacyPlateColor(sourceBitmap)
-        val platePath = shape.pathFor(size.toFloat(), customShape)
-            ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
         val output = createBitmap(size, size)
         val canvas = Canvas(output)
+        canvas.drawColor(plateColor)
 
-        // The selected shape clips only the icon-pack background.
-        // The dominant-color plate remains visible through its texture.
-        canvas.drawPath(
-            platePath,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
-        )
-
-        decoration?.backs?.firstOrNull()?.drawable?.let { back ->
+        // Choose the pack background closest to the generated artwork's colour.
+        val back = decoration?.backs?.minByOrNull { candidate ->
+            candidate.color?.let { color ->
+                val red = Color.red(color) - Color.red(plateColor)
+                val green = Color.green(color) - Color.green(plateColor)
+                val blue = Color.blue(color) - Color.blue(plateColor)
+                red * red + green * green + blue * blue
+            } ?: Int.MAX_VALUE
+        }
+        back?.drawable?.let { drawable ->
             val backBitmap = createBitmap(size, size)
-            val oldBounds = Rect(back.bounds)
+            val oldBounds = Rect(drawable.bounds)
             try {
-                back.setBounds(0, 0, size, size)
-                back.draw(Canvas(backBitmap))
+                drawable.setBounds(0, 0, size, size)
+                drawable.draw(Canvas(backBitmap))
             } finally {
-                back.bounds = oldBounds
+                drawable.bounds = oldBounds
             }
-
-            val coverScale = iconBackCoverScale(backBitmap, platePath, size)
-            val drawnSize = size * coverScale
-            val offset = (size - drawnSize) / 2f
-            canvas.save()
-            canvas.clipPath(platePath)
             canvas.drawBitmap(
                 backBitmap,
                 null,
-                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                Rect(0, 0, size, size),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 }
             )
-            canvas.restore()
             backBitmap.recycle()
         }
 
-        val artworkCanvas = Canvas(output)
-        artworkCanvas.save()
-        artworkCanvas.clipPath(platePath)
-        artworkCanvas.drawBitmap(
+        val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
+        val drawnSize = size * packScale.coerceIn(0.05f, 1f)
+        val offset = (size - drawnSize) / 2f
+        canvas.drawBitmap(
             sourceBitmap,
             null,
-            RectF(0f, 0f, size.toFloat(), size.toFloat()),
+            RectF(offset, offset, offset + drawnSize, offset + drawnSize),
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         )
-        artworkCanvas.restore()
 
         if (glass != IconGlass.OFF) {
-            artworkCanvas.save()
-            artworkCanvas.clipPath(platePath)
-            glassPainter.drawPane(artworkCanvas, glass, plateColor, size, size)
-            artworkCanvas.restore()
-            glassPainter.drawEdge(artworkCanvas, platePath, glass, size, size)
+            glassPainter.drawPane(canvas, glass, plateColor, size, size)
+        }
+
+        // The pack's mask, not Android's circular fallback, defines the icon shape.
+        decoration?.mask?.let { mask ->
+            val maskBitmap = drawableToBitmap(mask)
+            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            }
+            canvas.drawBitmap(maskBitmap, null, Rect(0, 0, size, size), maskPaint)
         }
 
         decoration?.upon?.let { upon ->
             val oldBounds = Rect(upon.bounds)
-            artworkCanvas.save()
-            artworkCanvas.clipPath(platePath)
             try {
                 upon.setBounds(0, 0, size, size)
-                upon.draw(artworkCanvas)
+                upon.draw(canvas)
             } finally {
                 upon.bounds = oldBounds
-                artworkCanvas.restore()
             }
         }
 
         sourceBitmap.recycle()
-        return if (shadow) withShadow(output, platePath) else output.toDrawable(resources)
+        return if (shadow) withShadow(output) else output.toDrawable(resources)
     }
-
 
     // A picture an app made for its shortcut (a contact's photo) that fills
     // its frame: drawn whole across the icon's shape - the chosen one, or
