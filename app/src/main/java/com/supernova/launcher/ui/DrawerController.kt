@@ -374,8 +374,13 @@ class DrawerController(
         val bubble = binding.drawerFastScrollBubble
         val scrollerAlpha = scroller.alpha
         val bubbleAlpha = bubble.alpha
+        val cover = tabSnapshotView
+        val coverVisibility = cover?.visibility ?: View.VISIBLE
         var result: android.graphics.Bitmap? = null
 
+        // Keep the already captured outgoing page on screen while the live
+        // adapter is temporarily replaced to render the incoming page.
+        cover?.visibility = View.INVISIBLE
         body.setLayerType(View.LAYER_TYPE_NONE, null)
         body.translationX = 0f
         PageTransformers.resetTransforms(body)
@@ -409,6 +414,7 @@ class DrawerController(
             layoutDrawerBodyNow()
             scroller.alpha = scrollerAlpha
             bubble.alpha = bubbleAlpha
+            cover?.visibility = coverVisibility
         }
         return result
     }
@@ -441,12 +447,7 @@ class DrawerController(
         }
         if (pendingTabSnapshot == null) captureTabSnapshot()
         val outgoingBitmap = pendingTabSnapshot?.first ?: return
-        val nextIndex = adjacentTab(delta) ?: return
-        val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
-        val incomingBitmap = renderTabSnapshot(nextTab) ?: return
-
         pendingTabSnapshot = null
-        tabSwipePreviewDirection = delta
         val outgoing = android.widget.ImageView(context).apply {
             setImageBitmap(outgoingBitmap)
             scaleType = android.widget.ImageView.ScaleType.FIT_XY
@@ -454,23 +455,8 @@ class DrawerController(
             isClickable = false
             isFocusable = false
         }
-        val incoming = android.widget.ImageView(context).apply {
-            setImageBitmap(incomingBitmap)
-            scaleType = android.widget.ImageView.ScaleType.FIT_XY
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            isClickable = false
-            isFocusable = false
-        }
 
-        // Add the incoming image first. The outgoing page stays above it where
-        // the two pages overlap during effects such as depth and card stack.
-        body.addView(
-            incoming, 0,
-            android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
+        // Cover the live list before changing its adapter to render the next tab.
         body.addView(
             outgoing,
             android.widget.FrameLayout.LayoutParams(
@@ -480,13 +466,43 @@ class DrawerController(
         )
         tabSnapshotView = outgoing
         tabSnapshotBitmap = outgoingBitmap
+        outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        outgoing.buildLayer()
+
+        val nextIndex = adjacentTab(delta) ?: return
+        val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
+        val incomingBitmap = renderTabSnapshot(nextTab)
+        if (incomingBitmap == null) {
+            body.removeView(outgoing)
+            outgoing.setImageDrawable(null)
+            tabSnapshotView = null
+            tabSnapshotBitmap = null
+            outgoingBitmap.takeIf { !it.isRecycled }?.recycle()
+            return
+        }
+
+        tabSwipePreviewDirection = delta
+        val incoming = android.widget.ImageView(context).apply {
+            setImageBitmap(incomingBitmap)
+            scaleType = android.widget.ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isClickable = false
+            isFocusable = false
+        }
+
+        // The incoming page sits underneath the outgoing cover.
+        body.addView(
+            incoming, 0,
+            android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
         tabIncomingSnapshotView = incoming
         tabIncomingSnapshotBitmap = incomingBitmap
         tabHiddenIncomingViews = transitionPages().map { it to it.visibility }
         tabHiddenIncomingViews.forEach { (view, _) -> view.visibility = View.INVISIBLE }
-        outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         incoming.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        outgoing.buildLayer()
         incoming.buildLayer()
         body.translationX = 0f
         showFastScroller(false)
