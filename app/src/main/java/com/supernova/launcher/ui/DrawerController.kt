@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import androidx.core.view.doOnLayout
+import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -373,63 +374,69 @@ class DrawerController(
         tabSnapshotBitmap = bitmap
 
         body.translationX = 0f
-        incomingPages.forEach {
-            PageTransformers.resetTransforms(it)
-            it.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        }
-        outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        showFastScroller(false)
-
-        val animator = android.animation.ValueAnimator.ofFloat(0f, 1f)
-        val duration = drag?.let {
-            PageFlingSettle.durationMs(
-                it.first.toInt(), width, it.second, body.resources.displayMetrics.density
-            ).toLong()
-        } ?: Animations.duration(prefs, TAB_SLIDE_MS)
-        if (duration <= 0L) {
-            discardTabSnapshot()
+        // Wait until RecyclerView has laid out the newly selected tab.
+        // Starting ValueAnimator before that layout makes the incoming page
+        // appear late, after its first animation frames have already passed.
+        body.doOnPreDraw {
             incomingPages.forEach {
                 PageTransformers.resetTransforms(it)
-                it.setLayerType(View.LAYER_TYPE_NONE, null)
+                it.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             }
-            showFastScroller(true)
-            return
-        }
-
-        animator.duration = duration
-        animator.interpolator = if (drag != null) {
-            PageFlingSettle.QuinticOut
-        } else {
-            android.view.animation.DecelerateInterpolator()
-        }
-        animator.addUpdateListener { frame ->
-            val fraction = frame.animatedValue as Float
-            val outgoingPosition = oldStart + (-direction - oldStart) * fraction
-            val incomingPosition = direction * (1f - fraction)
-
-            PageTransformers.applyEffect(outgoing, effect, outgoingPosition)
-            outgoing.translationX += outgoingPosition * width
-
-            incomingPages.forEach { page ->
-                PageTransformers.applyEffect(page, effect, incomingPosition)
-                page.translationX += incomingPosition * width
-            }
-        }
-        animator.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) {
-                if (tabTransitionAnimator === animator) tabTransitionAnimator = null
-                if (tabSnapshotView === outgoing) discardTabSnapshot()
+            outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            showFastScroller(false)
+    
+            val animator = android.animation.ValueAnimator.ofFloat(0f, 1f)
+            val duration = drag?.let {
+                PageFlingSettle.durationMs(
+                    it.first.toInt(), width, it.second, body.resources.displayMetrics.density
+                ).toLong()
+            } ?: Animations.duration(prefs, TAB_SLIDE_MS)
+            if (duration <= 0L) {
+                discardTabSnapshot()
                 incomingPages.forEach {
                     PageTransformers.resetTransforms(it)
                     it.setLayerType(View.LAYER_TYPE_NONE, null)
                 }
-                PageTransformers.resetTransforms(body)
-                body.setLayerType(View.LAYER_TYPE_NONE, null)
                 showFastScroller(true)
+                return
             }
-        })
-        tabTransitionAnimator = animator
-        animator.start()
+    
+            animator.duration = duration
+            animator.interpolator = if (drag != null) {
+                PageFlingSettle.QuinticOut
+            } else {
+                android.view.animation.DecelerateInterpolator()
+            }
+            animator.addUpdateListener { frame ->
+                val fraction = frame.animatedValue as Float
+                val outgoingPosition = oldStart + (-direction - oldStart) * fraction
+                val incomingPosition = direction * (1f - fraction)
+    
+                PageTransformers.applyEffect(outgoing, effect, outgoingPosition)
+                outgoing.translationX += outgoingPosition * width
+    
+                incomingPages.forEach { page ->
+                    PageTransformers.applyEffect(page, effect, incomingPosition)
+                    page.translationX += incomingPosition * width
+                }
+            }
+            animator.addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (tabTransitionAnimator === animator) tabTransitionAnimator = null
+                    if (tabSnapshotView === outgoing) discardTabSnapshot()
+                    incomingPages.forEach {
+                        PageTransformers.resetTransforms(it)
+                        it.setLayerType(View.LAYER_TYPE_NONE, null)
+                    }
+                    PageTransformers.resetTransforms(body)
+                    body.setLayerType(View.LAYER_TYPE_NONE, null)
+                    showFastScroller(true)
+                }
+            })
+            tabTransitionAnimator = animator
+            animator.start()
+    
+        }
     }
 
     // The fast scrollbar rides in the list's container, so a tab's slide
