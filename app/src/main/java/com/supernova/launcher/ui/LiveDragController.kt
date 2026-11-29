@@ -308,7 +308,7 @@ class LiveDragController(
     private sealed interface DragTarget {
         data object None : DragTarget
         data class Zone(val view: View) : DragTarget
-        data class Dock(val slot: View, val rank: Int) : DragTarget
+        data class Dock(val slot: View, val rank: Int, val mergeRank: Int? = null, val mergeSlot: View? = null) : DragTarget
         data class Workspace(val canvas: ViewGroup, val page: Int) : DragTarget
     }
 
@@ -958,7 +958,7 @@ class LiveDragController(
             enterDragTarget(target)
         }
         if (target is DragTarget.Workspace) hoverWorkspace(target, rawX, rawY)
-        showDockMerge(if (target is DragTarget.Dock && dockMerge(target)) target.slot else null)
+        showDockMerge(if (target is DragTarget.Dock && dockMerge(target)) target.mergeSlot else null)
         trackEdgeFlip(rawX, rawY)
     }
 
@@ -966,12 +966,15 @@ class LiveDragController(
     // makes a folder with it (or joins its folder). The same centre rule
     // the pages use, measured against the slot's width.
     private fun dockMerge(target: DragTarget.Dock): Boolean {
-        val payload = activeDragPayload
-        val visual = dragLayer.visualRect()
-        val icon = dockIconRect(target.slot, viewModel.state.value.prefs)
-        val zone = target.slot.width * DOCK_MERGE_ZONE
-        return payload != null && visual != null && host.canMergeIntoDock(payload, target.rank) &&
-            abs(visual.centerX() - icon.centerX()) <= zone && abs(visual.centerY() - icon.centerY()) <= zone
+        val payload = activeDragPayload ?: return false
+        val rank = target.mergeRank ?: return false
+        val slot = target.mergeSlot ?: return false
+        val visual = dragLayer.visualRect() ?: return false
+        val icon = dockIconRect(slot, viewModel.state.value.prefs)
+        val zone = slot.width * DOCK_MERGE_ZONE
+        return host.canMergeIntoDock(payload, rank) &&
+            abs(visual.centerX() - icon.centerX()) <= zone &&
+            abs(visual.centerY() - icon.centerY()) <= zone
     }
 
     // The icon a dock drop would merge with grows a little until the hover
@@ -1034,7 +1037,8 @@ class LiveDragController(
         val slotRect: Rect
     )
 
-    // The dock bar is the drop area. Its nearest slot is selected by horizontal position.
+    // Drops between icons become insertion points. Only a drop on an icon's
+    // merge zone carries a merge rank; occupied slots are never swap targets.
     private fun dockHit(fingerX: Int, fingerY: Int): DragTarget.Dock? {
         if (!aimedAtDock(fingerX, fingerY)) return null
         val bar = binding.dockBar
@@ -1044,6 +1048,11 @@ class LiveDragController(
         } else {
             fingerX
         }
+        val model = viewModel.state.value.model
+        val movingId = (activeDragPayload as? DragPayload.ExistingItem)?.itemId
+        val dockItems = model.items
+            .filter { it.container == ContainerType.DOCK && it.id != movingId }
+            .sortedBy { it.rank }
         val slots = (0 until bar.childCount).mapNotNull { index ->
             val slot = bar.getChildAt(index)
             val rank = slot.getTag(R.id.tag_dock_rank) as? Int ?: return@mapNotNull null
@@ -1055,36 +1064,50 @@ class LiveDragController(
                 slotRect = slot.screenRect()
             )
         }
+        if (slots.isEmpty()) return null
 
-        // A spread icon may be translated away from its original slot centre.
-        // Resolve a direct hit against the icon's visible bounds first. Using
-        // the unshifted slot rectangle here can select a neighbouring rank and
-        // unexpectedly replace that neighbour on drop.
-        val iconHit = slots.asSequence()
-            .filter { it.iconRect?.contains(aimX.toFloat(), visual?.centerY() ?: fingerY.toFloat()) == true }
-            .minByOrNull { hit ->
-                val icon = hit.iconRect!!
-                abs(aimX - icon.centerX()).toDouble()
-            }
-        if (iconHit != null) return DragTarget.Dock(iconHit.view, iconHit.rank)
+        val rankBase = slots.minOf { it.rank }
+        val earlierPages = dockItems.count { it.rank < rankBase }
+        val visibleItems = slots.mapNotNull { slot ->
+            val item = model.items.firstOrNull {
+                it.container == ContainerType.DOCK && it.rank == slot.rank && it.id != movingId
+            } ?: return@mapNotNull null
+            val icon = slot.iconRect ?: return@mapNotNull null
+            Triple(slot, item, icon)
+        }.sortedBy { it.third.centerX() }
 
-        // If the user drops between icons, prefer a genuinely empty rank.
-        // This lets a new app join the dock instead of ejecting an unrelated
-        // icon simply because its visual position differs from its stored rank.
-        val emptyHit = slots.asSequence()
-            .filter { it.iconRect == null }
-            .minByOrNull { hit ->
-                val rect = hit.slotRect
-                if (aimX >= rect.left && aimX < rect.right) 0
-                else minOf(abs(aimX - rect.left), abs(aimX - rect.right))
-            }
-        if (emptyHit != null) return DragTarget.Dock(emptyHit.view, emptyHit.rank)
+        val insertionRank = (
+            earlierPages + visibleItems.count { it.third.centerX() < aimX }
+        ).coerceIn(0, dockItems.size)
 
-        // A full dock has no empty rank. Fall back to the nearest visible icon.
-        val nearestIcon = slots.asSequence()
-            .filter { it.iconRect != null }
-            .minByOrNull { hit -> abs(aimX - hit.iconRect!!.centerX()) }
-        return nearestIcon?.let { DragTarget.Dock(it.view, it.rank) }
+        val mergeHit = if (visual == null || activeDragPayload == null) {
+            null
+        } else {
+            visibleItems.asSequence()
+                .filter { (slot, _, icon) ->
+                    val zone = slot.view.width * DOCK_MERGE_ZONE
+                    host.canMergeIntoDock(activeDragPayload!!, slot.rank) &&
+                        abs(visual.centerX() - icon.centerX()) <= zone &&
+                        abs(visual.centerY() - icon.centerY()) <= zone
+                }
+                .minByOrNull { (_, _, icon) -> abs(visual.centerX() - icon.centerX()) }
+        }
+
+        val targetSlot = slots.minByOrNull { abs(aimX - it.slotRect.exactCenterX()) } ?: return null
+        return DragTarget.Dock(
+            slot = targetSlot.view,
+            rank = insertionRank,
+            mergeRank = mergeHit?.first?.rank,
+            mergeSlot = mergeHit?.first?.view
+        )
+    }
+
+    private fun dockDropRect(slot: View, prefs: LauncherPrefs): RectF {
+        val rect = slot.screenRect()
+        val box = host.dockIconBoxPx(prefs).toFloat()
+        val left = rect.exactCenterX() - box / 2f
+        val top = rect.top + host.dockIconTopInsetPx().toFloat()
+        return RectF(left, top, left + box, top + box)
     }
 
     // How far the page holding this canvas is from where it will come to
@@ -1313,10 +1336,12 @@ class LiveDragController(
             // Widgets never dock; findDragTarget already keeps them off it.
             is DragTarget.Dock -> if (dockable(payload) && !desktopLocked) {
                 drops.cancelReorderPreview(animate = false)
-                if (host.handleDropToDock(payload, target.rank, merge)) {
+                val dockRank = if (merge) target.mergeRank ?: target.rank else target.rank
+                if (host.handleDropToDock(payload, dockRank, merge)) {
                     dropHaptic(landed = true)
                     markSettling(payload)
-                    dragLayer.settle(dockIconRect(target.slot, prefs), settleMs) { finishDrag(accepted = true) }
+                    val landing = if (merge) dockIconRect(target.mergeSlot ?: target.slot, prefs) else dockDropRect(target.slot, prefs)
+                    dragLayer.settle(landing, settleMs) { finishDrag(accepted = true) }
                     return
                 }
             }

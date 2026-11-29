@@ -4984,28 +4984,29 @@ class LauncherActivity :
             dockMergeItem(payload, preview = false)?.let { viewModel.mergeIntoDock(it, rank) }
             return true
         }
+
+        val model = viewModel.state.value.model
+        val prefs = viewModel.state.value.prefs
+        val maxDockSlots = prefs.dockCount * prefs.dockPages
+        val dockSize = model.items.count { it.container == ContainerType.DOCK }
+
         when (payload) {
             is DragPayload.ExistingItem -> {
-                // A folder's app on a docked folder, its own included, can't
-                // trade places with it - a folder goes into no folder - and
-                // the move leaves both where they are.
-                val model = viewModel.state.value.model
-                if (LauncherRepository.movedToDock(model, payload.itemId, rank) === model) return false
-                viewModel.moveItemToDock(payload.itemId, rank)
-            }
-            is DragPayload.DrawerApp, is DragPayload.DrawerShortcut, is DragPayload.DrawerFolder -> {
-                // A drawer folder with none of its apps showing has nothing
-                // to put there.
-                if (payload is DragPayload.DrawerFolder && payload.apps.isEmpty()) return false
-                val page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
-                // A new item onto an occupied slot sends that icon to the
-                // home screen, which needs a free cell somewhere.
-                val model = viewModel.state.value.model
-                val occupied = model.items.any { it.container == ContainerType.DOCK && it.rank == rank }
-                if (occupied && (0 until model.pageCount).none { viewModel.firstFreeWorkspaceCell(it) != null }) {
+                val moving = model.items.firstOrNull { it.id == payload.itemId } ?: return false
+                if (moving.container != ContainerType.DOCK && dockSize >= maxDockSlots) {
                     Toast.makeText(this, R.string.no_room_anywhere, Toast.LENGTH_SHORT).show()
                     return false
                 }
+                if (LauncherRepository.movedToDock(model, payload.itemId, rank, maxDockSlots) === model) return false
+                viewModel.moveItemToDock(payload.itemId, rank)
+            }
+            is DragPayload.DrawerApp, is DragPayload.DrawerShortcut, is DragPayload.DrawerFolder -> {
+                if (payload is DragPayload.DrawerFolder && payload.apps.isEmpty()) return false
+                if (dockSize >= maxDockSlots) {
+                    Toast.makeText(this, R.string.no_room_anywhere, Toast.LENGTH_SHORT).show()
+                    return false
+                }
+                val page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
                 when (payload) {
                     is DragPayload.DrawerApp -> viewModel.addAppToDock(payload.app, rank, page)
                     is DragPayload.DrawerShortcut -> {
@@ -5016,7 +5017,6 @@ class LauncherActivity :
                     else -> Unit
                 }
             }
-            // Widgets don't dock, nor do the add sheet's shortcut rows.
             is DragPayload.NewWidget, is DragPayload.NewShortcut -> return false
         }
         return true

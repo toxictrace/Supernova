@@ -370,8 +370,8 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun moveItemToDock(itemId: String, rank: Int) {
-        mutate { current -> movedToDock(current, itemId, rank) }
+    suspend fun moveItemToDock(itemId: String, rank: Int, maxDockSlots: Int = Int.MAX_VALUE) {
+        mutate { current -> movedToDock(current, itemId, rank, maxDockSlots) }
     }
 
     // A drop on the middle of a dock icon: into the folder there, or a new
@@ -1369,9 +1369,8 @@ class LauncherRepository(private val context: Context) {
             return current.copy(items = current.items + placed + members)
         }
 
-        // addNewItemToDock's model change, pure for tests. An icon already
-        // in the slot moves out to a real free cell: on the page in view,
-        // else any page. With no room anywhere the drop is refused.
+        // Insert a new dock item at the requested position. Existing items
+        // keep their relative order and move one place to the right.
         internal fun withNewDockItem(
             current: LauncherModel,
             item: LauncherItem,
@@ -1381,88 +1380,16 @@ class LauncherRepository(private val context: Context) {
             rows: Int,
             preferredPage: Int
         ): LauncherModel {
-            val displaced = current.items.firstOrNull {
-                it.container == ContainerType.DOCK && it.rank == rank
-            }
-            val movedOut = if (displaced == null) {
-                current.items
-            } else {
-                // It used to try page 0 alone and, that full, sat at cell
-                // (0,0) on top of another icon.
-                val pages = listOf(preferredPage) + (0 until current.pageCount).filter { it != preferredPage }
-                val (page, cell) = pages.firstNotNullOfOrNull { page ->
-                    WorkspaceGeometry.findFreeCell(current, page, 1, 1, cols, rows)?.let { page to it }
-                } ?: return current
-                current.items.map {
-                    if (it.id == displaced.id) {
-                        it.copy(
-                            container = ContainerType.WORKSPACE,
-                            page = page,
-                            cellX = cell.first,
-                            cellY = cell.second,
-                            workspaceX = null,
-                            workspaceY = null,
-                            rank = 0
-                        )
-                    } else {
-                        it
-                    }
-                }
-            }
-            return current.copy(items = movedOut + item + members)
+            val dockItems = current.items
+                .filter { it.container == ContainerType.DOCK }
+                .sortedBy { it.rank }
+            val insertAt = rank.coerceIn(0, dockItems.size)
+            val ordered = dockItems.toMutableList().apply { add(insertAt, item.copy(rank = insertAt)) }
+            val ranks = ordered.mapIndexed { index, dockItem -> dockItem.id to dockItem.copy(rank = index) }.toMap()
+            val shifted = current.items.map { existing -> ranks[existing.id] ?: existing }
+            return current.copy(items = shifted + item.copy(rank = insertAt) + members)
         }
 
-        private fun resolvePlacement(
-            current: LauncherModel,
-            item: LauncherItem,
-            cols: Int,
-            rows: Int
-        ): LauncherItem? {
-            val rect = WorkspaceGeometry.itemRect(item, cols, rows)
-            val exclude = setOf(item.id)
-            // Overlap-when-placing keeps the requested spot whenever it is inside
-            // the grid, occupied or not.
-            if (WorkspaceGeometry.isAreaFree(
-                    current, item.page, rect, cols, rows, exclude,
-                    ignoreItems = WorkspaceGeometry.allowPlacementOverlap
-                )
-            ) {
-                return item
-            }
-
-            // A widget on half cells settles on whole ones when it has to
-            // move somewhere else.
-            val (spanX, spanY) = WorkspaceGeometry.wholeSpans(rect)
-            val cell = WorkspaceGeometry.nearestFreeCell(
-                model = current,
-                page = item.page,
-                nearCellX = (rect.left + rect.right) / 2f,
-                nearCellY = (rect.top + rect.bottom) / 2f,
-                spanX = if (item.itemType == ItemType.WIDGET) spanX else item.spanX,
-                spanY = if (item.itemType == ItemType.WIDGET) spanY else item.spanY,
-                cols = cols,
-                rows = rows,
-                excludeIds = exclude
-            ) ?: return null
-
-            return if (item.itemType == ItemType.WIDGET) {
-                WorkspaceGeometry.widgetOn(item, WorkspaceGeometry.cellRect(cell.first, cell.second, spanX, spanY))
-            } else if (item.workspaceX == null || item.workspaceY == null) {
-                item.copy(cellX = cell.first, cellY = cell.second)
-            } else {
-                val (centerX, centerY) = WorkspaceGeometry.cellCenteredPosition(
-                    cell.first, cell.second, cols, rows, item.spanX to item.spanY
-                )
-                item.copy(cellX = cell.first, cellY = cell.second, workspaceX = centerX, workspaceY = centerY)
-            }
-        }
-
-        // restoreItems' model change (undo of a removal), pure for tests. A
-        // page item goes back to its spot or the nearest free one. A dock
-        // item goes back to its slot if that is still free, else to the
-        // first free slot, else to the nearest free cell of the home page.
-        // Keeping the original spot is the last resort, rather than
-        // dropping the undo.
         internal fun restored(
             current: LauncherModel,
             items: List<LauncherItem>,
@@ -1501,68 +1428,36 @@ class LauncherRepository(private val context: Context) {
             return item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT
         }
 
-        // moveItemToDock's model change, pure so the swaps can be tested.
-        internal fun movedToDock(current: LauncherModel, itemId: String, rank: Int): LauncherModel {
+        // Insert a moved item at a logical dock position. Existing dock
+        // items shift without leaving the dock or exchanging places.
+        internal fun movedToDock(
+            current: LauncherModel,
+            itemId: String,
+            rank: Int,
+            maxDockSlots: Int = Int.MAX_VALUE
+        ): LauncherModel {
             val moving = current.items.firstOrNull { it.id == itemId } ?: return current
-            // Widgets live on pages only: the dock would host one squeezed
-            // into a single slot, stretching the whole row's height.
             if (moving.itemType == ItemType.WIDGET) return current
-            val swapTarget = current.items.firstOrNull {
-                it.container == ContainerType.DOCK && it.rank == rank && it.id != moving.id
-            }
-            // The icon in the slot trades places with the one dropped on it,
-            // wherever that came from: another dock slot, a page cell (free
-            // now), or a folder, whose place it takes. Only the page cell is
-            // the dragged item's page and cell; a dock or folder item's are
-            // left over from long ago and may overlap or no longer exist.
-            if (swapTarget != null && moving.container == ContainerType.FOLDER &&
-                !(moving.folderId?.let { folderId ->
-                    NestedFolders.canHold(current.items, folderId, swapTarget) &&
-                        (swapTarget.itemType != ItemType.FOLDER ||
-                            NestedFolders.contents(current.items, swapTarget.id).isNotEmpty())
-                } ?: false)
-            ) {
-                // An empty folder cannot be nested; apps can still trade into the source folder.
-                return current
-            }
-            val moved = current.copy(
-                items = current.items.map {
-                    when {
-                        it.id == moving.id -> it.copy(
-                            container = ContainerType.DOCK,
-                            workspaceX = null,
-                            workspaceY = null,
-                            rank = rank,
-                            folderId = null
-                        )
-                        swapTarget != null && it.id == swapTarget.id -> when (moving.container) {
-                            ContainerType.DOCK -> it.copy(rank = moving.rank)
-                            ContainerType.FOLDER -> it.copy(
-                                container = ContainerType.FOLDER,
-                                folderId = moving.folderId,
-                                workspaceX = null,
-                                workspaceY = null,
-                                rank = moving.rank
-                            )
-                            else -> it.copy(
-                                container = ContainerType.WORKSPACE,
-                                page = moving.page,
-                                cellX = moving.cellX,
-                                cellY = moving.cellY,
-                                workspaceX = moving.workspaceX,
-                                workspaceY = moving.workspaceY,
-                                rank = 0,
-                                folderId = null
-                            )
-                        }
-                        else -> it
-                    }
-                }
+
+            val dockItems = current.items
+                .filter { it.container == ContainerType.DOCK && it.id != moving.id }
+                .sortedBy { it.rank }
+            if (moving.container != ContainerType.DOCK && dockItems.size >= maxDockSlots) return current
+
+            val insertAt = rank.coerceIn(0, dockItems.size)
+            val inserted = moving.copy(
+                container = ContainerType.DOCK,
+                workspaceX = null,
+                workspaceY = null,
+                rank = insertAt,
+                folderId = null
             )
-            // Out of a folder into an empty slot leaves the folder an app
-            // short. A trade puts the slot's icon in the app's place, and
-            // the folder stays as full as it was.
-            return if (moving.container == ContainerType.FOLDER && swapTarget == null) {
+            val ordered = dockItems.toMutableList().apply { add(insertAt, inserted) }
+            val ranks = ordered.mapIndexed { index, item -> item.id to item.copy(rank = index) }.toMap()
+            val moved = current.copy(items = current.items.map { item -> ranks[item.id] ?: item })
+            if (moved.items == current.items) return current
+
+            return if (moving.container == ContainerType.FOLDER) {
                 withSparseFolderDissolved(moved, moving.folderId)
             } else {
                 moved

@@ -884,7 +884,11 @@ class LauncherViewModel(
         }
     }
 
-    fun moveItemToDock(itemId: String, rank: Int) = persist { repository.moveItemToDock(itemId, rank) }
+    fun moveItemToDock(itemId: String, rank: Int) {
+        val prefs = state.value.prefs
+        val maxDockSlots = prefs.dockCount * prefs.dockPages
+        persist { repository.moveItemToDock(itemId, rank, maxDockSlots) }
+    }
 
     fun mergeIntoDock(item: LauncherItem, rank: Int) = persist { repository.mergeIntoDock(item, rank) }
 
