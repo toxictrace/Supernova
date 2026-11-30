@@ -414,6 +414,8 @@ class AppCatalog(
             } else {
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
+                    custom == null && ownIcon && iconPacks.loadedPack().isNullOrBlank() ->
+                        iconRenderer.renderSystemVariant(source, effectiveShape, customShapeSpec)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
                 }
@@ -948,7 +950,7 @@ class AppCatalog(
     companion object {
         // Bumped when a render changes how an icon looks for the same
         // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 33
+        const val DISK_FORMAT = 34
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
