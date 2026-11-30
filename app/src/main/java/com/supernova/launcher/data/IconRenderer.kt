@@ -370,8 +370,8 @@ class IconRenderer(context: Context) {
         return if (shadow) withShadow(bitmap, mask) else bitmap.toDrawable(resources)
     }
 
-    // The foreground's full Drawable dimensions define its size.
-    // Transparent pixels do not change the geometry used for normalization.
+    // Normalize every icon by its complete Drawable geometry.
+    // Adaptive icons use Foreground geometry; icons without Foreground use the whole Drawable.
     private fun drawSystemAdaptive(
         canvas: Canvas,
         icon: AdaptiveIconDrawable,
@@ -386,14 +386,16 @@ class IconRenderer(context: Context) {
         val oldForegroundBounds = foreground?.let { Rect(it.bounds) }
         try {
             background?.let {
-                it.bounds = frame
-                if (mask == null) it.draw(canvas)
-                else canvas.withClip(mask) { it.draw(this) }
+                it.bounds = if (foreground == null) {
+                    systemContentBounds(it, frame, SYSTEM_CONTENT_FRACTION)
+                } else {
+                    frame
+                }
+                drawSystemLayers(canvas, it, size, mask)
             }
             foreground?.let {
                 it.bounds = systemContentBounds(it, frame, SYSTEM_CONTENT_FRACTION)
-                if (mask == null) it.draw(canvas)
-                else canvas.withClip(mask) { it.draw(this) }
+                drawSystemLayers(canvas, it, size, mask)
             }
         } finally {
             if (background != null && oldBackgroundBounds != null) background.bounds = oldBackgroundBounds
@@ -401,7 +403,7 @@ class IconRenderer(context: Context) {
         }
     }
 
-    // Apply the target size to the Drawable's complete geometry, never its alpha bounds.
+    // Fit by the complete Drawable dimensions, never by visible alpha pixels.
     private fun systemContentBounds(drawable: Drawable, frame: Rect, fraction: Float): Rect {
         val sourceWidth = drawable.intrinsicWidth.takeIf { it > 0 }
             ?: drawable.bounds.width().takeIf { it > 0 }
@@ -424,45 +426,49 @@ class IconRenderer(context: Context) {
     }
 
     private fun drawSystemDrawable(canvas: Canvas, drawable: Drawable, size: Int, mask: Path?) {
+        if (drawable is AdaptiveIconDrawable) {
+            drawSystemAdaptive(canvas, drawable, size, mask)
+            return
+        }
+
+        val oldBounds = Rect(drawable.bounds)
+        try {
+            drawable.bounds = systemContentBounds(
+                drawable,
+                Rect(0, 0, size, size),
+                SYSTEM_CONTENT_FRACTION
+            )
+            drawSystemLayers(canvas, drawable, size, mask)
+        } finally {
+            drawable.bounds = oldBounds
+        }
+    }
+
+    // Preserve wrapper and layer bounds while bypassing Android's adaptive mask.
+    private fun drawSystemLayers(canvas: Canvas, drawable: Drawable, size: Int, mask: Path?) {
         when {
             drawable is AdaptiveIconDrawable ->
                 drawSystemAdaptive(canvas, drawable, size, mask)
             drawable is DrawableWrapper && containsAdaptiveIcon(drawable) -> {
                 val child = drawable.drawable
                 if (child == null) {
-                    if (mask == null) drawable.draw(canvas)
-                    else canvas.withClip(mask) { drawable.draw(this) }
+                    drawSystemLeaf(canvas, drawable, mask)
                 } else {
-                    drawSystemDrawable(canvas, child, size, mask)
+                    drawSystemLayers(canvas, child, size, mask)
                 }
             }
             drawable is LayerDrawable && containsAdaptiveIcon(drawable) -> {
                 for (index in 0 until drawable.numberOfLayers) {
-                    val child = drawable.getDrawable(index)
-                    if (containsAdaptiveIcon(child)) {
-                        drawSystemDrawable(canvas, child, size, mask)
-                    } else if (mask == null) {
-                        child.draw(canvas)
-                    } else {
-                        canvas.withClip(mask) { child.draw(this) }
-                    }
+                    drawSystemLayers(canvas, drawable.getDrawable(index), size, mask)
                 }
             }
-            else -> drawSystemLegacy(canvas, drawable, size, mask)
+            else -> drawSystemLeaf(canvas, drawable, mask)
         }
     }
 
-    // Without a Foreground layer, use the complete Drawable dimensions.
-    private fun drawSystemLegacy(canvas: Canvas, icon: Drawable, size: Int, mask: Path?) {
-        val oldBounds = Rect(icon.bounds)
-        val frame = Rect(0, 0, size, size)
-        try {
-            icon.bounds = systemContentBounds(icon, frame, SYSTEM_CONTENT_FRACTION)
-            if (mask == null) icon.draw(canvas)
-            else canvas.withClip(mask) { icon.draw(this) }
-        } finally {
-            icon.bounds = oldBounds
-        }
+    private fun drawSystemLeaf(canvas: Canvas, drawable: Drawable, mask: Path?) {
+        if (mask == null) drawable.draw(canvas)
+        else canvas.withClip(mask) { drawable.draw(this) }
     }
 
     // Read an adaptive background on its own when it contains a complete circular image.
