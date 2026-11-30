@@ -133,28 +133,12 @@ class IconRenderer(context: Context) {
         // The circular crop below is the only mask applied to this artwork.
         val sourceBitmap = createBitmap(size, size)
         val sourceCanvas = Canvas(sourceBitmap)
-        if (source is AdaptiveIconDrawable) {
-            val bleed = (size * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
-            val layerBounds = Rect(-bleed, -bleed, size + bleed, size + bleed)
-            val background = source.background
-            val foreground = source.foreground
-            val oldBackgroundBounds = background?.let { Rect(it.bounds) }
-            val oldForegroundBounds = foreground?.let { Rect(it.bounds) }
-            try {
-                background?.let { it.bounds = layerBounds; it.draw(sourceCanvas) }
-                foreground?.let { it.bounds = layerBounds; it.draw(sourceCanvas) }
-            } finally {
-                if (background != null && oldBackgroundBounds != null) background.bounds = oldBackgroundBounds
-                if (foreground != null && oldForegroundBounds != null) foreground.bounds = oldForegroundBounds
-            }
-        } else {
-            val oldBounds = Rect(source.bounds)
-            try {
-                source.setBounds(0, 0, size, size)
-                source.draw(sourceCanvas)
-            } finally {
-                source.bounds = oldBounds
-            }
+        val oldSourceBounds = Rect(source.bounds)
+        try {
+            source.setBounds(0, 0, size, size)
+            drawDrawableWithoutAdaptiveMask(sourceCanvas, source)
+        } finally {
+            source.bounds = oldSourceBounds
         }
 
         val plateColor = legacyPlateColor(sourceBitmap)
@@ -288,8 +272,13 @@ class IconRenderer(context: Context) {
     fun renderFolderArt(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable {
         val size = iconSizePx
         val picture = createBitmap(size, size)
-        source.setBounds(0, 0, size, size)
-        source.draw(Canvas(picture))
+        val oldBounds = Rect(source.bounds)
+        try {
+            source.setBounds(0, 0, size, size)
+            drawDrawableWithoutAdaptiveMask(Canvas(picture), source)
+        } finally {
+            source.bounds = oldBounds
+        }
         renderPicture(picture, shape, customShape, glass)?.let { return it }
         val mask = shape.pathFor(size.toFloat(), customShape)
             ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
@@ -328,8 +317,13 @@ class IconRenderer(context: Context) {
                 adaptiveBackgroundBitmap(source as AdaptiveIconDrawable)
             } else {
                 createBitmap(size, size).also { bitmap ->
-                    source.setBounds(0, 0, size, size)
-                    source.draw(Canvas(bitmap))
+                    val oldBounds = Rect(source.bounds)
+                    try {
+                        source.setBounds(0, 0, size, size)
+                        drawDrawableWithoutAdaptiveMask(Canvas(bitmap), source)
+                    } finally {
+                        source.bounds = oldBounds
+                    }
                 }
             }
             if (picture == null) {
@@ -371,7 +365,7 @@ class IconRenderer(context: Context) {
             source.setBounds(0, 0, size, size)
             if (containsAdaptiveIcon(source)) {
                 if (mask == null) {
-                    source.draw(canvas)
+                    drawDrawableWithoutAdaptiveMask(canvas, source)
                 } else {
                     canvas.withClip(mask) {
                         drawDrawableWithoutAdaptiveMask(this, source)
@@ -392,7 +386,7 @@ class IconRenderer(context: Context) {
         val previousBounds = Rect(icon.bounds)
         try {
             icon.setBounds(0, 0, size, size)
-            icon.draw(Canvas(picture))
+            drawDrawableWithoutAdaptiveMask(Canvas(picture), icon)
         } finally {
             icon.bounds = previousBounds
         }
@@ -424,7 +418,7 @@ class IconRenderer(context: Context) {
                 val old = Rect(icon.bounds)
                 try {
                     icon.setBounds(0, 0, size, size)
-                    icon.draw(this)
+                    drawDrawableWithoutAdaptiveMask(this, icon)
                 } finally {
                     icon.bounds = old
                 }
@@ -446,7 +440,7 @@ class IconRenderer(context: Context) {
                 val candidate = createBitmap(size, size)
                 try {
                     content.setBounds(0, 0, size, size)
-                    content.draw(Canvas(candidate))
+                    drawDrawableWithoutAdaptiveMask(Canvas(candidate), content)
                 } finally {
                     content.bounds = previousBounds
                 }
@@ -462,7 +456,7 @@ class IconRenderer(context: Context) {
         val bitmap = createBitmap(size, size)
         try {
             background.bounds = android.graphics.Rect(-bleed, -bleed, size + bleed, size + bleed)
-            background.draw(Canvas(bitmap))
+            drawDrawableWithoutAdaptiveMask(Canvas(bitmap), background)
         } finally {
             background.bounds = previousBounds
         }
@@ -538,8 +532,13 @@ class IconRenderer(context: Context) {
     private fun solid(source: Drawable): Boolean {
         val size = iconSizePx
         val picture = createBitmap(size, size)
-        source.setBounds(0, 0, size, size)
-        source.draw(Canvas(picture))
+        val oldBounds = Rect(source.bounds)
+        try {
+            source.setBounds(0, 0, size, size)
+            drawDrawableWithoutAdaptiveMask(Canvas(picture), source)
+        } finally {
+            source.bounds = oldBounds
+        }
         val pixels = IntArray(size * size)
         picture.getPixels(pixels, 0, size, 0, 0, size, size)
         picture.recycle()
@@ -788,7 +787,7 @@ class IconRenderer(context: Context) {
         val oldBounds = Rect(source.bounds)
         try {
             source.setBounds(0, 0, size, size)
-            source.draw(Canvas(sourceBitmap))
+            drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
         } finally {
             source.bounds = oldBounds
         }
@@ -1008,13 +1007,13 @@ class IconRenderer(context: Context) {
         // IconViewer sizing, with Supernova's Normalize icon size preference.
         val fraction = when {
             hasBack -> packScale.coerceIn(0.3f, 1f)
-            source is AdaptiveIconDrawable -> 1f
+            containsAdaptiveIcon(source) -> 1f
             else -> asIsFraction(source)
         }
         val drawnSize = (iconSizePx * fraction).roundToInt()
         val offset = (iconSizePx - drawnSize) / 2
         source.setBounds(offset, offset, offset + drawnSize, offset + drawnSize)
-        source.draw(canvas)
+        drawDrawableWithoutAdaptiveMask(canvas, source)
     }
 
     private fun drawShapedBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean, fillScale: Float? = null) {
@@ -1077,8 +1076,8 @@ class IconRenderer(context: Context) {
         val previousBackgroundBounds = background?.let { Rect(it.bounds) }
         val previousForegroundBounds = foreground?.let { Rect(it.bounds) }
         try {
-            background?.let { it.bounds = layerBounds; it.draw(canvas) }
-            foreground?.let { it.bounds = layerBounds; it.draw(canvas) }
+            background?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it) }
+            foreground?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it) }
         } finally {
             if (background != null && previousBackgroundBounds != null) background.bounds = previousBackgroundBounds
             if (foreground != null && previousForegroundBounds != null) foreground.bounds = previousForegroundBounds
@@ -1086,6 +1085,10 @@ class IconRenderer(context: Context) {
     }
 
     private fun drawDrawableWithoutAdaptiveMask(canvas: Canvas, drawable: Drawable) {
+        if (!containsAdaptiveIcon(drawable)) {
+            drawable.draw(canvas)
+            return
+        }
         when (drawable) {
             is AdaptiveIconDrawable -> drawAdaptiveLayers(canvas, drawable, Rect(drawable.bounds))
             is DrawableWrapper -> drawable.drawable?.let {
