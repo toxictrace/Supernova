@@ -71,6 +71,16 @@ class IconNormalizerTest {
     }
 
     @Test
+    fun systemLegacyContentFillsTheTargetFrame() {
+        val alpha = IntArray(size * size)
+        for (y in 17 until 153) {
+            for (x in 17 until 151) alpha[y * size + x] = 255
+        }
+        val transform = IconNormalizer.contentTransform(alpha, size, size, size, 1f)
+        assertEquals(size.toFloat() / 136f, transform.scale, 0.0001f)
+    }
+
+    @Test
     fun emptyVisibleBoundsKeepOriginalGeometry() {
         val transform = IconNormalizer.contentTransform(IntArray(size * size), size, size, size, 0.72f)
         assertEquals(1f, transform.scale, 0f)

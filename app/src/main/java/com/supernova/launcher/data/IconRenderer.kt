@@ -730,9 +730,19 @@ class IconRenderer(context: Context) {
     // icons beside it - (Reshape legacy On) or on nothing (Auto). Drawn
     // across the shape as a tile would be, it lost its edges to the clip.
     private fun legacyLogo(picture: Bitmap, shapePath: Path): Drawable {
-        val logo = normalized(picture)
-        val flat = if (reshapeLegacy == ReshapeLegacy.ON) withPlate(logo, shapePath, SHAPED_PLATE_CONTENT) else logo
-        return if (shadow) withShadow(flat) else flat.toDrawable(resources)
+        // A logo must reach the same visible bounds as a tile or disc.
+        // The selected mask clips excess instead of leaving the logo undersized.
+        val logo = normalized(picture, targetFraction = 1f)
+        val flat = if (reshapeLegacy == ReshapeLegacy.ON) {
+            withPlate(logo, shapePath, SHAPED_PLATE_CONTENT)
+        } else {
+            logo
+        }
+        val shaped = createBitmap(iconSizePx, iconSizePx, Bitmap.Config.ARGB_8888)
+        Canvas(shaped).withClip(shapePath) {
+            drawBitmap(flat, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        }
+        return if (shadow) withShadow(shaped) else shaped.toDrawable(resources)
     }
 
     // The picture's box drawn across the mask, enlarged by cover.
@@ -1099,9 +1109,8 @@ class IconRenderer(context: Context) {
         return ShadowedIconDrawable(output, margin)
     }
 
-    // Finds the opaque bounding box (sampled every other pixel) and rescales
-    // so its longer edge covers NORMALIZED_CONTENT of the canvas.
-    private fun normalized(bitmap: Bitmap): Bitmap {
+    // Finds the opaque bounding box and rescales it to the requested canvas fraction.
+    private fun normalized(bitmap: Bitmap, targetFraction: Float = NORMALIZED_CONTENT): Bitmap {
         val pixels = IntArray(iconSizePx * iconSizePx)
         bitmap.getPixels(pixels, 0, iconSizePx, 0, 0, iconSizePx, iconSizePx)
         var minX = iconSizePx
@@ -1126,7 +1135,7 @@ class IconRenderer(context: Context) {
         if (maxX < 0) return bitmap
 
         val contentSize = maxOf(maxX - minX + 1, maxY - minY + 1).toFloat()
-        val scale = (iconSizePx * NORMALIZED_CONTENT) / contentSize
+        val scale = (iconSizePx * targetFraction.coerceIn(0.01f, 1f)) / contentSize
         if (scale in 0.95f..1.05f) return bitmap
 
         val output = Bitmap.createBitmap(iconSizePx, iconSizePx, Bitmap.Config.ARGB_8888)
@@ -1281,7 +1290,7 @@ class IconRenderer(context: Context) {
         private const val ADAPTIVE_BLEED = 0.12f
         // AdaptiveIconDrawable's own: its layers reach a quarter past the icon.
         private const val PLATFORM_BLEED = 0.25f
-        private const val SYSTEM_LEGACY_CONTENT_FRACTION = 0.72f
+        private const val SYSTEM_LEGACY_CONTENT_FRACTION = 1f
         private const val NORMALIZED_CONTENT = 0.72f
         private const val ALPHA_THRESHOLD = 40
         // White like the platform's default adaptive plate; content sits at
