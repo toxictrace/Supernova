@@ -414,7 +414,8 @@ class AppCatalog(
             } else {
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
-                    custom == null && ownIcon && iconPacks.loadedPack().isNullOrBlank() ->
+                    custom == null && ownIcon && iconPacks.loadedPack().isNullOrBlank() &&
+                        glass == IconGlass.OFF ->
                         iconRenderer.renderSystemVariant(source, effectiveShape, customShapeSpec)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
