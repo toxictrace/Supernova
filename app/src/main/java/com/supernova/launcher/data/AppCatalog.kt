@@ -316,13 +316,7 @@ class AppCatalog(
             ?.let { calendar ->
                 runLogged("render calendar icon") {
                     val shape = shapeFor(override)
-                    iconRenderer.render(
-                        calendar,
-                        shape = shape,
-                        customShape = customShapeSpec,
-                        glass = iconRenderer.glass,
-                        fillPackArtworkToShape = true
-                    )
+                    iconRenderer.renderPackArt(calendar, shape, customShapeSpec)
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -426,7 +420,7 @@ class AppCatalog(
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
-                    finishedArt -> iconRenderer.render(source, shape = effectiveShape, customShape = customShapeSpec, glass = glass, fillPackArtworkToShape = true)
+                    finishedArt -> iconRenderer.renderPackArt(source, effectiveShape, customShapeSpec)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
                 }
             }
