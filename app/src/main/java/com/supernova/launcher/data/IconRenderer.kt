@@ -363,60 +363,37 @@ class IconRenderer(context: Context) {
         val previousBounds = Rect(source.bounds)
         try {
             source.setBounds(0, 0, size, size)
-            if (source is AdaptiveIconDrawable) {
-                drawSystemAdaptive(canvas, source, size, mask)
-            } else if (containsAdaptiveIcon(source)) {
-                if (mask == null) {
-                    drawDrawableWithoutAdaptiveMask(canvas, source, applyAdaptiveBleed = false)
-                } else {
-                    canvas.withClip(mask) {
-                        drawDrawableWithoutAdaptiveMask(this, source, applyAdaptiveBleed = false)
-                    }
-                }
-            } else {
-                drawSystemLegacy(canvas, source, size, mask)
-            }
+            drawSystemDrawable(canvas, source, size, mask)
         } finally {
             source.bounds = previousBounds
         }
         return if (shadow) withShadow(bitmap, mask) else bitmap.toDrawable(resources)
     }
 
-    // Keep an adaptive background at full size and normalize only its visible foreground.
-    // The foreground's measured alpha bounds, not its resource dimensions, define its visual size.
+    // The foreground's full Drawable dimensions define its size.
+    // Transparent pixels do not change the geometry used for normalization.
     private fun drawSystemAdaptive(
         canvas: Canvas,
         icon: AdaptiveIconDrawable,
         size: Int,
         mask: Path?
     ) {
+        val frame = Rect(icon.bounds).takeIf { !it.isEmpty }
+            ?: Rect(0, 0, size, size)
         val background = icon.background
         val foreground = icon.foreground
         val oldBackgroundBounds = background?.let { Rect(it.bounds) }
         val oldForegroundBounds = foreground?.let { Rect(it.bounds) }
         try {
             background?.let {
-                it.setBounds(0, 0, size, size)
-                if (mask == null) {
-                    it.draw(canvas)
-                } else {
-                    canvas.withClip(mask) { it.draw(this) }
-                }
+                it.bounds = frame
+                if (mask == null) it.draw(canvas)
+                else canvas.withClip(mask) { it.draw(this) }
             }
             foreground?.let {
-                val layer = createBitmap(size, size)
-                it.setBounds(0, 0, size, size)
-                it.draw(Canvas(layer))
-                val normalized = normalizeSystemLayer(layer, size)
-                if (mask == null) {
-                    canvas.drawBitmap(normalized, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-                } else {
-                    canvas.withClip(mask) {
-                        drawBitmap(normalized, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-                    }
-                }
-                if (normalized !== layer) normalized.recycle()
-                layer.recycle()
+                it.bounds = systemContentBounds(it, frame, SYSTEM_CONTENT_FRACTION)
+                if (mask == null) it.draw(canvas)
+                else canvas.withClip(mask) { it.draw(this) }
             }
         } finally {
             if (background != null && oldBackgroundBounds != null) background.bounds = oldBackgroundBounds
@@ -424,87 +401,68 @@ class IconRenderer(context: Context) {
         }
     }
 
-    // Match the visible longest edge to the standard 72% icon content area.
-    // This scales both smaller and larger artwork without changing its proportions.
-    private fun normalizeSystemLayer(source: Bitmap, size: Int): Bitmap {
-        val pixels = IntArray(size * size)
-        source.getPixels(pixels, 0, size, 0, 0, size, size)
-        var left = size
-        var top = size
-        var right = -1
-        var bottom = -1
-        for (y in 0 until size) {
-            for (x in 0 until size) {
-                if (Color.alpha(pixels[y * size + x]) > 40) {
-                    left = minOf(left, x)
-                    top = minOf(top, y)
-                    right = maxOf(right, x)
-                    bottom = maxOf(bottom, y)
-                }
-            }
-        }
-        if (right < left || bottom < top) return source
-        val extent = maxOf(right - left + 1, bottom - top + 1).toFloat()
-        val target = size * SYSTEM_CONTENT_FRACTION
-        val factor = target / extent
-        val output = createBitmap(size, size)
-        val centerX = (left + right + 1) / 2f
-        val centerY = (top + bottom + 1) / 2f
-        Canvas(output).apply {
-            translate(size / 2f - centerX * factor, size / 2f - centerY * factor)
-            scale(factor, factor)
-            drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        }
-        return output
+    // Apply the target size to the Drawable's complete geometry, never its alpha bounds.
+    private fun systemContentBounds(drawable: Drawable, frame: Rect, fraction: Float): Rect {
+        val sourceWidth = drawable.intrinsicWidth.takeIf { it > 0 }
+            ?: drawable.bounds.width().takeIf { it > 0 }
+            ?: frame.width()
+        val sourceHeight = drawable.intrinsicHeight.takeIf { it > 0 }
+            ?: drawable.bounds.height().takeIf { it > 0 }
+            ?: frame.height()
+        val targetSide = minOf(frame.width(), frame.height()) * fraction
+        val scale = targetSide / maxOf(sourceWidth, sourceHeight).toFloat()
+        val width = (sourceWidth * scale).roundToInt().coerceAtLeast(1)
+        val height = (sourceHeight * scale).roundToInt().coerceAtLeast(1)
+        val centerX = (frame.left + frame.right) / 2
+        val centerY = (frame.top + frame.bottom) / 2
+        return Rect(
+            centerX - width / 2,
+            centerY - height / 2,
+            centerX - width / 2 + width,
+            centerY - height / 2 + height
+        )
     }
 
-    // Same tile/free-standing decision and fitting ratios as LegacyGlass.draw(), without a pane.
-    private fun drawSystemLegacy(canvas: Canvas, icon: Drawable, size: Int, mask: Path?) {
-        val picture = createBitmap(size, size)
-        val previousBounds = Rect(icon.bounds)
-        try {
-            icon.setBounds(0, 0, size, size)
-            drawDrawableWithoutAdaptiveMask(Canvas(picture), icon)
-        } finally {
-            icon.bounds = previousBounds
-        }
-        val pixels = IntArray(size * size)
-        picture.getPixels(pixels, 0, size, 0, 0, size, size)
-        picture.recycle()
-
-        val content = BakedBacking.contentBounds(pixels, size) ?: return
-        val solid = content.takeIf { PictureFrame.solid(pixels, size) }
-        val square = PictureFrame.tile(pixels, size) != null
-        val backed = solid != null && BakedBacking.clear(pixels.copyOf(), size)
-            ?.let { BakedBacking.spans(it, solid, (size * BakedBacking.TILE_SLACK).roundToInt()) } == true
-        val tile = solid.takeIf { backed || square }
-        val box = tile ?: content
-        // Fit a tile to its measured bounds. The extra 6% overfill clipped
-        // round icons on all four sides and cut square-tile corners.
-        val fill = if (tile != null) 1f else SYSTEM_CONTENT_FRACTION
-
-        val left = box[BakedBacking.LEFT]
-        val top = box[BakedBacking.TOP]
-        val right = box[BakedBacking.RIGHT]
-        val bottom = box[BakedBacking.BOTTOM]
-        val extent = maxOf(right - left + 1, bottom - top + 1)
-        val scale = size * fill / extent
-        val centreX = (left + right + 1) / 2f
-        val centreY = (top + bottom + 1) / 2f
-
-        val draw: (Canvas) -> Unit = { target ->
-            target.withTranslation(size / 2f - centreX * scale, size / 2f - centreY * scale) {
-                scale(scale, scale)
-                val old = Rect(icon.bounds)
-                try {
-                    icon.setBounds(0, 0, size, size)
-                    drawDrawableWithoutAdaptiveMask(this, icon)
-                } finally {
-                    icon.bounds = old
+    private fun drawSystemDrawable(canvas: Canvas, drawable: Drawable, size: Int, mask: Path?) {
+        when {
+            drawable is AdaptiveIconDrawable ->
+                drawSystemAdaptive(canvas, drawable, size, mask)
+            drawable is DrawableWrapper && containsAdaptiveIcon(drawable) -> {
+                val child = drawable.drawable
+                if (child == null) {
+                    if (mask == null) drawable.draw(canvas)
+                    else canvas.withClip(mask) { drawable.draw(this) }
+                } else {
+                    drawSystemDrawable(canvas, child, size, mask)
                 }
             }
+            drawable is LayerDrawable && containsAdaptiveIcon(drawable) -> {
+                for (index in 0 until drawable.numberOfLayers) {
+                    val child = drawable.getDrawable(index)
+                    if (containsAdaptiveIcon(child)) {
+                        drawSystemDrawable(canvas, child, size, mask)
+                    } else if (mask == null) {
+                        child.draw(canvas)
+                    } else {
+                        canvas.withClip(mask) { child.draw(this) }
+                    }
+                }
+            }
+            else -> drawSystemLegacy(canvas, drawable, size, mask)
         }
-        if (mask == null) draw(canvas) else canvas.withClip(mask) { draw(this) }
+    }
+
+    // Without a Foreground layer, use the complete Drawable dimensions.
+    private fun drawSystemLegacy(canvas: Canvas, icon: Drawable, size: Int, mask: Path?) {
+        val oldBounds = Rect(icon.bounds)
+        val frame = Rect(0, 0, size, size)
+        try {
+            icon.bounds = systemContentBounds(icon, frame, SYSTEM_CONTENT_FRACTION)
+            if (mask == null) icon.draw(canvas)
+            else canvas.withClip(mask) { icon.draw(this) }
+        } finally {
+            icon.bounds = oldBounds
+        }
     }
 
     // Read an adaptive background on its own when it contains a complete circular image.
