@@ -402,15 +402,25 @@ class IconRenderer(context: Context) {
         val frame = Rect(icon.bounds).takeIf { !it.isEmpty } ?: Rect(0, 0, size, size)
         val background = icon.background
         val foreground = icon.foreground
+        // Adaptive layers share one composition frame. Android reserves 25% bleed
+        // around the parent bounds; retain that geometry for both layers.
+        val bleed = (maxOf(frame.width(), frame.height()) *
+            AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+        val layerBounds = Rect(
+            frame.left - bleed,
+            frame.top - bleed,
+            frame.right + bleed,
+            frame.bottom + bleed
+        )
         val oldBackgroundBounds = background?.let { Rect(it.bounds) }
         val oldForegroundBounds = foreground?.let { Rect(it.bounds) }
         try {
             background?.let {
-                it.bounds = if (foreground == null) systemContentBounds(it, frame, originalBounds[it]) else frame
+                it.bounds = layerBounds
                 drawSystemLayers(canvas, it, size, mask, originalBounds)
             }
             foreground?.let {
-                it.bounds = systemContentBounds(it, frame, originalBounds[it])
+                it.bounds = layerBounds
                 drawSystemLayers(canvas, it, size, mask, originalBounds)
             }
         } finally {
