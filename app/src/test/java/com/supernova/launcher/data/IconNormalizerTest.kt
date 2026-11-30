@@ -47,6 +47,38 @@ class IconNormalizerTest {
     }
 
     @Test
+    fun visibleLegacyBoundsAreNormalizedAndCentered() {
+        val alpha = IntArray(size * size)
+        for (y in 17 until 153) {
+            for (x in 17 until 151) alpha[y * size + x] = 255
+        }
+        val transform = IconNormalizer.contentTransform(alpha, size, size, size, 0.72f)
+        assertEquals(0.72f * size / 136f, transform.scale, 0.0001f)
+        assertEquals(84f, transform.centerX, 0f)
+        assertEquals(85f, transform.centerY, 0f)
+    }
+
+    @Test
+    fun smallLegacyArtworkIsEnlargedWithoutChangingItsCenter() {
+        val alpha = IntArray(size * size)
+        for (y in 54 until 138) {
+            for (x in 54 until 138) alpha[y * size + x] = 255
+        }
+        val transform = IconNormalizer.contentTransform(alpha, size, size, size, 0.72f)
+        assertEquals(0.72f * size / 84f, transform.scale, 0.0001f)
+        assertEquals(96f, transform.centerX, 0f)
+        assertEquals(96f, transform.centerY, 0f)
+    }
+
+    @Test
+    fun emptyVisibleBoundsKeepOriginalGeometry() {
+        val transform = IconNormalizer.contentTransform(IntArray(size * size), size, size, size, 0.72f)
+        assertEquals(1f, transform.scale, 0f)
+        assertEquals(size / 2f, transform.centerX, 0f)
+        assertEquals(size / 2f, transform.centerY, 0f)
+    }
+
+    @Test
     fun emptyPictureKeepsItsSize() {
         assertEquals(1f, scale { _, _ -> false }, 0f)
     }

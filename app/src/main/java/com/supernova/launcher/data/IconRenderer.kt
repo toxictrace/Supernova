@@ -354,8 +354,8 @@ class IconRenderer(context: Context) {
         return reshaped ?: render(source, null, shape, customShape, glass)
     }
 
-    // The System variant uses Glass' composition and sizing rules without its visual effects.
-    // Adaptive layers retain their original pixels; legacy tiles and logos use Glass' fitting ratios.
+    // The System variant keeps adaptive composition intact and normalizes legacy artwork by visible bounds.
+    // Its selected shape is applied after legacy sizing, without changing Glass or icon-pack rendering.
     fun renderSystemVariant(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable {
         val size = iconSizePx
         val bitmap = createBitmap(size, size)
@@ -363,12 +363,29 @@ class IconRenderer(context: Context) {
         val mask = shape.pathFor(size.toFloat(), customShape)
         val originalDrawableBounds = IdentityHashMap<Drawable, Rect>()
         captureSystemDrawableBounds(source, originalDrawableBounds)
-        val previousBounds = Rect(source.bounds)
         try {
             source.setBounds(0, 0, size, size)
-            drawSystemDrawable(canvas, source, size, mask, originalDrawableBounds)
+            if (containsAdaptiveIcon(source)) {
+                drawSystemDrawable(canvas, source, size, mask, originalDrawableBounds)
+            } else {
+                // Normalize the complete legacy composition by its visible bounds.
+                // The source bitmap remains intact, including its transparent margins.
+                val sourceBitmap = createBitmap(size, size)
+                try {
+                    drawSystemDrawable(
+                        Canvas(sourceBitmap),
+                        source,
+                        size,
+                        null,
+                        originalDrawableBounds
+                    )
+                    drawSystemLegacy(canvas, sourceBitmap, size, mask)
+                } finally {
+                    sourceBitmap.recycle()
+                }
+            }
         } finally {
-            source.bounds = previousBounds
+            restoreSystemDrawableBounds(source, originalDrawableBounds)
         }
         return if (shadow) withShadow(bitmap, mask) else bitmap.toDrawable(resources)
     }
@@ -387,6 +404,26 @@ class IconRenderer(context: Context) {
             is LayerDrawable -> {
                 for (index in 0 until drawable.numberOfLayers) {
                     captureSystemDrawableBounds(drawable.getDrawable(index), output)
+                }
+            }
+        }
+    }
+
+    // Restore parents before children because wrappers and adaptive icons update child bounds.
+    private fun restoreSystemDrawableBounds(
+        drawable: Drawable,
+        originalBounds: IdentityHashMap<Drawable, Rect>
+    ) {
+        originalBounds[drawable]?.let { drawable.bounds = Rect(it) }
+        when (drawable) {
+            is AdaptiveIconDrawable -> {
+                drawable.background?.let { restoreSystemDrawableBounds(it, originalBounds) }
+                drawable.foreground?.let { restoreSystemDrawableBounds(it, originalBounds) }
+            }
+            is DrawableWrapper -> drawable.drawable?.let { restoreSystemDrawableBounds(it, originalBounds) }
+            is LayerDrawable -> {
+                for (index in 0 until drawable.numberOfLayers) {
+                    restoreSystemDrawableBounds(drawable.getDrawable(index), originalBounds)
                 }
             }
         }
@@ -467,6 +504,33 @@ class IconRenderer(context: Context) {
         } finally {
             drawable.bounds = oldBounds
         }
+    }
+
+    // Fit the complete legacy bitmap to a common visible-content size.
+    // The transform preserves the original image and its transparent margins.
+    private fun drawSystemLegacy(canvas: Canvas, source: Bitmap, size: Int, mask: Path?) {
+        val pixels = IntArray(size * size)
+        source.getPixels(pixels, 0, size, 0, 0, size, size)
+        val alpha = IntArray(pixels.size) { Color.alpha(pixels[it]) }
+        val transform = IconNormalizer.contentTransform(
+            alpha,
+            size,
+            size,
+            size,
+            SYSTEM_LEGACY_CONTENT_FRACTION
+        )
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val drawScaled = {
+            canvas.save()
+            canvas.translate(
+                size / 2f - transform.centerX * transform.scale,
+                size / 2f - transform.centerY * transform.scale
+            )
+            canvas.scale(transform.scale, transform.scale)
+            canvas.drawBitmap(source, 0f, 0f, paint)
+            canvas.restore()
+        }
+        if (mask == null) drawScaled() else canvas.withClip(mask) { drawScaled() }
     }
 
     // Keep wrapper and layer assigned bounds while bypassing Android adaptive masking.
@@ -1217,6 +1281,7 @@ class IconRenderer(context: Context) {
         private const val ADAPTIVE_BLEED = 0.12f
         // AdaptiveIconDrawable's own: its layers reach a quarter past the icon.
         private const val PLATFORM_BLEED = 0.25f
+        private const val SYSTEM_LEGACY_CONTENT_FRACTION = 0.72f
         private const val NORMALIZED_CONTENT = 0.72f
         private const val ALPHA_THRESHOLD = 40
         // White like the platform's default adaptive plate; content sits at

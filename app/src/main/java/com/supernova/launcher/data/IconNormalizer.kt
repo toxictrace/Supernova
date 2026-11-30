@@ -14,6 +14,51 @@ import kotlin.math.sqrt
 // launcher measures it.
 object IconNormalizer {
 
+    data class ContentTransform(
+        val scale: Float,
+        val centerX: Float,
+        val centerY: Float
+    )
+
+    // Fit visible legacy artwork to a target fraction without changing its proportions.
+    // The caller applies this transform to the complete bitmap, not a cropped copy.
+    fun contentTransform(
+        alpha: IntArray,
+        stride: Int,
+        width: Int,
+        height: Int,
+        targetFraction: Float
+    ): ContentTransform {
+        require(width > 0 && height > 0 && stride >= width)
+        require(alpha.size >= stride * height)
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (alpha[y * stride + x] > ALPHA_MIN) {
+                    minX = minOf(minX, x)
+                    minY = minOf(minY, y)
+                    maxX = maxOf(maxX, x)
+                    maxY = maxOf(maxY, y)
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) {
+            return ContentTransform(1f, width / 2f, height / 2f)
+        }
+        val contentWidth = maxX - minX + 1
+        val contentHeight = maxY - minY + 1
+        val targetSide = minOf(width, height) * targetFraction.coerceIn(0.01f, 1f)
+        val scale = targetSide / maxOf(contentWidth, contentHeight).toFloat()
+        return ContentTransform(
+            scale,
+            (minX + maxX + 1) / 2f,
+            (minY + maxY + 1) / 2f
+        )
+    }
+
     // The scale (at most 1) for the drawable drawn into a box `side` pixels
     // across, keeping its own proportions.
     fun scale(source: Drawable, side: Int): Float {
