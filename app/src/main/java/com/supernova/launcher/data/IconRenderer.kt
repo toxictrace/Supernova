@@ -365,10 +365,10 @@ class IconRenderer(context: Context) {
             source.setBounds(0, 0, size, size)
             if (containsAdaptiveIcon(source)) {
                 if (mask == null) {
-                    drawDrawableWithoutAdaptiveMask(canvas, source)
+                    drawDrawableWithoutAdaptiveMask(canvas, source, applyAdaptiveBleed = false)
                 } else {
                     canvas.withClip(mask) {
-                        drawDrawableWithoutAdaptiveMask(this, source)
+                        drawDrawableWithoutAdaptiveMask(this, source, applyAdaptiveBleed = false)
                     }
                 }
             } else {
@@ -401,7 +401,9 @@ class IconRenderer(context: Context) {
             ?.let { BakedBacking.spans(it, solid, (size * BakedBacking.TILE_SLACK).roundToInt()) } == true
         val tile = solid.takeIf { backed || square }
         val box = tile ?: content
-        val fill = if (tile != null) 1.06f else 0.62f
+        // Fit a tile to its measured bounds. The extra 6% overfill clipped
+        // round icons on all four sides and cut square-tile corners.
+        val fill = if (tile != null) 1f else 0.62f
 
         val left = box[BakedBacking.LEFT]
         val top = box[BakedBacking.TOP]
@@ -1062,41 +1064,59 @@ class IconRenderer(context: Context) {
         return bitmap
     }
 
-    private fun drawAdaptiveLayers(canvas: Canvas, source: AdaptiveIconDrawable, bounds: Rect) {
-        val bleed = (maxOf(bounds.width(), bounds.height()) *
-            AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
-        val layerBounds = Rect(
-            bounds.left - bleed,
-            bounds.top - bleed,
-            bounds.right + bleed,
-            bounds.bottom + bleed
-        )
+    private fun drawAdaptiveLayers(
+        canvas: Canvas,
+        source: AdaptiveIconDrawable,
+        bounds: Rect,
+        applyAdaptiveBleed: Boolean
+    ) {
+        // Adaptive bleed exists to let Android's mask crop the artwork.
+        // The System variant owns its shape, so it must draw the original layer bounds.
+        val layerBounds = if (applyAdaptiveBleed) {
+            val bleed = (maxOf(bounds.width(), bounds.height()) *
+                AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+            Rect(
+                bounds.left - bleed,
+                bounds.top - bleed,
+                bounds.right + bleed,
+                bounds.bottom + bleed
+            )
+        } else {
+            Rect(bounds)
+        }
         val background = source.background
         val foreground = source.foreground
         val previousBackgroundBounds = background?.let { Rect(it.bounds) }
         val previousForegroundBounds = foreground?.let { Rect(it.bounds) }
         try {
-            background?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it) }
-            foreground?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it) }
+            background?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed) }
+            foreground?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed) }
         } finally {
             if (background != null && previousBackgroundBounds != null) background.bounds = previousBackgroundBounds
             if (foreground != null && previousForegroundBounds != null) foreground.bounds = previousForegroundBounds
         }
     }
 
-    private fun drawDrawableWithoutAdaptiveMask(canvas: Canvas, drawable: Drawable) {
+    private fun drawDrawableWithoutAdaptiveMask(
+        canvas: Canvas,
+        drawable: Drawable,
+        applyAdaptiveBleed: Boolean = true
+    ) {
         if (!containsAdaptiveIcon(drawable)) {
             drawable.draw(canvas)
             return
         }
         when (drawable) {
-            is AdaptiveIconDrawable -> drawAdaptiveLayers(canvas, drawable, Rect(drawable.bounds))
+            is AdaptiveIconDrawable ->
+                drawAdaptiveLayers(canvas, drawable, Rect(drawable.bounds), applyAdaptiveBleed)
             is DrawableWrapper -> drawable.drawable?.let {
-                drawDrawableWithoutAdaptiveMask(canvas, it)
+                // Wrapper bounds already include its insets and gravity.
+                drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed)
             } ?: drawable.draw(canvas)
             is LayerDrawable -> {
+                // LayerDrawable has already assigned each child its layer bounds.
                 for (index in 0 until drawable.numberOfLayers) {
-                    drawDrawableWithoutAdaptiveMask(canvas, drawable.getDrawable(index))
+                    drawDrawableWithoutAdaptiveMask(canvas, drawable.getDrawable(index), applyAdaptiveBleed)
                 }
             }
             else -> drawable.draw(canvas)
