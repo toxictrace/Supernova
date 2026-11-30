@@ -363,7 +363,9 @@ class IconRenderer(context: Context) {
         val previousBounds = Rect(source.bounds)
         try {
             source.setBounds(0, 0, size, size)
-            if (containsAdaptiveIcon(source)) {
+            if (source is AdaptiveIconDrawable) {
+                drawSystemAdaptive(canvas, source, size, mask)
+            } else if (containsAdaptiveIcon(source)) {
                 if (mask == null) {
                     drawDrawableWithoutAdaptiveMask(canvas, source, applyAdaptiveBleed = false)
                 } else {
@@ -378,6 +380,82 @@ class IconRenderer(context: Context) {
             source.bounds = previousBounds
         }
         return if (shadow) withShadow(bitmap, mask) else bitmap.toDrawable(resources)
+    }
+
+    // Keep an adaptive background at full size and normalize only its visible foreground.
+    // The foreground's measured alpha bounds, not its resource dimensions, define its visual size.
+    private fun drawSystemAdaptive(
+        canvas: Canvas,
+        icon: AdaptiveIconDrawable,
+        size: Int,
+        mask: Path?
+    ) {
+        val background = icon.background
+        val foreground = icon.foreground
+        val oldBackgroundBounds = background?.let { Rect(it.bounds) }
+        val oldForegroundBounds = foreground?.let { Rect(it.bounds) }
+        try {
+            background?.let {
+                it.setBounds(0, 0, size, size)
+                if (mask == null) {
+                    it.draw(canvas)
+                } else {
+                    canvas.withClip(mask) { it.draw(this) }
+                }
+            }
+            foreground?.let {
+                val layer = createBitmap(size, size)
+                it.setBounds(0, 0, size, size)
+                it.draw(Canvas(layer))
+                val normalized = normalizeSystemLayer(layer, size)
+                if (mask == null) {
+                    canvas.drawBitmap(normalized, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                } else {
+                    canvas.withClip(mask) {
+                        drawBitmap(normalized, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                    }
+                }
+                if (normalized !== layer) normalized.recycle()
+                layer.recycle()
+            }
+        } finally {
+            if (background != null && oldBackgroundBounds != null) background.bounds = oldBackgroundBounds
+            if (foreground != null && oldForegroundBounds != null) foreground.bounds = oldForegroundBounds
+        }
+    }
+
+    // Match the visible longest edge to the standard 72% icon content area.
+    // This scales both smaller and larger artwork without changing its proportions.
+    private fun normalizeSystemLayer(source: Bitmap, size: Int): Bitmap {
+        val pixels = IntArray(size * size)
+        source.getPixels(pixels, 0, size, 0, 0, size, size)
+        var left = size
+        var top = size
+        var right = -1
+        var bottom = -1
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                if (Color.alpha(pixels[y * size + x]) > 40) {
+                    left = minOf(left, x)
+                    top = minOf(top, y)
+                    right = maxOf(right, x)
+                    bottom = maxOf(bottom, y)
+                }
+            }
+        }
+        if (right < left || bottom < top) return source
+        val extent = maxOf(right - left + 1, bottom - top + 1).toFloat()
+        val target = size * SYSTEM_CONTENT_FRACTION
+        val factor = target / extent
+        val output = createBitmap(size, size)
+        val centerX = (left + right + 1) / 2f
+        val centerY = (top + bottom + 1) / 2f
+        Canvas(output).apply {
+            translate(size / 2f - centerX * factor, size / 2f - centerY * factor)
+            scale(factor, factor)
+            drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        }
+        return output
     }
 
     // Same tile/free-standing decision and fitting ratios as LegacyGlass.draw(), without a pane.
@@ -403,7 +481,7 @@ class IconRenderer(context: Context) {
         val box = tile ?: content
         // Fit a tile to its measured bounds. The extra 6% overfill clipped
         // round icons on all four sides and cut square-tile corners.
-        val fill = if (tile != null) 1f else 0.62f
+        val fill = if (tile != null) 1f else SYSTEM_CONTENT_FRACTION
 
         val left = box[BakedBacking.LEFT]
         val top = box[BakedBacking.TOP]
@@ -1148,6 +1226,7 @@ class IconRenderer(context: Context) {
         // AdaptiveIconDrawable's own: its layers reach a quarter past the icon.
         private const val PLATFORM_BLEED = 0.25f
         private const val NORMALIZED_CONTENT = 0.72f
+        private const val SYSTEM_CONTENT_FRACTION = 0.72f
         private const val ALPHA_THRESHOLD = 40
         // White like the platform's default adaptive plate; content sits at
         // roughly the adaptive foreground safe-zone fraction.
