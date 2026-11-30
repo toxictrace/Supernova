@@ -511,10 +511,8 @@ class IconRenderer(context: Context) {
     private fun drawSystemLegacy(canvas: Canvas, source: Bitmap, size: Int, mask: Path?) {
         val pixels = IntArray(size * size)
         source.getPixels(pixels, 0, size, 0, 0, size, size)
-        val alpha = IntArray(pixels.size) { Color.alpha(pixels[it]) }
-        val transform = IconNormalizer.contentTransform(
-            alpha,
-            size,
+        val transform = IconNormalizer.systemLegacyContentTransform(
+            pixels,
             size,
             size,
             SYSTEM_LEGACY_CONTENT_FRACTION

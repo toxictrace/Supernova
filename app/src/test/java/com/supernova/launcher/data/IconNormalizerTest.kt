@@ -81,6 +81,42 @@ class IconNormalizerTest {
     }
 
     @Test
+    fun systemLegacyOpaqueUniformPlateUsesLogoBounds() {
+        val pixels = IntArray(size * size) { 0xff203040.toInt() }
+        for (y in 58 until 134) {
+            for (x in 60 until 132) pixels[y * size + x] = 0xfff0f0f0.toInt()
+        }
+        val transform = IconNormalizer.systemLegacyContentTransform(pixels, size, size, 1f)
+        assertEquals(size.toFloat() / 76f, transform.scale, 0.0001f)
+        assertEquals(96f, transform.centerX, 0f)
+        assertEquals(96f, transform.centerY, 0f)
+    }
+
+    @Test
+    fun systemLegacyNonUniformOpaqueArtworkKeepsFullBounds() {
+        val pixels = IntArray(size * size) { index ->
+            if (((index % size) + (index / size)) % 2 == 0) 0xff203040.toInt()
+            else 0xffd0c0b0.toInt()
+        }
+        val transform = IconNormalizer.systemLegacyContentTransform(pixels, size, size, 1f)
+        assertEquals(1f, transform.scale, 0f)
+        assertEquals(size / 2f, transform.centerX, 0f)
+        assertEquals(size / 2f, transform.centerY, 0f)
+    }
+
+    @Test
+    fun systemLegacyTransparentMarginsUseVisibleBounds() {
+        val pixels = IntArray(size * size)
+        for (y in 54 until 138) {
+            for (x in 54 until 138) pixels[y * size + x] = 0xffffffff.toInt()
+        }
+        val transform = IconNormalizer.systemLegacyContentTransform(pixels, size, size, 1f)
+        assertEquals(size.toFloat() / 84f, transform.scale, 0.0001f)
+        assertEquals(96f, transform.centerX, 0f)
+        assertEquals(96f, transform.centerY, 0f)
+    }
+
+    @Test
     fun emptyVisibleBoundsKeepOriginalGeometry() {
         val transform = IconNormalizer.contentTransform(IntArray(size * size), size, size, size, 0.72f)
         assertEquals(1f, transform.scale, 0f)

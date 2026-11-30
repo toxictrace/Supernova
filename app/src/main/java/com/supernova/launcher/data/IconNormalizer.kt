@@ -59,6 +59,154 @@ object IconNormalizer {
         )
     }
 
+    // System-variant Legacy icons may contain a small logo on an opaque,
+    // uniform edge-to-edge plate. Alpha bounds alone cannot see that logo.
+    // Use a uniform edge-connected background only when detection is unambiguous.
+    fun systemLegacyContentTransform(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        targetFraction: Float
+    ): ContentTransform {
+        require(width > 0 && height > 0)
+        require(pixels.size == width * height)
+
+        val alpha = IntArray(width * height) { pixels[it] ushr ALPHA_SHIFT }
+        val visible = contentTransform(alpha, width, width, height, targetFraction)
+        val edgeCounts = HashMap<Int, Int>()
+        val edgeSums = HashMap<Int, IntArray>()
+        var opaqueEdgePixels = 0
+
+        fun sampleEdge(index: Int) {
+            val pixel = pixels[index]
+            if ((pixel ushr ALPHA_SHIFT) <= 200) return
+            val red = (pixel shr 16) and 0xff
+            val green = (pixel shr 8) and 0xff
+            val blue = pixel and 0xff
+            val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+            edgeCounts[key] = (edgeCounts[key] ?: 0) + 1
+            val sum = edgeSums.getOrPut(key) { IntArray(4) }
+            sum[0] += red
+            sum[1] += green
+            sum[2] += blue
+            sum[3]++
+            opaqueEdgePixels++
+        }
+
+        for (x in 0 until width) {
+            sampleEdge(x)
+            if (height > 1) sampleEdge((height - 1) * width + x)
+        }
+        for (y in 1 until height - 1) {
+            sampleEdge(y * width)
+            if (width > 1) sampleEdge(y * width + width - 1)
+        }
+
+        val perimeter = (2 * width + 2 * height - 4).coerceAtLeast(1)
+        if (opaqueEdgePixels < perimeter * 0.75f) return visible
+        val dominantKey = edgeCounts.maxByOrNull { it.value }?.key ?: return visible
+        if (edgeCounts.getValue(dominantKey) < opaqueEdgePixels * 0.65f) return visible
+
+        val dominant = edgeSums.getValue(dominantKey)
+        val backgroundRed = dominant[0] / dominant[3]
+        val backgroundGreen = dominant[1] / dominant[3]
+        val backgroundBlue = dominant[2] / dominant[3]
+
+        fun isBackground(index: Int): Boolean {
+            val pixel = pixels[index]
+            if ((pixel ushr ALPHA_SHIFT) <= ALPHA_MIN) return false
+            val red = (pixel shr 16) and 0xff
+            val green = (pixel shr 8) and 0xff
+            val blue = pixel and 0xff
+            return kotlin.math.abs(red - backgroundRed) <= EDGE_COLOR_TOLERANCE &&
+                kotlin.math.abs(green - backgroundGreen) <= EDGE_COLOR_TOLERANCE &&
+                kotlin.math.abs(blue - backgroundBlue) <= EDGE_COLOR_TOLERANCE
+        }
+
+        val background = BooleanArray(width * height)
+        val queue = IntArray(width * height)
+        var head = 0
+        var tail = 0
+        fun addBackground(index: Int) {
+            if (!background[index] && isBackground(index)) {
+                background[index] = true
+                queue[tail++] = index
+            }
+        }
+
+        for (x in 0 until width) {
+            addBackground(x)
+            if (height > 1) addBackground((height - 1) * width + x)
+        }
+        for (y in 1 until height - 1) {
+            addBackground(y * width)
+            if (width > 1) addBackground(y * width + width - 1)
+        }
+
+        var touchesLeft = false
+        var touchesTop = false
+        var touchesRight = false
+        var touchesBottom = false
+        while (head < tail) {
+            val index = queue[head++]
+            val x = index % width
+            val y = index / width
+            if (x == 0) touchesLeft = true
+            if (x == width - 1) touchesRight = true
+            if (y == 0) touchesTop = true
+            if (y == height - 1) touchesBottom = true
+            if (x > 0) addBackground(index - 1)
+            if (x + 1 < width) addBackground(index + 1)
+            if (y > 0) addBackground(index - width)
+            if (y + 1 < height) addBackground(index + width)
+        }
+        if (!touchesLeft || !touchesTop || !touchesRight || !touchesBottom) return visible
+
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
+        var foregroundPixels = 0
+        for (index in pixels.indices) {
+            if ((pixels[index] ushr ALPHA_SHIFT) <= ALPHA_MIN || background[index]) continue
+            foregroundPixels++
+            val x = index % width
+            val y = index / width
+            minX = minOf(minX, x)
+            minY = minOf(minY, y)
+            maxX = maxOf(maxX, x)
+            maxY = maxOf(maxY, y)
+        }
+        if (foregroundPixels < MIN_FOREGROUND_PIXELS || maxX < minX || maxY < minY) return visible
+        if (minX <= 1 || minY <= 1 || maxX >= width - 2 || maxY >= height - 2) return visible
+
+        val foregroundWidth = maxX - minX + 1
+        val foregroundHeight = maxY - minY + 1
+        var alphaMinX = width
+        var alphaMinY = height
+        var alphaMaxX = -1
+        var alphaMaxY = -1
+        for (index in alpha.indices) {
+            if (alpha[index] <= ALPHA_MIN) continue
+            val x = index % width
+            val y = index / width
+            alphaMinX = minOf(alphaMinX, x)
+            alphaMinY = minOf(alphaMinY, y)
+            alphaMaxX = maxOf(alphaMaxX, x)
+            alphaMaxY = maxOf(alphaMaxY, y)
+        }
+        if (alphaMaxX < alphaMinX || alphaMaxY < alphaMinY) return visible
+        val originalSpan = maxOf(alphaMaxX - alphaMinX + 1, alphaMaxY - alphaMinY + 1)
+        if (maxOf(foregroundWidth, foregroundHeight) >= originalSpan * 0.85f) return visible
+
+        val targetSide = minOf(width, height) * targetFraction.coerceIn(0.01f, 1f)
+        return ContentTransform(
+            targetSide / maxOf(foregroundWidth, foregroundHeight).toFloat(),
+            (minX + maxX + 1) / 2f,
+            (minY + maxY + 1) / 2f
+        )
+    }
+
     // The scale (at most 1) for the drawable drawn into a box `side` pixels
     // across, keeping its own proportions.
     fun scale(source: Drawable, side: Int): Float {
@@ -145,6 +293,8 @@ object IconNormalizer {
         }
     }
 
+    private const val EDGE_COLOR_TOLERANCE = 24
+    private const val MIN_FOREGROUND_PIXELS = 8
     private const val ALPHA_SHIFT = 24
     private const val ALPHA_MIN = 40
 
