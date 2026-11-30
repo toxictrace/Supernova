@@ -316,7 +316,7 @@ class AppCatalog(
             ?.let { calendar ->
                 runLogged("render calendar icon") {
                     val shape = shapeFor(override)
-                    iconRenderer.renderPackArt(calendar, shape, customShapeSpec)
+                    iconRenderer.render(calendar, shape = shape, customShape = customShapeSpec, glass = iconRenderer.glass, fillPackArtworkToShape = true)
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -363,9 +363,6 @@ class AppCatalog(
 
         val source: Drawable
         val decoration: IconPackDecoration?
-        // A pack's own art or a picked picture is finished as it is:
-        // glass leaves it alone.
-        var finishedArt = false
         // The app's own icon, left as it comes: no pack, no pick in Edit.
         var ownIcon = false
         var missingPackIcon = false
@@ -376,7 +373,6 @@ class AppCatalog(
                 ?.let { themedIcon(it, force = variant == "THEMED") }
             source = mono ?: custom
             decoration = null
-            finishedArt = !pickedAppIcon
             ownIcon = pickedAppIcon && mono == null
         } else if (variant == "ORIGINAL") {
             // The app's own icon with no pack plate and no shape clip.
@@ -401,7 +397,6 @@ class AppCatalog(
             source = themed ?: mono ?: own ?: return null
             decoration = if (themed == null && mono == null) iconPacks.decoration(packComponent) else null
             missingPackIcon = themed == null && mono == null && !iconPacks.loadedPack().isNullOrBlank()
-            finishedArt = themed != null
             ownIcon = themed == null && mono == null && decoration == null
         }
 
@@ -420,7 +415,6 @@ class AppCatalog(
                 when {
                     gallery != null -> pickedPicture(gallery.bitmap, effectiveShape)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
-                    finishedArt -> iconRenderer.renderPackArt(source, effectiveShape, customShapeSpec)
                     else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
                 }
             }
