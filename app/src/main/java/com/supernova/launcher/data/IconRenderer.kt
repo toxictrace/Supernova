@@ -359,6 +359,80 @@ class IconRenderer(context: Context) {
         return reshaped ?: render(source, null, shape, customShape, glass)
     }
 
+    // The System variant uses Glass' composition and sizing rules without its visual effects.
+    // Adaptive layers retain their original pixels; legacy tiles and logos use Glass' fitting ratios.
+    fun renderSystemVariant(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?): Drawable {
+        val size = iconSizePx
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val mask = shape.pathFor(size.toFloat(), customShape)
+        val previousBounds = Rect(source.bounds)
+        try {
+            source.setBounds(0, 0, size, size)
+            if (containsAdaptiveIcon(source)) {
+                if (mask == null) {
+                    source.draw(canvas)
+                } else {
+                    canvas.withClip(mask) {
+                        drawDrawableWithoutAdaptiveMask(this, source)
+                    }
+                }
+            } else {
+                drawSystemLegacy(canvas, source, size, mask)
+            }
+        } finally {
+            source.bounds = previousBounds
+        }
+        return if (shadow) withShadow(bitmap, mask) else bitmap.toDrawable(resources)
+    }
+
+    // Same tile/free-standing decision and fitting ratios as LegacyGlass.draw(), without a pane.
+    private fun drawSystemLegacy(canvas: Canvas, icon: Drawable, size: Int, mask: Path?) {
+        val picture = createBitmap(size, size)
+        val previousBounds = Rect(icon.bounds)
+        try {
+            icon.setBounds(0, 0, size, size)
+            icon.draw(Canvas(picture))
+        } finally {
+            icon.bounds = previousBounds
+        }
+        val pixels = IntArray(size * size)
+        picture.getPixels(pixels, 0, size, 0, 0, size, size)
+        picture.recycle()
+
+        val content = BakedBacking.contentBounds(pixels, size) ?: return
+        val solid = content.takeIf { PictureFrame.solid(pixels, size) }
+        val square = PictureFrame.tile(pixels, size) != null
+        val backed = solid != null && BakedBacking.clear(pixels.copyOf(), size)
+            ?.let { BakedBacking.spans(it, solid, (size * BakedBacking.TILE_SLACK).roundToInt()) } == true
+        val tile = solid.takeIf { backed || square }
+        val box = tile ?: content
+        val fill = if (tile != null) 1.06f else 0.62f
+
+        val left = box[BakedBacking.LEFT]
+        val top = box[BakedBacking.TOP]
+        val right = box[BakedBacking.RIGHT]
+        val bottom = box[BakedBacking.BOTTOM]
+        val extent = maxOf(right - left + 1, bottom - top + 1)
+        val scale = size * fill / extent
+        val centreX = (left + right + 1) / 2f
+        val centreY = (top + bottom + 1) / 2f
+
+        val draw: (Canvas) -> Unit = { target ->
+            target.withTranslation(size / 2f - centreX * scale, size / 2f - centreY * scale) {
+                scale(scale, scale)
+                val old = Rect(icon.bounds)
+                try {
+                    icon.setBounds(0, 0, size, size)
+                    icon.draw(this)
+                } finally {
+                    icon.bounds = old
+                }
+            }
+        }
+        if (mask == null) draw(canvas) else canvas.withClip(mask) { draw(this) }
+    }
+
     // Read an adaptive background on its own when it contains a complete circular image.
     private fun adaptiveBackgroundBitmap(source: AdaptiveIconDrawable): Bitmap? {
         val background = source.background ?: return null
