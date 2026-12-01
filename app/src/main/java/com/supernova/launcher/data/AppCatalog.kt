@@ -316,7 +316,7 @@ class AppCatalog(
             ?.let { calendar ->
                 runLogged("render calendar icon") {
                     val shape = shapeFor(override)
-                    iconRenderer.render(calendar, shape = shape, customShape = customShapeSpec, glass = iconRenderer.glass, fillPackArtworkToShape = true)
+                    renderPackThemedIcon(calendar, shape, iconRenderer.glass)
                 }.getOrNull()
             }
             ?.let { rendered ->
@@ -324,6 +324,18 @@ class AppCatalog(
                     ?: rendered).also { iconCache.put(calKey, it) }
             }
     }
+
+    // Finished icons supplied by a pack, including calendar dates, share
+    // one rendering path. Only a non-system shape clips their artwork.
+    private fun renderPackThemedIcon(source: Drawable, shape: IconShape, glass: IconGlass): Drawable =
+        iconRenderer.render(
+            source,
+            decoration = null,
+            shape = shape,
+            customShape = customShapeSpec,
+            glass = glass,
+            preservePackIcon = shape == IconShape.SYSTEM
+        )
 
     // An app's icon as it would look with `override` saved, for Edit's
     // preview: drawn now, never cached.
@@ -420,13 +432,13 @@ class AppCatalog(
                         glass == IconGlass.OFF ->
                         iconRenderer.renderSystemVariant(source, effectiveShape, customShapeSpec)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
+                    packThemedIcon -> renderPackThemedIcon(source, effectiveShape, glass)
                     else -> iconRenderer.render(
                         source,
                         decoration,
                         effectiveShape,
                         customShapeSpec,
-                        glass,
-                        preservePackIcon = packThemedIcon && effectiveShape == IconShape.SYSTEM
+                        glass
                     )
                 }
             }
