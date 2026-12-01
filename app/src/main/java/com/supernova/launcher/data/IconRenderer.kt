@@ -139,13 +139,27 @@ class IconRenderer(context: Context) {
             val output = createBitmap(size, size)
             val canvas = Canvas(output)
 
+            val sourceBitmap = createBitmap(size, size)
+            val oldSourceBounds = Rect(source.bounds)
+            try {
+                source.setBounds(0, 0, size, size)
+                drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
+            } finally {
+                source.bounds = oldSourceBounds
+            }
+            val backBitmap = createBitmap(size, size)
             val oldBackBounds = Rect(systemPackBack.bounds)
             try {
                 systemPackBack.setBounds(0, 0, size, size)
-                systemPackBack.draw(canvas)
+                systemPackBack.draw(Canvas(backBitmap))
             } finally {
                 systemPackBack.bounds = oldBackBounds
             }
+            val tintedBack = tintIconBack(backBitmap, legacyPlateColor(sourceBitmap))
+            canvas.drawBitmap(tintedBack, 0f, 0f, null)
+            sourceBitmap.recycle()
+            backBitmap.recycle()
+            tintedBack.recycle()
 
             val oldShadow = shadow
             val generatedIcon = try {
@@ -239,8 +253,9 @@ class IconRenderer(context: Context) {
             val offset = (size - drawnSize) / 2f
             canvas.save()
             canvas.clipPath(platePath)
+            val tintedBack = tintIconBack(backBitmap, plateColor)
             canvas.drawBitmap(
-                backBitmap,
+                tintedBack,
                 null,
                 RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -248,6 +263,7 @@ class IconRenderer(context: Context) {
                 }
             )
             canvas.restore()
+            tintedBack.recycle()
             backBitmap.recycle()
         }
 
@@ -1010,18 +1026,52 @@ class IconRenderer(context: Context) {
             val key = counts.maxByOrNull { it.value }?.key ?: return null
             val sum = sums.getValue(key)
             val weight = sum[3].coerceAtLeast(1)
-            val darken = 0.78f
-            return Color.rgb(
-                (sum[0].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
-                (sum[1].toFloat() / weight * darken).roundToInt().coerceIn(0, 255),
-                (sum[2].toFloat() / weight * darken).roundToInt().coerceIn(0, 255)
-            )
+            val red = (sum[0].toFloat() / weight).roundToInt().coerceIn(0, 255)
+            val green = (sum[1].toFloat() / weight).roundToInt().coerceIn(0, 255)
+            val blue = (sum[2].toFloat() / weight).roundToInt().coerceIn(0, 255)
+            return if (red == 0 && green == 0 && blue == 0) {
+                val lighten = 0.22f
+                Color.rgb(
+                    (255f * lighten).roundToInt(),
+                    (255f * lighten).roundToInt(),
+                    (255f * lighten).roundToInt()
+                )
+            } else {
+                val darken = 0.78f
+                Color.rgb(
+                    (red * darken).roundToInt().coerceIn(0, 255),
+                    (green * darken).roundToInt().coerceIn(0, 255),
+                    (blue * darken).roundToInt().coerceIn(0, 255)
+                )
+            }
         }
 
         // Prefer a chromatic dominant colour, but retain white/grey artwork as a valid source.
         return dominantColor(includeNearWhite = false)
             ?: dominantColor(includeNearWhite = true)
             ?: PLATE_COLOR
+    }
+
+    // Recolour a pack background through its grayscale luminance.
+    // Alpha, texture, gradients and other background effects remain intact.
+    private fun tintIconBack(bitmap: Bitmap, tintColor: Int): Bitmap {
+        val red = Color.red(tintColor) / 255f
+        val green = Color.green(tintColor) / 255f
+        val blue = Color.blue(tintColor) / 255f
+        val matrix = android.graphics.ColorMatrix(
+            floatArrayOf(
+                red * 0.213f, red * 0.715f, red * 0.072f, 0f, 0f,
+                green * 0.213f, green * 0.715f, green * 0.072f, 0f, 0f,
+                blue * 0.213f, blue * 0.715f, blue * 0.072f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        val output = createBitmap(bitmap.width, bitmap.height)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(matrix)
+        }
+        Canvas(output).drawBitmap(bitmap, 0f, 0f, paint)
+        return output
     }
 
     private fun largestInscribedCircleFraction(shape: Path, size: Int): Float {
