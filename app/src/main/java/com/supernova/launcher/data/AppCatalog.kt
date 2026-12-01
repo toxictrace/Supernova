@@ -334,7 +334,8 @@ class AppCatalog(
             shape = shape,
             customShape = customShapeSpec,
             glass = glass,
-            preservePackIcon = true
+            fillPackArtworkToShape = shape != IconShape.SYSTEM,
+            preservePackIcon = shape == IconShape.SYSTEM
         )
 
     // An app's icon as it would look with `override` saved, for Edit's
