@@ -347,6 +347,18 @@ class IconRenderer(context: Context) {
                         legacyDisc(picture, mask)
                     }
                     ?: if (plated) legacyLogo(picture, mask) else null
+                    // A background-only adaptive drawable is valid artwork even when
+                    // it is neither a tile nor a circular disc nor a legacy logo.
+                    // Keep its rendered pixels instead of falling back to Android's
+                    // adaptive composition path, which can omit this background.
+                    ?: if (adaptiveBackgroundOnly) {
+                        val output = createBitmap(size, size)
+                        val outputCanvas = Canvas(output)
+                        outputCanvas.withClip(mask) {
+                            drawBitmap(picture, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                        }
+                        output.toDrawable(resources)
+                    } else null
             }
         } else {
             null
