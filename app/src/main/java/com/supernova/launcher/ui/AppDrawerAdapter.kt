@@ -780,6 +780,7 @@ class AppDrawerAdapter(
         const val TILE_PADDING_H_DP = 4
         // item_drawer_app's icon box.
         const val TILE_ICON_DP = 48
+        const val TILE_MIN_HEIGHT_DP = 98
         private const val TYPE_TILE = 0
         private const val TYPE_ROW = 1
         private const val TYPE_WEB = 2

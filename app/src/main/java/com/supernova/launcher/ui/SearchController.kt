@@ -715,7 +715,27 @@ class SearchController(
             params.rightMargin = side
             params.topMargin = if (windowMode) binding.root.dp(48f).toInt() else 0
             params.bottomMargin = if (windowMode) binding.root.dp(160f).toInt() else 0
+            params.height = if (windowMode) {
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            } else {
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            }
             ui.root.layoutParams = params
+
+            val resultsParams = ui.searchResults.layoutParams as android.widget.LinearLayout.LayoutParams
+            if (windowMode) {
+                // Keep exactly two drawer tile rows visible; the remaining
+                // results stay in the RecyclerView and remain scrollable.
+                val rowHeight = drawerTiles?.invoke()?.rowPx
+                    ?: binding.root.dp(AppDrawerAdapter.TILE_MIN_HEIGHT_DP.toFloat()).toInt()
+                resultsParams.height = rowHeight.coerceAtLeast(1) * 2
+                resultsParams.weight = 0f
+            } else {
+                resultsParams.height = 0
+                resultsParams.weight = 1f
+            }
+            ui.searchResults.layoutParams = resultsParams
+
             // The inset listener measures the window's gap to the screen's
             // bottom from these margins.
             ViewCompat.requestApplyInsets(ui.root)
