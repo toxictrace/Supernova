@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.createBitmap
 import kotlin.math.sqrt
+import kotlin.math.roundToInt
 
 // Normalize icon size (#332): how far to shrink an icon that is not adaptive
 // so its visible area keeps within the Material icon guidelines - a round
@@ -293,10 +294,50 @@ object IconNormalizer {
         }
     }
 
+    // Select the most frequent opaque colour for the System Legacy square plate.
+    // Nearby shades share a 4-bit RGB bucket to avoid splitting antialiased colours.
+    fun systemLegacyPlateColor(pixels: IntArray): Int {
+        if (pixels.isEmpty()) return DEFAULT_PLATE_COLOR
+        val counts = HashMap<Int, Long>()
+        val sums = HashMap<Int, LongArray>()
+        for (pixel in pixels) {
+            val alpha = (pixel ushr ALPHA_SHIFT) and 0xff
+            if (alpha < 96) continue
+            val red = (pixel ushr 16) and 0xff
+            val green = (pixel ushr 8) and 0xff
+            val blue = pixel and 0xff
+            val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+            counts[key] = (counts[key] ?: 0L) + alpha
+            val sum = sums.getOrPut(key) { LongArray(4) }
+            sum[0] += red.toLong() * alpha
+            sum[1] += green.toLong() * alpha
+            sum[2] += blue.toLong() * alpha
+            sum[3] += alpha.toLong()
+        }
+        val key = counts.maxByOrNull { it.value }?.key ?: return DEFAULT_PLATE_COLOR
+        val sum = sums.getValue(key)
+        val weight = sum[3].coerceAtLeast(1L)
+        val red = (sum[0].toFloat() / weight).roundToInt().coerceIn(0, 255)
+        val green = (sum[1].toFloat() / weight).roundToInt().coerceIn(0, 255)
+        val blue = (sum[2].toFloat() / weight).roundToInt().coerceIn(0, 255)
+        var plateRed = (red * PLATE_DARKEN_FACTOR).roundToInt().coerceIn(0, 255)
+        var plateGreen = (green * PLATE_DARKEN_FACTOR).roundToInt().coerceIn(0, 255)
+        var plateBlue = (blue * PLATE_DARKEN_FACTOR).roundToInt().coerceIn(0, 255)
+        if (plateRed == red && plateGreen == green && plateBlue == blue) {
+            plateRed = (red + PLATE_LIGHTEN_STEP).coerceAtMost(255)
+            plateGreen = (green + PLATE_LIGHTEN_STEP).coerceAtMost(255)
+            plateBlue = (blue + PLATE_LIGHTEN_STEP).coerceAtMost(255)
+        }
+        return (0xff shl 24) or (plateRed shl 16) or (plateGreen shl 8) or plateBlue
+    }
+
     private const val EDGE_COLOR_TOLERANCE = 24
     private const val MIN_FOREGROUND_PIXELS = 8
     private const val ALPHA_SHIFT = 24
     private const val ALPHA_MIN = 40
+    private const val PLATE_DARKEN_FACTOR = 0.78f
+    private const val PLATE_LIGHTEN_STEP = 48
+    private const val DEFAULT_PLATE_COLOR = 0xfff3f3f3.toInt()
 
     // A hull filling less of its bounds than a circle does counts as round.
     private const val CIRCLE_AREA_BY_RECT = Math.PI.toFloat() / 4f

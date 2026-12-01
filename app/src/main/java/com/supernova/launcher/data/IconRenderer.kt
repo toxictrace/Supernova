@@ -360,16 +360,22 @@ class IconRenderer(context: Context) {
         val size = iconSizePx
         val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
-        val mask = shape.pathFor(size.toFloat(), customShape)
+        val mask = if (!containsAdaptiveIcon(source) && reshapeLegacy == ReshapeLegacy.OFF) {
+            null
+        } else {
+            shape.pathFor(size.toFloat(), customShape)
+        }
         val originalDrawableBounds = IdentityHashMap<Drawable, Rect>()
         captureSystemDrawableBounds(source, originalDrawableBounds)
         try {
             source.setBounds(0, 0, size, size)
-            if (containsAdaptiveIcon(source)) {
+            if (containsAdaptiveIcon(source) || reshapeLegacy == ReshapeLegacy.OFF) {
+                // Adaptive icons keep their layer composition. OFF leaves Legacy
+                // geometry and its original form untouched, without normalization.
                 drawSystemDrawable(canvas, source, size, mask, originalDrawableBounds)
             } else {
-                // Normalize the complete legacy composition by its visible bounds.
-                // The source bitmap remains intact, including its transparent margins.
+                // AUTO normalizes as before. ON adds a square plate behind the
+                // same normalized artwork; the selected mask clips both together.
                 val sourceBitmap = createBitmap(size, size)
                 try {
                     drawSystemDrawable(
@@ -518,7 +524,13 @@ class IconRenderer(context: Context) {
             SYSTEM_LEGACY_CONTENT_FRACTION
         )
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val drawScaled = {
+        val drawComposition = {
+            if (reshapeLegacy == ReshapeLegacy.ON) {
+                val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = IconNormalizer.systemLegacyPlateColor(pixels)
+                }
+                canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), plate)
+            }
             canvas.save()
             canvas.translate(
                 size / 2f - transform.centerX * transform.scale,
@@ -528,7 +540,7 @@ class IconRenderer(context: Context) {
             canvas.drawBitmap(source, 0f, 0f, paint)
             canvas.restore()
         }
-        if (mask == null) drawScaled() else canvas.withClip(mask) { drawScaled() }
+        if (mask == null) drawComposition() else canvas.withClip(mask) { drawComposition() }
     }
 
     // Keep wrapper and layer assigned bounds while bypassing Android adaptive masking.

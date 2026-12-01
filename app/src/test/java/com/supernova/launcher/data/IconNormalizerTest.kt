@@ -117,6 +117,20 @@ class IconNormalizerTest {
     }
 
     @Test
+    fun systemLegacyPlateUsesDominantOpaqueColourAndDarkensIt() {
+        val pixels = IntArray(size * size) { 0xffc02020.toInt() }
+        for (index in 0 until 100) pixels[index] = 0xff204060.toInt()
+        val color = IconNormalizer.systemLegacyPlateColor(pixels)
+        assertEquals(0xff961919.toInt(), color)
+    }
+
+    @Test
+    fun systemLegacyBlackPlateLightensWhenDarkeningChangesNothing() {
+        val pixels = IntArray(size * size) { 0xff000000.toInt() }
+        assertEquals(0xff303030.toInt(), IconNormalizer.systemLegacyPlateColor(pixels))
+    }
+
+    @Test
     fun emptyVisibleBoundsKeepOriginalGeometry() {
         val transform = IconNormalizer.contentTransform(IntArray(size * size), size, size, size, 0.72f)
         assertEquals(1f, transform.scale, 0f)
