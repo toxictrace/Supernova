@@ -859,10 +859,16 @@ class IconRenderer(context: Context) {
             }
 
             if (glassMask == null && shapePath != null) {
-                val artworkFillScale = if (fillPackArtworkToShape && back == null && !containsAdaptiveIcon(source)) {
-                    packArtworkCoverScale(source, shapePath)
-                } else null
-                drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
+                if (preservePackIcon) {
+                    // Finished pack artwork keeps its source scale.
+                    // The selected shape clips only the outer silhouette.
+                    drawBase(canvas, source, scale, hasBack = back != null, preservePackIcon = true)
+                } else {
+                    val artworkFillScale = if (fillPackArtworkToShape && back == null && !containsAdaptiveIcon(source)) {
+                        packArtworkCoverScale(source, shapePath)
+                    } else null
+                    drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
+                }
             } else if (glassMask == null) {
                 drawBase(canvas, source, scale, hasBack = back != null, preservePackIcon = preservePackIcon)
             }
