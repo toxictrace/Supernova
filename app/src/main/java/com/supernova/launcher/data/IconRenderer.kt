@@ -614,23 +614,18 @@ class IconRenderer(context: Context) {
         val background = source.background ?: return null
         val size = iconSizePx
 
-        // InsetDrawable applies its inset after adaptive layer bleed.
-        // Drawing its child at the canvas size recovers the complete round artwork.
+        // Preserve an InsetDrawable's declared geometry. Unwrapping its child
+        // discards the inset and can leave an opaque square covering the Legacy plate.
         if (background is InsetDrawable) {
-            background.drawable?.let { content ->
-                val previousBounds = android.graphics.Rect(content.bounds)
-                val candidate = createBitmap(size, size)
-                try {
-                    content.setBounds(0, 0, size, size)
-                    drawDrawableWithoutAdaptiveMask(Canvas(candidate), content)
-                } finally {
-                    content.bounds = previousBounds
-                }
-                val pixels = IntArray(size * size)
-                candidate.getPixels(pixels, 0, size, 0, 0, size, size)
-                if (PictureFrame.disc(pixels, size) != null) return candidate
-                candidate.recycle()
+            val previousBounds = android.graphics.Rect(background.bounds)
+            val bitmap = createBitmap(size, size)
+            try {
+                background.setBounds(0, 0, size, size)
+                drawDrawableWithoutAdaptiveMask(Canvas(bitmap), background)
+            } finally {
+                background.bounds = previousBounds
             }
+            return bitmap
         }
 
         val bleed = (size * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
