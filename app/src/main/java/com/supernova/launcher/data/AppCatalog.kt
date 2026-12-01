@@ -334,7 +334,7 @@ class AppCatalog(
             shape = shape,
             customShape = customShapeSpec,
             glass = glass,
-            preservePackIcon = shape == IconShape.SYSTEM
+            preservePackIcon = true
         )
 
     // An app's icon as it would look with `override` saved, for Edit's
@@ -972,7 +972,7 @@ class AppCatalog(
     companion object {
         // Bumped when a render changes how an icon looks for the same
         // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 39
+        const val DISK_FORMAT = 40
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
