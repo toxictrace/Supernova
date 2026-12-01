@@ -355,6 +355,9 @@ class IconRenderer(context: Context) {
                         val output = createBitmap(size, size)
                         val outputCanvas = Canvas(output)
                         outputCanvas.withClip(mask) {
+                            if (plated) {
+                                drawColor(legacyPlateColor(picture))
+                            }
                             drawBitmap(picture, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                         }
                         output.toDrawable(resources)
