@@ -421,7 +421,7 @@ class AppCatalog(
             val rendered = if (missingPackIcon) {
                 iconRenderer.renderPackIcon(
                     source,
-                    decoration?.copy(mask = null, upon = null),
+                    decoration?.copy(upon = null),
                     effectiveShape,
                     customShapeSpec,
                     glass
@@ -973,7 +973,7 @@ class AppCatalog(
     companion object {
         // Bumped when a render changes how an icon looks for the same
         // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 40
+        const val DISK_FORMAT = 41
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
