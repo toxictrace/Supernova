@@ -131,39 +131,43 @@ class IconRenderer(context: Context) {
         glass: IconGlass = IconGlass.OFF
     ): Drawable {
         val size = iconSizePx
-        // Render the app artwork without Android's adaptive mask.
-        // The circular crop below is the only mask applied to this artwork.
+        // A generated SYSTEM icon with a pack background uses only the app artwork.
+        // Adaptive icons contribute their foreground; legacy icons contribute the whole drawable.
+        val hasSystemPackBack = shape == IconShape.SYSTEM && !decoration?.backs.isNullOrEmpty()
         val sourceBitmap = createBitmap(size, size)
         val sourceCanvas = Canvas(sourceBitmap)
         val oldSourceBounds = Rect(source.bounds)
         try {
             source.setBounds(0, 0, size, size)
-            drawDrawableWithoutAdaptiveMask(sourceCanvas, source)
+            if (hasSystemPackBack) {
+                drawGeneratedForegroundWithoutAdaptiveBackground(sourceCanvas, source)
+            } else {
+                drawDrawableWithoutAdaptiveMask(sourceCanvas, source)
+            }
         } finally {
             source.bounds = oldSourceBounds
         }
 
         val plateColor = legacyPlateColor(sourceBitmap)
-        // SYSTEM follows the active pack's iconmask when one is supplied.
-        // Its inverse alpha is applied to the complete generated composition below.
-        val packMask = decoration?.mask?.takeIf { shape == IconShape.SYSTEM }
+        // Existing SYSTEM mask behavior remains for generated icons without a pack background.
+        // With a pack background, the generated round icon is placed above it without masking the background.
+        val packMask = decoration?.mask?.takeIf {
+            shape == IconShape.SYSTEM && !hasSystemPackBack
+        }
         val usesPackMask = packMask != null
         val systemForegroundPath =
             glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
+        val fullCanvasPath = Path().apply {
+            addRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), Path.Direction.CW)
+        }
         val platePath = shape.pathFor(size.toFloat(), customShape)
-            ?: if (usesPackMask) {
-                Path().apply {
-                    addRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), Path.Direction.CW)
-                }
-            } else {
-                systemForegroundPath
-            }
+            ?: if (usesPackMask || hasSystemPackBack) fullCanvasPath else systemForegroundPath
         val output = createBitmap(size, size)
         val canvas = Canvas(output)
 
         // With a pack mask, SYSTEM must use the pack's own background composition.
         // Other shapes keep the generated icon's existing dominant-color plate.
-        if (!usesPackMask) {
+        if (!usesPackMask && !hasSystemPackBack) {
             canvas.drawPath(
                 platePath,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
@@ -180,7 +184,7 @@ class IconRenderer(context: Context) {
                 back.bounds = oldBounds
             }
 
-            val coverScale = if (usesPackMask) 1f else iconBackCoverScale(backBitmap, platePath, size)
+            val coverScale = if (usesPackMask || hasSystemPackBack) 1f else iconBackCoverScale(backBitmap, platePath, size)
             val drawnSize = size * coverScale
             val offset = (size - drawnSize) / 2f
             canvas.save()
@@ -190,7 +194,7 @@ class IconRenderer(context: Context) {
                 null,
                 RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    alpha = if (usesPackMask) 255 else 72
+                    alpha = if (usesPackMask || hasSystemPackBack) 255 else 72
                 }
             )
             canvas.restore()
@@ -199,7 +203,7 @@ class IconRenderer(context: Context) {
 
         val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
         // Keep generated artwork's original circular safe-zone, independently of the pack plate.
-        val foregroundBounds = if (usesPackMask) systemForegroundPath else platePath
+        val foregroundBounds = if (usesPackMask || hasSystemPackBack) systemForegroundPath else platePath
         val shapeCircleFraction = largestInscribedCircleFraction(foregroundBounds, size)
         val circleFraction = minOf(
             PACK_CIRCLE_CONTENT,
@@ -211,7 +215,7 @@ class IconRenderer(context: Context) {
             addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
         }
         val artworkCanvas = Canvas(output)
-                val inset = (size - size * circleFraction) / 2f
+        val inset = (size - size * circleFraction) / 2f
         artworkCanvas.save()
         artworkCanvas.clipPath(circlePath)
         artworkCanvas.drawBitmap(
@@ -1322,6 +1326,29 @@ class IconRenderer(context: Context) {
         } finally {
             if (background != null && previousBackgroundBounds != null) background.bounds = previousBackgroundBounds
             if (foreground != null && previousForegroundBounds != null) foreground.bounds = previousForegroundBounds
+        }
+    }
+
+    private fun drawGeneratedForegroundWithoutAdaptiveBackground(canvas: Canvas, drawable: Drawable) {
+        when (drawable) {
+            is AdaptiveIconDrawable -> drawable.foreground?.let { foreground ->
+                val previousBounds = Rect(foreground.bounds)
+                try {
+                    foreground.bounds = Rect(drawable.bounds)
+                    drawDrawableWithoutAdaptiveMask(canvas, foreground, applyAdaptiveBleed = false)
+                } finally {
+                    foreground.bounds = previousBounds
+                }
+            }
+            is DrawableWrapper -> drawable.drawable?.let {
+                drawGeneratedForegroundWithoutAdaptiveBackground(canvas, it)
+            } ?: drawable.draw(canvas)
+            is LayerDrawable -> {
+                for (index in 0 until drawable.numberOfLayers) {
+                    drawGeneratedForegroundWithoutAdaptiveBackground(canvas, drawable.getDrawable(index))
+                }
+            }
+            else -> drawable.draw(canvas)
         }
     }
 
