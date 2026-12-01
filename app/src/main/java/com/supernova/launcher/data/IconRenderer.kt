@@ -97,7 +97,8 @@ class IconRenderer(context: Context) {
         shape: IconShape = IconShape.SYSTEM,
         customShape: CustomShapeSpec? = null,
         glass: IconGlass = this.glass,
-        fillPackArtworkToShape: Boolean = false
+        fillPackArtworkToShape: Boolean = false,
+        preservePackIcon: Boolean = false
     ): Drawable {
         val bitmap = Bitmap.createBitmap(iconSizePx, iconSizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -109,10 +110,10 @@ class IconRenderer(context: Context) {
         // Only raw legacy icons need it: adaptive icons and pack plates are
         // already uniform, and shaped rendering deliberately overfills.
         val isRawLegacy = shapePath == null &&
-            decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable
+            decoration?.backs.isNullOrEmpty() && source !is AdaptiveIconDrawable && !preservePackIcon
         val shouldNormalize = reshapeLegacy != ReshapeLegacy.OFF && isRawLegacy
         // The pane's outline, when there is one: the shadow keeps clear of it.
-        val glassMask = drawSource(canvas, source, decoration, shapePath, glass, fillPackArtworkToShape)
+        val glassMask = drawSource(canvas, source, decoration, shapePath, glass, fillPackArtworkToShape, preservePackIcon)
 
         // Glass sizes and places a legacy icon itself.
         var flat = if (shouldNormalize && glassMask == null) normalized(bitmap) else bitmap
@@ -826,7 +827,8 @@ class IconRenderer(context: Context) {
         decoration: IconPackDecoration?,
         shapePath: Path?,
         glass: IconGlass,
-        fillPackArtworkToShape: Boolean
+        fillPackArtworkToShape: Boolean,
+        preservePackIcon: Boolean
     ): Path? {
         // Apply the selected form to the complete icon-pack composition.
         // Clipping only app artwork leaves a round iconback visible.
@@ -862,7 +864,7 @@ class IconRenderer(context: Context) {
                 } else null
                 drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
             } else if (glassMask == null) {
-                drawBase(canvas, source, scale, hasBack = back != null)
+                drawBase(canvas, source, scale, hasBack = back != null, preservePackIcon = preservePackIcon)
             }
 
             decoration?.mask?.let { mask ->
@@ -1189,9 +1191,17 @@ class IconRenderer(context: Context) {
         return output
     }
 
-    private fun drawBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean) {
-        // IconViewer sizing, with Supernova's Normalize icon size preference.
+    private fun drawBase(
+        canvas: Canvas,
+        source: Drawable,
+        packScale: Float,
+        hasBack: Boolean,
+        preservePackIcon: Boolean = false
+    ) {
+        // A finished icon from a pack keeps its full source frame.
+        // Other icons retain IconViewer sizing and Normalize icon size.
         val fraction = when {
+            preservePackIcon -> 1f
             hasBack -> packScale.coerceIn(0.3f, 1f)
             containsAdaptiveIcon(source) -> 1f
             else -> asIsFraction(source)

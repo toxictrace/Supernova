@@ -366,6 +366,7 @@ class AppCatalog(
         // The app's own icon, left as it comes: no pack, no pick in Edit.
         var ownIcon = false
         var missingPackIcon = false
+        var packThemedIcon = false
         if (custom != null) {
             // Another app's icon takes the themed look as the app's own
             // would: with Themed icons on, or Themed picked for this app.
@@ -395,6 +396,7 @@ class AppCatalog(
             val own = if (themed == null) appOwnIcon(app.packageName, app.className, user) else null
             val mono = own?.let { themedIcon(it, force = false) }
             source = themed ?: mono ?: own ?: return null
+            packThemedIcon = themed != null
             decoration = if (themed == null && mono == null) iconPacks.decoration(packComponent) else null
             missingPackIcon = themed == null && mono == null && !iconPacks.loadedPack().isNullOrBlank()
             ownIcon = themed == null && mono == null && decoration == null
@@ -418,7 +420,14 @@ class AppCatalog(
                         glass == IconGlass.OFF ->
                         iconRenderer.renderSystemVariant(source, effectiveShape, customShapeSpec)
                     ownIcon -> iconRenderer.renderOwnIcon(source, effectiveShape, customShapeSpec, glass)
-                    else -> iconRenderer.render(source, decoration, effectiveShape, customShapeSpec, glass)
+                    else -> iconRenderer.render(
+                        source,
+                        decoration,
+                        effectiveShape,
+                        customShapeSpec,
+                        glass,
+                        preservePackIcon = packThemedIcon && effectiveShape == IconShape.SYSTEM
+                    )
                 }
             }
             rendered
@@ -951,7 +960,7 @@ class AppCatalog(
     companion object {
         // Bumped when a render changes how an icon looks for the same
         // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 38
+        const val DISK_FORMAT = 39
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
