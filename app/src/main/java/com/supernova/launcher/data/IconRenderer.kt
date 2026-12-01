@@ -161,12 +161,14 @@ class IconRenderer(context: Context) {
         val output = createBitmap(size, size)
         val canvas = Canvas(output)
 
-        // The selected shape clips only the icon-pack background.
-        // The dominant-color plate remains visible through its texture.
-        canvas.drawPath(
-            platePath,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
-        )
+        // With a pack mask, SYSTEM must use the pack's own background composition.
+        // Other shapes keep the generated icon's existing dominant-color plate.
+        if (!usesPackMask) {
+            canvas.drawPath(
+                platePath,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
+            )
+        }
 
         decoration?.backs?.firstOrNull()?.drawable?.let { back ->
             val backBitmap = createBitmap(size, size)
@@ -178,7 +180,7 @@ class IconRenderer(context: Context) {
                 back.bounds = oldBounds
             }
 
-            val coverScale = iconBackCoverScale(backBitmap, platePath, size)
+            val coverScale = if (usesPackMask) 1f else iconBackCoverScale(backBitmap, platePath, size)
             val drawnSize = size * coverScale
             val offset = (size - drawnSize) / 2f
             canvas.save()
@@ -187,7 +189,9 @@ class IconRenderer(context: Context) {
                 backBitmap,
                 null,
                 RectF(offset, offset, offset + drawnSize, offset + drawnSize),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 }
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    alpha = if (usesPackMask) 255 else 72
+                }
             )
             canvas.restore()
             backBitmap.recycle()
@@ -207,16 +211,7 @@ class IconRenderer(context: Context) {
             addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
         }
         val artworkCanvas = Canvas(output)
-        // The pack mask shapes only the generated background. Foreground keeps its old circle.
-        packMask?.let { mask ->
-            val maskBitmap = drawableToBitmap(mask)
-            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
-            }
-            artworkCanvas.drawBitmap(maskBitmap, null, Rect(0, 0, size, size), maskPaint)
-        }
-
-        val inset = (size - size * circleFraction) / 2f
+                val inset = (size - size * circleFraction) / 2f
         artworkCanvas.save()
         artworkCanvas.clipPath(circlePath)
         artworkCanvas.drawBitmap(
@@ -233,6 +228,16 @@ class IconRenderer(context: Context) {
             glassPainter.drawPane(artworkCanvas, glass, plateColor, size, size)
             artworkCanvas.restore()
             glassPainter.drawEdge(artworkCanvas, circlePath, glass, size, size)
+        }
+
+        // Match the normal icon-pack renderer: mask the complete composition.
+        // The overlay remains above the mask, as it does for mapped pack icons.
+        packMask?.let { mask ->
+            val maskBitmap = drawableToBitmap(mask)
+            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            }
+            artworkCanvas.drawBitmap(maskBitmap, null, Rect(0, 0, size, size), maskPaint)
         }
 
         decoration?.upon?.let { upon ->
