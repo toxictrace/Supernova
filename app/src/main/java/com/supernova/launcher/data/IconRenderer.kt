@@ -369,25 +369,46 @@ class IconRenderer(context: Context) {
         captureSystemDrawableBounds(source, originalDrawableBounds)
         try {
             source.setBounds(0, 0, size, size)
-            if (containsAdaptiveIcon(source) || reshapeLegacy == ReshapeLegacy.OFF) {
-                // Adaptive icons keep their layer composition. OFF leaves Legacy
-                // geometry and its original form untouched, without normalization.
-                drawSystemDrawable(canvas, source, size, mask, originalDrawableBounds)
-            } else {
-                // AUTO normalizes as before. ON adds a square plate behind the
-                // same normalized artwork; the selected mask clips both together.
-                val sourceBitmap = createBitmap(size, size)
-                try {
-                    drawSystemDrawable(
-                        Canvas(sourceBitmap),
-                        source,
-                        size,
-                        null,
-                        originalDrawableBounds
-                    )
-                    drawSystemLegacy(canvas, sourceBitmap, size, mask)
-                } finally {
-                    sourceBitmap.recycle()
+            val adaptiveBackgroundOnly = (source as? AdaptiveIconDrawable)?.takeIf {
+                it.foreground == null && it.background != null &&
+                    reshapeLegacy != ReshapeLegacy.OFF
+            }
+            when {
+                adaptiveBackgroundOnly != null -> {
+                    // A background-only adaptive icon has no foreground composition.
+                    // Treat its background as Legacy artwork and apply the selected mode.
+                    val sourceBitmap = adaptiveBackgroundBitmap(adaptiveBackgroundOnly)
+                    if (sourceBitmap != null) {
+                        try {
+                            drawSystemLegacy(canvas, sourceBitmap, size, mask)
+                        } finally {
+                            sourceBitmap.recycle()
+                        }
+                    } else {
+                        drawSystemDrawable(canvas, source, size, mask, originalDrawableBounds)
+                    }
+                }
+                containsAdaptiveIcon(source) || reshapeLegacy == ReshapeLegacy.OFF -> {
+                    // Ordinary adaptive icons keep their original layer composition.
+                    // OFF leaves all Legacy geometry untouched.
+                    drawSystemDrawable(canvas, source, size, mask, originalDrawableBounds)
+                }
+                else -> {
+                    // AUTO normalizes as before. ON adds a square plate behind the
+                    // same normalized artwork; the selected mask clips both together.
+                    val sourceBitmap = createBitmap(size, size)
+                    try {
+                        drawSystemDrawable(
+                            Canvas(sourceBitmap),
+                            source,
+                            size,
+                            null,
+                            originalDrawableBounds
+                        )
+                        drawSystemLegacy(canvas, sourceBitmap, size, mask)
+                    } finally {
+                        sourceBitmap.recycle()
+                    }
                 }
             }
         } finally {
