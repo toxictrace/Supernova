@@ -1,23 +1,32 @@
 package com.supernova.launcher.ui
 
-import org.junit.Assert.assertEquals
+import android.graphics.Color
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WallpaperStatusIconsTest {
     @Test
-    fun darkTextHintMeansDarkIcons() {
-        assertTrue(WallpaperStatusIcons.darkIconsForHints(1))
-        assertTrue(WallpaperStatusIcons.darkIconsForHints(1 or 4))
-        // Dark theme hint alone, or no hints: light icons.
-        assertFalse(WallpaperStatusIcons.darkIconsForHints(2))
-        assertFalse(WallpaperStatusIcons.darkIconsForHints(0))
+    fun lightWallpaperUsesDarkIcons() {
+        assertTrue(WallpaperStatusIcons.darkIconsForColor(Color.WHITE, Color.TRANSPARENT))
     }
 
     @Test
-    fun wallpaperChoiceReadsBackByName() {
-        assertEquals(StatusBarIcons.WALLPAPER, StatusBarIcons.fromName("WALLPAPER"))
-        assertEquals(StatusBarIcons.AUTO, StatusBarIcons.fromName("SOMETHING_ELSE"))
+    fun darkWallpaperUsesLightIcons() {
+        assertFalse(WallpaperStatusIcons.darkIconsForColor(Color.BLACK, Color.TRANSPARENT))
+    }
+
+    @Test
+    fun opaqueHomeBackgroundReplacesWallpaperColor() {
+        assertFalse(WallpaperStatusIcons.darkIconsForColor(Color.WHITE, Color.BLACK))
+        assertTrue(WallpaperStatusIcons.darkIconsForColor(Color.BLACK, Color.WHITE))
+    }
+
+    @Test
+    fun translucentHomeBackgroundIsCompositedOverWallpaper() {
+        val translucentBlack = Color.argb(128, 0, 0, 0)
+        val translucentWhite = Color.argb(220, 255, 255, 255)
+        assertFalse(WallpaperStatusIcons.darkIconsForColor(Color.WHITE, translucentBlack))
+        assertTrue(WallpaperStatusIcons.darkIconsForColor(Color.BLACK, translucentWhite))
     }
 }

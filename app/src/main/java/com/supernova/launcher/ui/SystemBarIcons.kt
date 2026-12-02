@@ -36,12 +36,12 @@ object SystemBarIcons {
 
     fun lightStatusBar(context: Context, prefs: LauncherPrefs): Boolean =
         lightBar(prefs.darkStatusIcons, isNight(context), prefs.transparentStatus) {
-            WallpaperStatusIcons.darkIcons(context)
+            WallpaperStatusIcons.darkIcons(context, prefs)
         }
 
     fun lightNavBar(context: Context, prefs: LauncherPrefs): Boolean =
         lightBar(navChoice(prefs), isNight(context), prefs.transparentNav) {
-            WallpaperStatusIcons.darkIcons(context)
+            WallpaperStatusIcons.darkIcons(context, prefs)
         }
 
     private fun isNight(context: Context): Boolean =
