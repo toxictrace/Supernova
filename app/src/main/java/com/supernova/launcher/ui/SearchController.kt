@@ -471,6 +471,7 @@ class SearchController(
                     results, query.trim(), topHit(results, query.trim()),
                     viewModel.state.value.prefs.searchAppsOneRow
                 )
+                scheduleWindowResultsHeight(surface)
                 showCompletion(surface, query, results)
             }
         }
@@ -672,6 +673,7 @@ class SearchController(
         val surface = overlaySurface ?: return
         styleSurface(surface)
         surface.adapter.submitZeroState(shortcuts, frequent, allApps, folders, recentQueries)
+        scheduleWindowResultsHeight(surface)
     }
 
     private fun openContact(contact: SearchResult.Contact) {
@@ -724,11 +726,9 @@ class SearchController(
 
             val resultsParams = ui.searchResults.layoutParams as android.widget.LinearLayout.LayoutParams
             if (windowMode) {
-                // Keep exactly two drawer tile rows visible; the remaining
-                // results stay in the RecyclerView and remain scrollable.
-                val rowHeight = drawerTiles?.invoke()?.rowPx
-                    ?: binding.root.dp(AppDrawerAdapter.TILE_MIN_HEIGHT_DP.toFloat()).toInt()
-                resultsParams.height = rowHeight.coerceAtLeast(1) * 2
+                // The exact height is measured after the adapter has its rows.
+                // The controller includes all sections before the app grid.
+                resultsParams.height = 0
                 resultsParams.weight = 0f
             } else {
                 resultsParams.height = 0
@@ -761,6 +761,23 @@ class SearchController(
         overlaySurface?.let { surface ->
             surface.appliedStyle = null
             styleSurface(surface)
+            scheduleWindowResultsHeight(surface)
+        }
+    }
+
+    // Measures the leading search sections plus two complete rows of app tiles.
+    private fun scheduleWindowResultsHeight(surface: Surface) {
+        if (!windowMode() || surface !== overlaySurface) return
+        val results = surface.results
+        results.post {
+            if (!windowMode() || surface !== overlaySurface || results.width <= 0) return@post
+            val height = surface.adapter.windowHeightForGridRows(results, 2) ?: return@post
+            val params = results.layoutParams as? android.widget.LinearLayout.LayoutParams ?: return@post
+            if (params.height != height || params.weight != 0f) {
+                params.height = height
+                params.weight = 0f
+                results.layoutParams = params
+            }
         }
     }
 

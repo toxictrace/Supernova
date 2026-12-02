@@ -246,6 +246,73 @@ class SearchResultsAdapter(
         notifyRowsChanged()
     }
 
+    // Measures the content above the app grid and only the requested grid rows.
+    // This lets the floating search window show two complete icon rows without
+    // hiding the sections that precede the grid.
+    fun windowHeightForGridRows(parent: RecyclerView, visibleGridRows: Int): Int? {
+        val availableWidth = parent.width - parent.paddingLeft - parent.paddingRight
+        if (availableWidth <= 0) return null
+
+        val gridPosition = rows.indexOfFirst { it is Row.AppGrid }
+        val leadingEnd = if (gridPosition >= 0) gridPosition else rows.size
+        var height = parent.paddingTop + parent.paddingBottom
+
+        fun measureRow(position: Int): Int {
+            val holder = onCreateViewHolder(parent, getItemViewType(position))
+            onBindViewHolder(holder, position)
+            val view = holder.itemView
+            val params = view.layoutParams as? RecyclerView.LayoutParams
+            val left = params?.leftMargin ?: 0
+            val right = params?.rightMargin ?: 0
+            val top = params?.topMargin ?: 0
+            val bottom = params?.bottomMargin ?: 0
+            val childWidth = (availableWidth - left - right).coerceAtLeast(0)
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(childWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            return view.measuredHeight + top + bottom
+        }
+
+        for (position in 0 until leadingEnd) {
+            height += measureRow(position)
+        }
+
+        if (gridPosition < 0) return height
+
+        val holder = onCreateViewHolder(parent, getItemViewType(gridPosition))
+        onBindViewHolder(holder, gridPosition)
+        val grid = holder.itemView as? SearchGridView ?: return null
+        val params = grid.layoutParams as? RecyclerView.LayoutParams
+        val left = params?.leftMargin ?: 0
+        val right = params?.rightMargin ?: 0
+        val childWidth = (availableWidth - left - right).coerceAtLeast(0)
+        grid.measure(
+            View.MeasureSpec.makeMeasureSpec(childWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+
+        var rowHeight = 0
+        var measuredRows = 0
+        var gridHeight = 0
+        val requestedRows = visibleGridRows.coerceAtLeast(0)
+        for (index in 0 until grid.childCount) {
+            val child = grid.getChildAt(index)
+            if (child.visibility == View.GONE) continue
+            rowHeight = maxOf(rowHeight, child.measuredHeight)
+            if ((index + 1) % columns == 0 || index == grid.childCount - 1) {
+                if (measuredRows < requestedRows) gridHeight += rowHeight
+                measuredRows++
+                rowHeight = 0
+                if (measuredRows >= requestedRows) break
+            }
+        }
+
+        height += gridHeight + grid.paddingTop + grid.paddingBottom
+        height += (params?.topMargin ?: 0) + (params?.bottomMargin ?: 0)
+        return height
+    }
+
     override fun getItemCount(): Int = rows.size
 
     override fun getItemViewType(position: Int): Int = when (val row = rows[position]) {
