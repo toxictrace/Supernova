@@ -937,8 +937,37 @@ class IconRenderer(context: Context) {
             // Match Supernova's iconback ordering: use the first declared back.
             val back = decoration?.backs?.firstOrNull()?.drawable
             back?.let {
-                it.setBounds(0, 0, iconSizePx, iconSizePx)
-                it.draw(canvas)
+                if (shapePath == null) {
+                    val oldBounds = Rect(it.bounds)
+                    try {
+                        it.setBounds(0, 0, iconSizePx, iconSizePx)
+                        it.draw(canvas)
+                    } finally {
+                        it.bounds = oldBounds
+                    }
+                } else {
+                    // Existing pack entries need the same background coverage
+                    // as generated entries when a non-system shape clips them.
+                    val size = iconSizePx
+                    val backBitmap = createBitmap(size, size)
+                    val oldBounds = Rect(it.bounds)
+                    try {
+                        it.setBounds(0, 0, size, size)
+                        it.draw(Canvas(backBitmap))
+                    } finally {
+                        it.bounds = oldBounds
+                    }
+                    val coverScale = iconBackCoverScale(backBitmap, shapePath, size)
+                    val drawnSize = size * coverScale
+                    val offset = (size - drawnSize) / 2f
+                    canvas.drawBitmap(
+                        backBitmap,
+                        null,
+                        RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    )
+                    backBitmap.recycle()
+                }
             }
 
             val scale = decoration?.scale?.takeIf { it > 0f } ?: 1f
