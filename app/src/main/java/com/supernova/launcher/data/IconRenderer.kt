@@ -1110,13 +1110,23 @@ class IconRenderer(context: Context) {
 
     private fun packArtworkCoverScale(source: Drawable, shape: Path): Float {
         val size = iconSizePx
+        val adaptiveBackground = (source as? AdaptiveIconDrawable)?.background
+        if (source is AdaptiveIconDrawable && adaptiveBackground == null) return 1f
         val sourceBitmap = createBitmap(size, size)
         val oldBounds = Rect(source.bounds)
+        val artwork = adaptiveBackground ?: source
+        val oldArtworkBounds = Rect(artwork.bounds)
         try {
             source.setBounds(0, 0, size, size)
-            drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
+            artwork.setBounds(0, 0, size, size)
+            if (adaptiveBackground != null) {
+                drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), artwork)
+            } else {
+                drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
+            }
         } finally {
             source.bounds = oldBounds
+            artwork.bounds = oldArtworkBounds
         }
 
         val pixels = IntArray(size * size)
@@ -1352,14 +1362,16 @@ class IconRenderer(context: Context) {
 
     private fun drawShapedBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean, fillScale: Float? = null) {
         if (containsAdaptiveIcon(source)) {
-            val fraction = fillScale
+            val backgroundScale = fillScale
                 ?: if (hasBack) packScale.coerceIn(0.3f, 1f) else LEGACY_SHAPE_FILL
-            val drawnSize = (iconSizePx * fraction).roundToInt()
-            val offset = (iconSizePx - drawnSize) / 2
             val oldBounds = Rect(source.bounds)
             try {
-                source.setBounds(offset, offset, offset + drawnSize, offset + drawnSize)
-                drawDrawableWithoutAdaptiveMask(canvas, source)
+                source.setBounds(0, 0, iconSizePx, iconSizePx)
+                drawDrawableWithoutAdaptiveMask(
+                    canvas,
+                    source,
+                    backgroundScale = backgroundScale
+                )
             } finally {
                 source.bounds = oldBounds
             }
@@ -1401,7 +1413,8 @@ class IconRenderer(context: Context) {
         canvas: Canvas,
         source: AdaptiveIconDrawable,
         bounds: Rect,
-        applyAdaptiveBleed: Boolean
+        applyAdaptiveBleed: Boolean,
+        backgroundScale: Float = 1f
     ) {
         // Adaptive bleed exists to let Android's mask crop the artwork.
         // The System variant owns its shape, so it must draw the original layer bounds.
@@ -1419,11 +1432,31 @@ class IconRenderer(context: Context) {
         }
         val background = source.background
         val foreground = source.foreground
+        val backgroundBounds = if (backgroundScale > 1f) {
+            val centerX = layerBounds.exactCenterX()
+            val centerY = layerBounds.exactCenterY()
+            val halfWidth = layerBounds.width() * backgroundScale / 2f
+            val halfHeight = layerBounds.height() * backgroundScale / 2f
+            Rect(
+                (centerX - halfWidth).roundToInt(),
+                (centerY - halfHeight).roundToInt(),
+                (centerX + halfWidth).roundToInt(),
+                (centerY + halfHeight).roundToInt()
+            )
+        } else {
+            layerBounds
+        }
         val previousBackgroundBounds = background?.let { Rect(it.bounds) }
         val previousForegroundBounds = foreground?.let { Rect(it.bounds) }
         try {
-            background?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed) }
-            foreground?.let { it.bounds = layerBounds; drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed) }
+            background?.let {
+                it.bounds = backgroundBounds
+                drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed)
+            }
+            foreground?.let {
+                it.bounds = layerBounds
+                drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed)
+            }
         } finally {
             if (background != null && previousBackgroundBounds != null) background.bounds = previousBackgroundBounds
             if (foreground != null && previousForegroundBounds != null) foreground.bounds = previousForegroundBounds
@@ -1433,7 +1466,8 @@ class IconRenderer(context: Context) {
     private fun drawDrawableWithoutAdaptiveMask(
         canvas: Canvas,
         drawable: Drawable,
-        applyAdaptiveBleed: Boolean = true
+        applyAdaptiveBleed: Boolean = true,
+        backgroundScale: Float = 1f
     ) {
         if (!containsAdaptiveIcon(drawable)) {
             drawable.draw(canvas)
@@ -1441,15 +1475,26 @@ class IconRenderer(context: Context) {
         }
         when (drawable) {
             is AdaptiveIconDrawable ->
-                drawAdaptiveLayers(canvas, drawable, Rect(drawable.bounds), applyAdaptiveBleed)
+                drawAdaptiveLayers(
+                    canvas,
+                    drawable,
+                    Rect(drawable.bounds),
+                    applyAdaptiveBleed,
+                    backgroundScale
+                )
             is DrawableWrapper -> drawable.drawable?.let {
                 // Wrapper bounds already include its insets and gravity.
-                drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed)
+                drawDrawableWithoutAdaptiveMask(canvas, it, applyAdaptiveBleed, backgroundScale)
             } ?: drawable.draw(canvas)
             is LayerDrawable -> {
                 // LayerDrawable has already assigned each child its layer bounds.
                 for (index in 0 until drawable.numberOfLayers) {
-                    drawDrawableWithoutAdaptiveMask(canvas, drawable.getDrawable(index), applyAdaptiveBleed)
+                    drawDrawableWithoutAdaptiveMask(
+                        canvas,
+                        drawable.getDrawable(index),
+                        applyAdaptiveBleed,
+                        backgroundScale
+                    )
                 }
             }
             else -> drawable.draw(canvas)
