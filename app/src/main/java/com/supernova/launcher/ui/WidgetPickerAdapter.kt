@@ -31,7 +31,8 @@ class WidgetPickerAdapter(
     private val onDragWidget: ((AppWidgetProviderInfo, View) -> Boolean)? = null,
     // The same for a shortcut row, lifted by its icon; its flow then runs
     // for the cell it is dropped on.
-    private val onDragShortcut: ((ShortcutTarget, View) -> Boolean)? = null
+    private val onDragShortcut: ((ShortcutTarget, View) -> Boolean)? = null,
+    private val style: com.supernova.launcher.ui.theme.ResolvedSurface? = null
 ): RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var groups: List<WidgetPickerGroup> = emptyList()
@@ -164,7 +165,7 @@ class WidgetPickerAdapter(
         // An open app's title gets a faint rule under it, inset from the
         // card's sides, between it and the previews.
         view.background = if (isHeader && !closesGroup && background != null) {
-            val ink = view.context.getColor(R.color.textPrimary)
+            val ink = style?.accent ?: view.context.getColor(R.color.textPrimary)
             val rule = ColorUtils.setAlphaComponent(ink, DIVIDER_ALPHA).toDrawable()
             LayerDrawable(arrayOf(background, rule)).apply {
                 val inset = res.getDimensionPixelSize(R.dimen.space_md)
@@ -234,6 +235,11 @@ class WidgetPickerAdapter(
                 }
             }
             binding.headerCount.text = parts.joinToString(", ")
+            style?.let {
+                binding.headerLabel.setTextColor(it.text)
+                binding.headerCount.setTextColor(it.accent)
+                binding.headerChevron.imageTintList = android.content.res.ColorStateList.valueOf(it.accent)
+            }
             binding.headerChevron.rotation = if (entry.expanded) 180f else 0f
             binding.root.setOnClickListener { toggle(entry.key) }
         }
@@ -269,6 +275,10 @@ class WidgetPickerAdapter(
             val context = cell.context
             label.text = widget.label
             span.text = context.getString(R.string.widget_span, widget.spanX, widget.spanY)
+            style?.let {
+                label.setTextColor(it.text)
+                span.setTextColor(it.text)
+            }
 
             // A preview is boxed by its widget's span and only ever shrunk
             // into that box, so it keeps the size it will take on the grid
@@ -334,6 +344,10 @@ class WidgetPickerAdapter(
             val context = binding.root.context
             binding.shortcutLabel.text = entry.label
             binding.shortcutIcon.setImageDrawable(entry.icon)
+            style?.let {
+                binding.shortcutLabel.setTextColor(it.text)
+                binding.shortcutSubtitle.setTextColor(it.text)
+            }
             binding.shortcutSubtitle.text = context.getString(
                 when (entry.target) {
                     is ShortcutTarget.Action -> R.string.launcher_action_row_subtitle

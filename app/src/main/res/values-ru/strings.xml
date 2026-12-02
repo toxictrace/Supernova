@@ -757,6 +757,7 @@
     <string name="palette_seed_invalid">Недопустимый шестнадцатеричный цвет</string>
     <string name="style_popup">Всплывающее меню</string>
     <string name="style_cards">Карточки</string>
+    <string name="style_widget_picker">Панель виджетов</string>
     <string name="style_bar_glass_note">Стекло заменяет цвет поверхности. Настройка находится на отдельной странице панели.</string>
     <string name="style_slot_surface">Фон</string>
     <string name="style_slot_text">Текст</string>

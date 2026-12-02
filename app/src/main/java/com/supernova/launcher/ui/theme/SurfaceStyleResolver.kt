@@ -195,6 +195,11 @@ object Styles {
                 SurfaceId.APP_SEARCH to resolved(
                     SurfaceId.APP_SEARCH, appSearchSurface, appSearchText, null, appSearchAccent
                 ),
+                SurfaceId.WIDGET_PICKER to resolved(
+                    SurfaceId.WIDGET_PICKER,
+                    (0xFF shl 24) or (drawer.surface and 0x00FFFFFF),
+                    drawer.text, null, drawer.accent
+                ),
                 SurfaceId.HOME to resolved(
                     SurfaceId.HOME, android.graphics.Color.TRANSPARENT, onWallpaper, null
                 )

@@ -42,16 +42,17 @@ object WidgetPickerSheet {
         val dialog = BottomSheetDialog(activity)
         OpenDialogs.track(dialog)
         dialog.setContentView(binding.root)
-        // Drawer surface on the sheet, and the dialog's nav bar painted to
-        // match so the sheet appears to run under it. Opaque, whatever the
-        // drawer's transparency: the home screen showing through made the
-        // list unreadable.
-        val surface = androidx.core.graphics.ColorUtils.setAlphaComponent(
-            com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.DRAWER).surface,
-            OPAQUE
-        )
+        // The widget picker has its own surface style. Its resolved alpha is
+        // respected by both the sheet and the dialog navigation bar.
+        val pickerStyle = com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
+            .of(com.supernova.launcher.ui.theme.SurfaceId.WIDGET_PICKER)
+        val surface = pickerStyle.surface
         (binding.root.background?.mutate() as? android.graphics.drawable.GradientDrawable)?.setColor(surface)
+        binding.widgetSearch.setTextColor(pickerStyle.text)
+        binding.widgetSearch.setHintTextColor(pickerStyle.text)
+        binding.widgetSearch.compoundDrawableTintList =
+            android.content.res.ColorStateList.valueOf(pickerStyle.accent)
+        binding.widgetPickerEmpty.setTextColor(pickerStyle.text)
         dialog.window?.let { window ->
             // Contrast scrim control is Android 10+; Android 9 keeps its default.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -61,6 +62,7 @@ object WidgetPickerSheet {
         }
 
         val adapter = WidgetPickerAdapter(
+            style = pickerStyle,
             onPickWidget = { info ->
                 dialog.dismiss()
                 onPicked(info)
@@ -122,6 +124,4 @@ object WidgetPickerSheet {
             }
         }
     }
-
-    private const val OPAQUE = 0xFF
 }

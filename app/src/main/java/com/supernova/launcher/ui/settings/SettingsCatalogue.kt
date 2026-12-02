@@ -2144,6 +2144,10 @@ object SettingsCatalogue {
             SettingItem.StyleTarget(
                 R.string.app_search_style, SurfaceId.APP_SEARCH,
                 { actions.openStylePicker(SurfaceId.APP_SEARCH) }
+            ),
+            SettingItem.StyleTarget(
+                R.string.style_widget_picker, SurfaceId.WIDGET_PICKER,
+                { actions.openStylePicker(SurfaceId.WIDGET_PICKER) }
             )
         )
     )
