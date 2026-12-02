@@ -81,7 +81,8 @@ class SearchResultsAdapter(
         // the zero state's list, which leads with the drawer's folders).
         data class AppGrid(
             val apps: List<SearchResult.App>,
-            val folders: List<SearchResult.Folder> = emptyList()
+            val folders: List<SearchResult.Folder> = emptyList(),
+            val key: String
         ) : Row
         data class Top(val hit: TopHit) : Row
         data class ProviderIcons(val query: String) : Row
@@ -149,7 +150,7 @@ class SearchResultsAdapter(
         is Row.Frequent -> "frequent"
         is Row.Shortcuts -> "suggested"
         Row.Divider -> "divider"
-        is Row.AppGrid -> "grid"
+        is Row.AppGrid -> "grid/" + row.key
         is Row.Top -> "top"
         is Row.ProviderIcons -> "providers"
         Row.RecentHeader -> "recent-header"
@@ -193,7 +194,7 @@ class SearchResultsAdapter(
         val apps = results.filterIsInstance<SearchResult.App>()
             .filter { it.app != topHit?.app }
             .let { if (oneRowApps) it.take(columns) else it }
-        if (apps.isNotEmpty()) rows.add(Row.AppGrid(apps))
+        if (apps.isNotEmpty()) addGridRows(emptyList(), apps)
         results.filterIsInstance<SearchResult.Card>().mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Folder>().mapTo(rows) { Row.Result(it) }
         // The card already lists the top hit's shortcuts.
@@ -241,22 +242,36 @@ class SearchResultsAdapter(
         if (frequentApps.isNotEmpty()) rows.add(Row.Frequent(frequentApps))
         if (allApps.isNotEmpty() || folders.isNotEmpty()) {
             rows.add(Row.Divider)
-            rows.add(Row.AppGrid(allApps.map { SearchResult.App(it) }, folders))
+            addGridRows(folders, allApps.map { SearchResult.App(it) })
         }
         notifyRowsChanged()
     }
 
-    // Measures the content above the app grid and only the requested grid rows.
-    // This lets the floating search window show two complete icon rows without
-    // hiding the sections that precede the grid.
+    // Each app-grid adapter item contains exactly one visual row.
+    // The floating window can expose two rows and scroll the remaining rows.
+    private fun addGridRows(folders: List<SearchResult.Folder>, apps: List<SearchResult.App>) {
+        val items: List<SearchResult> = folders + apps
+        items.chunked(columns.coerceAtLeast(1)).forEach { chunk ->
+            val first = chunk.first()
+            val key = when (first) {
+                is SearchResult.Folder -> "folder/" + first.itemId + "/" + first.groupId
+                is SearchResult.App -> "app/" + first.app.userSerial + "/" + first.app.packageName + "/" + first.app.className
+                else -> error("Unsupported grid item")
+            }
+            rows.add(Row.AppGrid(
+                apps = chunk.filterIsInstance<SearchResult.App>(),
+                folders = chunk.filterIsInstance<SearchResult.Folder>(),
+                key = key
+            ))
+        }
+    }
+
+    // Measures preceding sections and the requested number of one-row grid items.
     fun windowHeightForGridRows(parent: RecyclerView, visibleGridRows: Int): Int? {
         val availableWidth = parent.width - parent.paddingLeft - parent.paddingRight
         if (availableWidth <= 0) return null
-
-        val gridPosition = rows.indexOfFirst { it is Row.AppGrid }
-        val leadingEnd = if (gridPosition >= 0) gridPosition else rows.size
+        val firstGrid = rows.indexOfFirst { it is Row.AppGrid }
         var height = parent.paddingTop + parent.paddingBottom
-
         fun measureRow(position: Int): Int {
             val holder = onCreateViewHolder(parent, getItemViewType(position))
             onBindViewHolder(holder, position)
@@ -266,50 +281,22 @@ class SearchResultsAdapter(
             val right = params?.rightMargin ?: 0
             val top = params?.topMargin ?: 0
             val bottom = params?.bottomMargin ?: 0
-            val childWidth = (availableWidth - left - right).coerceAtLeast(0)
+            val width = (availableWidth - left - right).coerceAtLeast(0)
             view.measure(
-                View.MeasureSpec.makeMeasureSpec(childWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
             return view.measuredHeight + top + bottom
         }
-
-        for (position in 0 until leadingEnd) {
+        val leadingEnd = if (firstGrid < 0) rows.size else firstGrid
+        for (position in 0 until leadingEnd) height += measureRow(position)
+        if (firstGrid < 0) return height
+        var included = 0
+        for (position in firstGrid until rows.size) {
+            if (rows[position] !is Row.AppGrid || included >= visibleGridRows.coerceAtLeast(0)) break
             height += measureRow(position)
+            included++
         }
-
-        if (gridPosition < 0) return height
-
-        val holder = onCreateViewHolder(parent, getItemViewType(gridPosition))
-        onBindViewHolder(holder, gridPosition)
-        val grid = holder.itemView as? SearchGridView ?: return null
-        val params = grid.layoutParams as? RecyclerView.LayoutParams
-        val left = params?.leftMargin ?: 0
-        val right = params?.rightMargin ?: 0
-        val childWidth = (availableWidth - left - right).coerceAtLeast(0)
-        grid.measure(
-            View.MeasureSpec.makeMeasureSpec(childWidth, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-
-        var rowHeight = 0
-        var measuredRows = 0
-        var gridHeight = 0
-        val requestedRows = visibleGridRows.coerceAtLeast(0)
-        for (index in 0 until grid.childCount) {
-            val child = grid.getChildAt(index)
-            if (child.visibility == View.GONE) continue
-            rowHeight = maxOf(rowHeight, child.measuredHeight)
-            if ((index + 1) % columns == 0 || index == grid.childCount - 1) {
-                if (measuredRows < requestedRows) gridHeight += rowHeight
-                measuredRows++
-                rowHeight = 0
-                if (measuredRows >= requestedRows) break
-            }
-        }
-
-        height += gridHeight + grid.paddingTop + grid.paddingBottom
-        height += (params?.topMargin ?: 0) + (params?.bottomMargin ?: 0)
         return height
     }
 
