@@ -725,6 +725,10 @@ class SearchController(
             }
             ui.root.layoutParams = params
 
+            // The IME inset is stored as bottom padding so the list can scroll
+            // clear of the keyboard. In window mode it must not expose extra
+            // grid rows through that padding area.
+            ui.searchResults.clipToPadding = windowMode
             val resultsParams = ui.searchResults.layoutParams as android.widget.LinearLayout.LayoutParams
             if (windowMode) {
                 // The exact height is measured after the adapter has its rows.
