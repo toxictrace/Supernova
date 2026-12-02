@@ -246,18 +246,22 @@ class HomeEditController(
         binding.desktopSearchBar.animate().alpha(0f).setDuration(duration).start()
         binding.pageIndicator.animate().alpha(0f).setDuration(duration).start()
 
-        // The sheet wears the drawer surface color, and the nav bar takes the
-        // same color so the sheet reads as running under it; the window's
-        // normal nav color comes back on exit. Opaque, whatever the drawer's
-        // transparency: the home screen showing through the list made it
-        // unreadable.
-        val surface = androidx.core.graphics.ColorUtils.setAlphaComponent(
-            com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.DRAWER).surface,
-            OPAQUE
-        )
+        // The edit-mode sheet uses the same independent style as the
+        // standalone widget picker.
+        val pickerStyle = com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
+            .of(com.supernova.launcher.ui.theme.SurfaceId.WIDGET_PICKER)
+        val surface = pickerStyle.surface
+        adapter.setStyle(pickerStyle)
         (binding.editWidgetSheet.background?.mutate() as? android.graphics.drawable.GradientDrawable)
             ?.setColor(surface)
+        binding.editWidgetTitle.setTextColor(pickerStyle.text)
+        binding.editWidgetTitleIcon.imageTintList =
+            android.content.res.ColorStateList.valueOf(pickerStyle.accent)
+        binding.editWidgetSearch.setTextColor(pickerStyle.text)
+        binding.editWidgetSearch.setHintTextColor(pickerStyle.text)
+        binding.editWidgetSearch.compoundDrawableTintList =
+            android.content.res.ColorStateList.valueOf(pickerStyle.accent)
+        binding.editWidgetNoMatches.setTextColor(pickerStyle.text)
         // Contrast scrim control is Android 10+; Android 9 keeps its default.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activity.window.isNavigationBarContrastEnforced = false
@@ -365,7 +369,6 @@ class HomeEditController(
         const val MAX_SCALE = 0.84f
         const val PEEK_FRACTION = 0.22f
         const val ZOOM_MS = 220L
-        const val OPAQUE = 0xFF
         const val LIGHT_SURFACE = 0.5
     }
 }

@@ -32,8 +32,15 @@ class WidgetPickerAdapter(
     // The same for a shortcut row, lifted by its icon; its flow then runs
     // for the cell it is dropped on.
     private val onDragShortcut: ((ShortcutTarget, View) -> Boolean)? = null,
-    private val style: com.supernova.launcher.ui.theme.ResolvedSurface? = null
+    style: com.supernova.launcher.ui.theme.ResolvedSurface? = null
 ): RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    private var style: com.supernova.launcher.ui.theme.ResolvedSurface? = style
+
+    fun setStyle(value: com.supernova.launcher.ui.theme.ResolvedSurface?) {
+        style = value
+        notifyDataSetChanged()
+    }
 
     private var groups: List<WidgetPickerGroup> = emptyList()
     private var query: String = ""
