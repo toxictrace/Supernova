@@ -174,25 +174,29 @@ object ChoiceMenu {
         val location = IntArray(2)
         anchor.getLocationInWindow(location)
 
-        // A menu belongs against its row, so it is never taller than the room
-        // on the side it opens towards - it takes the roomier side and scrolls
-        // inside whatever that side has. Sizing it first and placing it after
-        // is what stranded a long list: too tall for either side, it overflowed
-        // the screen, got clamped to the top, and ended up floating nowhere
-        // near the row it came from.
-        // The system bars are off limits too: edge to edge, the window runs
-        // under them, and a long list ended under the navigation bar.
+        // Keep the menu inside the visible window, including system bars.
         val bars = androidx.core.view.ViewCompat.getRootWindowInsets(anchor)
             ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        val roomBelow = window.height - (location[1] + anchor.height) - pad - (bars?.bottom ?: 0)
-        val roomAbove = location[1] - pad - (bars?.top ?: 0)
-        val below = roomBelow >= roomAbove
-        // The fraction still applies on top of that: even with the room for
-        // it, a menu that covers the screen stops reading as a menu.
+        val edge = context.dp(8)
+        val safeTop = (bars?.top ?: 0) + edge
+        val safeBottom = window.height - (bars?.bottom ?: 0) - edge
+        val anchorTop = location[1]
+        val anchorBottom = anchorTop + anchor.height
+        // A full-height feed card is not a useful vertical anchor: it leaves
+        // no room above or below. Put its menu at the top of the safe viewport.
+        val oversizedAnchor = anchor.height >= (safeBottom - safeTop) / 2
+        val roomBelow = safeBottom - anchorBottom - pad
+        val roomAbove = anchorTop - safeTop - pad
+        val below = !oversizedAnchor && roomBelow >= roomAbove
+        val availableHeight = if (oversizedAnchor) {
+            safeBottom - safeTop
+        } else {
+            maxOf(roomBelow, roomAbove)
+        }
         val maxCardHeight = minOf(
-            maxOf(roomBelow, roomAbove),
+            availableHeight,
             (window.height * MAX_HEIGHT_FRACTION).toInt()
-        ).coerceAtLeast(context.dp(96))
+        ).coerceAtLeast(context.dp(1))
         shadowRoom.measure(
             View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(maxCardHeight + pad * 2, View.MeasureSpec.AT_MOST)
@@ -208,14 +212,17 @@ object ChoiceMenu {
         popup.width = cardWidth + pad * 2
         popup.height = cardHeight + pad * 2
 
-        val edge = context.dp(8)
         // The touch is the card's leading edge until that would hang it off
         // the screen, at which point it slides back in rather than being
         // clipped - so a tap on the value at the far end still opens beside it.
         val cardLeft = if (alignToAnchorEnd) location[0] + anchor.width - cardWidth else touchX.toInt()
         val clampedLeft = cardLeft.coerceIn(edge, maxOf(edge, window.width - cardWidth - edge))
-        val cardTop =
-            if (below) location[1] + anchor.height else location[1] - cardHeight
+        val desiredTop = when {
+            oversizedAnchor -> safeTop
+            below -> anchorBottom + gap
+            else -> anchorTop - cardHeight - gap
+        }
+        val cardTop = desiredTop.coerceIn(safeTop, maxOf(safeTop, safeBottom - cardHeight))
         popup.showAtLocation(anchor, Gravity.NO_GRAVITY, clampedLeft - pad, cardTop - pad)
 
         // Open on the current value rather than at the top: on a long list it
