@@ -72,6 +72,13 @@
         </FrameLayout>
     </LinearLayout>
 
+    <!-- Leading search sections share the same plate, but are measured separately. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/searchHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="true" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/searchResults"
         android:layout_width="match_parent"

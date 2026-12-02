@@ -92,6 +92,7 @@ class SearchController(
         val input: android.widget.EditText,
         val ghost: android.widget.TextView,
         val results: androidx.recyclerview.widget.RecyclerView,
+        val headerResults: androidx.recyclerview.widget.RecyclerView? = null,
         val cards: CardViewBinder?,
         // After an app or shortcut launch.
         private val onLaunched: () -> Unit,
@@ -101,6 +102,22 @@ class SearchController(
         // What an empty query shows.
         val onEmptyQuery: (Surface) -> Unit
     ) {
+        fun setWindowMode(enabled: Boolean) {
+            val header = headerResults ?: return
+            if (enabled) {
+                header.visibility = View.VISIBLE
+                header.isNestedScrollingEnabled = false
+                if (header.layoutManager == null) {
+                    header.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(header.context)
+                }
+                if (header.adapter !== adapter.headerAdapter) header.adapter = adapter.headerAdapter
+                if (results.adapter !== adapter.contentAdapter) results.adapter = adapter.contentAdapter
+            } else {
+                header.adapter = null
+                header.visibility = View.GONE
+                if (results.adapter !== adapter) results.adapter = adapter
+            }
+        }
         // A query that led somewhere is kept for the empty window's
         // Recent searches.
         fun afterLaunch() {
@@ -144,7 +161,7 @@ class SearchController(
         dismiss: () -> Unit
     ): DrawerSearch {
         val surface = Surface(
-            input, ghost, results, cards, afterLaunch, dismiss,
+            input, ghost, results, null, cards, afterLaunch, dismiss,
             onEmptyQuery = { it.adapter.clear() }
         )
         surface.adapter.showNoMatches = false
@@ -379,7 +396,7 @@ class SearchController(
         root.requestApplyInsets()
 
         val surface = Surface(
-            ui.searchInput, ui.searchGhost, ui.searchResults, cardBinder,
+            ui.searchInput, ui.searchGhost, ui.searchResults, ui.searchHeader, cardBinder,
             onLaunched = ::hide, onDismissed = ::hide,
             onEmptyQuery = { showZeroState() }
         )
@@ -696,6 +713,7 @@ class SearchController(
 
     private fun applyStyle(ui: ViewSearchOverlayBinding) {
         val prefs = viewModel.state.value.prefs
+        overlaySurface?.setWindowMode(windowMode())
         val key = listOf(
             prefs.searchBarConfig,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor,
@@ -734,8 +752,7 @@ class SearchController(
             ui.searchResults.clipToPadding = windowMode
             val resultsParams = ui.searchResults.layoutParams as android.widget.LinearLayout.LayoutParams
             if (windowMode) {
-                // The exact height is measured after the adapter has its rows.
-                // The controller includes all sections before the app grid.
+                // The app-grid viewport is measured independently from the header.
                 resultsParams.height = 0
                 resultsParams.weight = 0f
             } else {
@@ -773,7 +790,7 @@ class SearchController(
         }
     }
 
-    // Measures the leading search sections plus two complete rows of app tiles.
+    // Measures two app-grid rows below the independently measured header.
     private fun scheduleWindowResultsHeight(surface: Surface) {
         if (!windowMode() || surface !== overlaySurface) return
         val ui = overlay ?: return

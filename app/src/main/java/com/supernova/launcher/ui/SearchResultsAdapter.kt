@@ -113,6 +113,25 @@ class SearchResultsAdapter(
     // still fires, and one already long-pressed keeps its place on screen.
     private val rowIds = mutableListOf<Long>()
     private val stableIds = mutableMapOf<String, Long>()
+
+    private val splitPosition: Int
+        get() = rows.indexOfFirst { it is Row.AppGrid }.let { if (it < 0) rows.size else it }
+
+    val headerAdapter: RecyclerView.Adapter<RecyclerView.ViewHolder> = SliceAdapter(true)
+    val contentAdapter: RecyclerView.Adapter<RecyclerView.ViewHolder> = SliceAdapter(false)
+
+    private inner class SliceAdapter(private val header: Boolean) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        init { setHasStableIds(true) }
+        private fun start(): Int = if (header) 0 else splitPosition
+        override fun getItemCount(): Int = if (header) splitPosition else rows.size - splitPosition
+        override fun getItemId(position: Int): Long = rowIds[start() + position]
+        override fun getItemViewType(position: Int): Int = this@SearchResultsAdapter.getItemViewType(start() + position)
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+            this@SearchResultsAdapter.onCreateViewHolder(parent, viewType)
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            this@SearchResultsAdapter.onBindViewHolder(holder, start() + position)
+        }
+    }
     private var prefs: LauncherPrefs? = null
     private var accentColor: Int = 0
     private var textColor: Int = 0
@@ -144,6 +163,8 @@ class SearchResultsAdapter(
             rowIds.add(stableIds.getOrPut(key) { stableIds.size.toLong() })
         }
         notifyDataSetChanged()
+        headerAdapter.notifyDataSetChanged()
+        contentAdapter.notifyDataSetChanged()
     }
 
     private fun rowKey(row: Row): String = when (row) {
@@ -268,11 +289,12 @@ class SearchResultsAdapter(
         }
     }
 
-    // Measures preceding sections and the requested number of one-row grid items.
+    // Measures only app-grid rows. Leading sections live in a separate RecyclerView.
     fun windowHeightForGridRows(parent: RecyclerView, visibleGridRows: Int): Int? {
         val availableWidth = parent.width - parent.paddingLeft - parent.paddingRight
         if (availableWidth <= 0) return null
         val firstGrid = rows.indexOfFirst { it is Row.AppGrid }
+        if (firstGrid < 0) return parent.paddingTop + parent.paddingBottom
         var height = parent.paddingTop + parent.paddingBottom
         fun measureRow(position: Int): Int {
             val holder = onCreateViewHolder(parent, getItemViewType(position))
@@ -290,9 +312,6 @@ class SearchResultsAdapter(
             )
             return view.measuredHeight + top + bottom
         }
-        val leadingEnd = if (firstGrid < 0) rows.size else firstGrid
-        for (position in 0 until leadingEnd) height += measureRow(position)
-        if (firstGrid < 0) return height
         var included = 0
         for (position in firstGrid until rows.size) {
             if (rows[position] !is Row.AppGrid || included >= visibleGridRows.coerceAtLeast(0)) break
