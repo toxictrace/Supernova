@@ -7,20 +7,21 @@ import com.supernova.launcher.data.LauncherPrefs
 // Which icon tint the home screen's system bars get. True means the
 // light-bar appearance, i.e. dark icons (isAppearanceLight*Bars).
 object SystemBarIcons {
-    // AUTO follows the theme (light theme = light bar = dark icons). WALLPAPER
-    // asks the wallpaper each time (a wallpaper change re-applies); an opaque
-    // bar is drawn black whatever the wallpaper, and a wallpaper with no
-    // colours (some live ones) falls back to the theme.
+    // Opaque bars are black, so they always need light icons. Transparent bars
+    // follow the selected mode; wallpaper colours are meaningful only there.
     fun lightBar(
         choice: StatusBarIcons,
         night: Boolean,
         transparent: Boolean,
         wallpaperDarkIcons: () -> Boolean?
-    ): Boolean = when (choice) {
-        StatusBarIcons.AUTO -> !night
-        StatusBarIcons.WALLPAPER -> transparent && (wallpaperDarkIcons() ?: !night)
-        StatusBarIcons.LIGHT -> true
-        StatusBarIcons.DARK -> false
+    ): Boolean {
+        if (!transparent) return false
+        return when (choice) {
+            StatusBarIcons.AUTO -> !night
+            StatusBarIcons.WALLPAPER -> wallpaperDarkIcons() ?: !night
+            StatusBarIcons.LIGHT -> true
+            StatusBarIcons.DARK -> false
+        }
     }
 
     // The nav bar's own choice, or the status bar's choice applied to the

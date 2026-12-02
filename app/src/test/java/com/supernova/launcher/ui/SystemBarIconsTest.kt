@@ -24,11 +24,26 @@ class SystemBarIconsTest {
     }
 
     @Test
-    fun wallpaperChoiceNeedsATransparentBar() {
-        assertTrue(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = true, transparent = true) { true })
-        assertFalse(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = false, transparent = false) { true })
-        // No wallpaper colours: the theme decides.
-        assertTrue(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = false, transparent = true) { null })
+    fun opaqueBlackBarsAlwaysUseLightIcons() {
+        for (choice in StatusBarIcons.entries) {
+            assertFalse(SystemBarIcons.lightBar(choice, night = false, transparent = false) { true })
+            assertFalse(SystemBarIcons.lightBar(choice, night = true, transparent = false) { false })
+        }
+    }
+
+    @Test
+    fun transparentBarsFollowTheSelectedMode() {
+        assertTrue(SystemBarIcons.lightBar(StatusBarIcons.AUTO, night = false, transparent = true) { null })
         assertFalse(SystemBarIcons.lightBar(StatusBarIcons.AUTO, night = true, transparent = true) { true })
+        assertTrue(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = true, transparent = true) { true })
+        assertFalse(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = false, transparent = true) { false })
+        assertTrue(SystemBarIcons.lightBar(StatusBarIcons.LIGHT, night = true, transparent = true) { false })
+        assertFalse(SystemBarIcons.lightBar(StatusBarIcons.DARK, night = false, transparent = true) { true })
+    }
+
+    @Test
+    fun wallpaperChoiceFallsBackToTheThemeWhenColoursAreUnavailable() {
+        assertTrue(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = false, transparent = true) { null })
+        assertFalse(SystemBarIcons.lightBar(StatusBarIcons.WALLPAPER, night = true, transparent = true) { null })
     }
 }
