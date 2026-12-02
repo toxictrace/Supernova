@@ -10,6 +10,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.core.view.doOnLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.ImageViewCompat
@@ -768,15 +769,23 @@ class SearchController(
     // Measures the leading search sections plus two complete rows of app tiles.
     private fun scheduleWindowResultsHeight(surface: Surface) {
         if (!windowMode() || surface !== overlaySurface) return
+        val ui = overlay ?: return
         val results = surface.results
-        results.post {
-            if (!windowMode() || surface !== overlaySurface || results.width <= 0) return@post
-            val height = surface.adapter.windowHeightForGridRows(results, 2) ?: return@post
-            val params = results.layoutParams as? android.widget.LinearLayout.LayoutParams ?: return@post
-            if (params.height != height || params.weight != 0f) {
-                params.height = height
-                params.weight = 0f
-                results.layoutParams = params
+
+        // The overlay is inflated as GONE. Measuring its RecyclerView before
+        // the first visible layout gives it width zero and silently skips the
+        // height update. Wait for the overlay's real layout instead.
+        ui.root.doOnLayout {
+            if (!windowMode() || surface !== overlaySurface) return@doOnLayout
+            results.post {
+                if (!windowMode() || surface !== overlaySurface || results.width <= 0) return@post
+                val height = surface.adapter.windowHeightForGridRows(results, 2) ?: return@post
+                val params = results.layoutParams as? android.widget.LinearLayout.LayoutParams ?: return@post
+                if (params.height != height || params.weight != 0f) {
+                    params.height = height
+                    params.weight = 0f
+                    results.layoutParams = params
+                }
             }
         }
     }
