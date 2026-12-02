@@ -937,37 +937,8 @@ class IconRenderer(context: Context) {
             // Match Supernova's iconback ordering: use the first declared back.
             val back = decoration?.backs?.firstOrNull()?.drawable
             back?.let {
-                if (shapePath == null) {
-                    val oldBounds = Rect(it.bounds)
-                    try {
-                        it.setBounds(0, 0, iconSizePx, iconSizePx)
-                        it.draw(canvas)
-                    } finally {
-                        it.bounds = oldBounds
-                    }
-                } else {
-                    // Existing pack entries need the same background coverage
-                    // as generated entries when a non-system shape clips them.
-                    val size = iconSizePx
-                    val backBitmap = createBitmap(size, size)
-                    val oldBounds = Rect(it.bounds)
-                    try {
-                        it.setBounds(0, 0, size, size)
-                        it.draw(Canvas(backBitmap))
-                    } finally {
-                        it.bounds = oldBounds
-                    }
-                    val coverScale = iconBackCoverScale(backBitmap, shapePath, size)
-                    val drawnSize = size * coverScale
-                    val offset = (size - drawnSize) / 2f
-                    canvas.drawBitmap(
-                        backBitmap,
-                        null,
-                        RectF(offset, offset, offset + drawnSize, offset + drawnSize),
-                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                    )
-                    backBitmap.recycle()
-                }
+                it.setBounds(0, 0, iconSizePx, iconSizePx)
+                it.draw(canvas)
             }
 
             val scale = decoration?.scale?.takeIf { it > 0f } ?: 1f
@@ -991,7 +962,7 @@ class IconRenderer(context: Context) {
                     // The selected shape clips only the outer silhouette.
                     drawBase(canvas, source, scale, hasBack = back != null, preservePackIcon = true)
                 } else {
-                    val artworkFillScale = if (fillPackArtworkToShape && back == null && !containsAdaptiveIcon(source)) {
+                    val artworkFillScale = if (fillPackArtworkToShape && back == null) {
                         packArtworkCoverScale(source, shapePath)
                     } else null
                     drawShapedBase(canvas, source, scale, hasBack = back != null, fillScale = artworkFillScale)
@@ -1381,7 +1352,8 @@ class IconRenderer(context: Context) {
 
     private fun drawShapedBase(canvas: Canvas, source: Drawable, packScale: Float, hasBack: Boolean, fillScale: Float? = null) {
         if (containsAdaptiveIcon(source)) {
-            val fraction = if (hasBack) packScale.coerceIn(0.3f, 1f) else LEGACY_SHAPE_FILL
+            val fraction = fillScale
+                ?: if (hasBack) packScale.coerceIn(0.3f, 1f) else LEGACY_SHAPE_FILL
             val drawnSize = (iconSizePx * fraction).roundToInt()
             val offset = (iconSizePx - drawnSize) / 2
             val oldBounds = Rect(source.bounds)
