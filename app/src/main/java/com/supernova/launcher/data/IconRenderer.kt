@@ -1159,7 +1159,7 @@ class IconRenderer(context: Context) {
             if (y + 1 < size) add(index + size)
         }
         sourceBitmap.recycle()
-        if (tail == 0) return LEGACY_SHAPE_FILL
+        if (tail == 0) return 1f
 
         val shapeBitmap = createBitmap(size, size)
         Canvas(shapeBitmap).drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
