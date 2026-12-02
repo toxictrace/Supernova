@@ -178,6 +178,7 @@ object ChoiceMenu {
         val bars = androidx.core.view.ViewCompat.getRootWindowInsets(anchor)
             ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         val edge = context.dp(8)
+        val gap = context.dp(2)
         val safeTop = (bars?.top ?: 0) + edge
         val safeBottom = window.height - (bars?.bottom ?: 0) - edge
         val anchorTop = location[1]
