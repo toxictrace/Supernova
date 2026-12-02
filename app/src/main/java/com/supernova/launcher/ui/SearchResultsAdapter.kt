@@ -82,7 +82,8 @@ class SearchResultsAdapter(
         data class AppGrid(
             val apps: List<SearchResult.App>,
             val folders: List<SearchResult.Folder> = emptyList(),
-            val key: String
+            val key: String,
+            val columns: Int
         ) : Row
         data class Top(val hit: TopHit) : Row
         data class ProviderIcons(val query: String) : Row
@@ -261,7 +262,8 @@ class SearchResultsAdapter(
             rows.add(Row.AppGrid(
                 apps = chunk.filterIsInstance<SearchResult.App>(),
                 folders = chunk.filterIsInstance<SearchResult.Folder>(),
-                key = key
+                key = key,
+                columns = columns.coerceAtLeast(1)
             ))
         }
     }
@@ -357,7 +359,7 @@ class SearchResultsAdapter(
             Row.RecentHeader -> (holder as RecentHeaderHolder).bind()
             is Row.Recent -> (holder as RowHolder).bindRecent(row.query)
             Row.Divider -> (holder as DividerHolder).bind()
-            is Row.AppGrid -> (holder as GridHolder).bind(row.apps, row.folders)
+            is Row.AppGrid -> (holder as GridHolder).bind(row.apps, row.folders, row.columns)
             is Row.Top -> (holder as TopHitHolder).bind(row.hit)
             is Row.Result -> when (val result = row.result) {
                 is SearchResult.Calculation -> (holder as CalcHolder).bind(result)
@@ -443,8 +445,14 @@ class SearchResultsAdapter(
 
     // App tiles, the drawer's own cell, in a fixed-column grid.
     private inner class GridHolder(private val grid: SearchGridView) : RecyclerView.ViewHolder(grid) {
-        fun bind(apps: List<SearchResult.App>, folders: List<SearchResult.Folder>) {
-            grid.columns = columns
+        fun bind(
+            apps: List<SearchResult.App>,
+            folders: List<SearchResult.Folder>,
+            rowColumns: Int
+        ) {
+            // Keep the column count used to split this adapter row.
+            // A later drawer-column update must not wrap one item into two visual rows.
+            grid.columns = rowColumns
             // The drawer's side padding once it is wider than the grid's own,
             // so the tiles sit in the drawer's columns.
             val side = (gridSideDp() * grid.resources.displayMetrics.density).toInt()
