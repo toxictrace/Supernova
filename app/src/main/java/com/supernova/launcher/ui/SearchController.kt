@@ -371,6 +371,9 @@ class SearchController(
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom - windowGap
             val covered = (maxOf(nav, ime) - buttons).coerceAtLeast(0)
             ui.searchResults.setPadding(0, 0, 0, (24 * density).toInt() + covered)
+            // The visible viewport changes with IME/navigation insets.
+            // Recalculate the window height after the new padding is applied.
+            overlaySurface?.let(::scheduleWindowResultsHeight)
             insets
         }
         root.requestApplyInsets()
