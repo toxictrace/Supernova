@@ -182,8 +182,9 @@ class AppSearchController(
             setPadding(0, dp(8), 0, dp(8))
             clipToPadding = false
         }
+        // Two complete app rows: each cell is 104dp high, plus 8dp list padding above and below.
         root.addView(list, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(440)
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(224)
         ))
 
         val adapter = list.adapter as AppAdapter
