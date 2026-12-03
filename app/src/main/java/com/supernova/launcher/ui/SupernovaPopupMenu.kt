@@ -469,14 +469,16 @@ class SupernovaPopupMenu(
         // screen bottom pushes rows under the nav bar - and its offsets mirror
         // themselves under a right-to-left layout, where one measured from a
         // touch must not.
-        // Dedicated search dialogs supply their own popup parent window.
-        val window = windowAnchor ?: anchor.rootView
+        // The popup keeps the supplied window token, but its available bounds
+        // come from the Activity. Search dialogs are shorter than the screen.
+        val popupParent = windowAnchor ?: anchor.rootView
+        val boundsWindow = (context as? android.app.Activity)?.window?.decorView ?: popupParent
         val pad = context.dp(SHADOW_PAD_DP)
         val root = popup.contentView
         root.measure(
-            View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(boundsWindow.width, View.MeasureSpec.AT_MOST),
             if (scrollable) {
-                View.MeasureSpec.makeMeasureSpec(window.height, View.MeasureSpec.AT_MOST)
+                View.MeasureSpec.makeMeasureSpec(boundsWindow.height, View.MeasureSpec.AT_MOST)
             } else {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             }
@@ -486,40 +488,40 @@ class SupernovaPopupMenu(
         val cardWidth = root.measuredWidth - pad * 2
         val cardHeight = root.measuredHeight - pad * 2
 
-        val location = IntArray(2)
-        anchor.getLocationInWindow(location)
-        // Positions are the popup window's, and the window is the menu plus
-        // its shadow gutter on every side - so what is clamped to the screen is
-        // the menu, and the offsets handed to the window are the menu's minus
-        // the gutter. The gutter is allowed off-screen (isClippingEnabled),
-        // which is what lets the menu land exactly where it was asked to.
+        val boundsScreen = IntArray(2)
+        boundsWindow.getLocationOnScreen(boundsScreen)
+        val anchorScreen = IntArray(2)
+        anchor.getLocationOnScreen(anchorScreen)
+        val location = intArrayOf(
+            anchorScreen[0] - boundsScreen[0],
+            anchorScreen[1] - boundsScreen[1]
+        )
+        // Positions are relative to the Activity bounds, even when the anchor
+        // belongs to a shorter dialog window.
         popup.width = cardWidth + pad * 2
         popup.height = cardHeight + pad * 2
 
         val edge = context.dp(8)
         val cardLeft = (touchX?.toInt() ?: location[0])
-            .coerceIn(edge, maxOf(edge, window.width - cardWidth - edge))
+            .coerceIn(edge, maxOf(edge, boundsWindow.width - cardWidth - edge))
         val gap = context.dp(2)
-        // The window runs under the navigation bar, whose buttons draw over
-        // anything there: a menu reaching into it (one off the drawer's
-        // bottom tab bar) had its last row under them.
-        val navBar = androidx.core.view.ViewCompat.getRootWindowInsets(anchor)
+        // Keep the final row above the navigation bar.
+        val navBar = androidx.core.view.ViewCompat.getRootWindowInsets(boundsWindow)
             ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        val spaceBelow = window.height - navBar - (location[1] + anchor.height)
-        val cardTop =
+        val spaceBelow = boundsWindow.height - navBar - (location[1] + anchor.height)
+        val desiredTop =
             if (spaceBelow < cardHeight + gap) location[1] - cardHeight - gap
             else location[1] + anchor.height + gap
-        // The application window's token, never the anchor's own: a folder
-        // card is itself a panel window, and the window manager refuses a
-        // panel whose parent is another panel (BadTokenException on a member
-        // long-press). The card fills the window, so its coordinates are the
-        // window's too.
-        val appWindow = windowAnchor
-            ?: (context as? android.app.Activity)?.window?.decorView
-            ?: anchor
+        val maxTop = maxOf(edge, boundsWindow.height - navBar - cardHeight - edge)
+        val cardTop = desiredTop.coerceIn(edge, maxTop)
+
+        // PopupWindow needs coordinates relative to its own parent window.
+        val parentScreen = IntArray(2)
+        popupParent.getLocationOnScreen(parentScreen)
         popup.showAtLocation(
-            appWindow, Gravity.NO_GRAVITY, cardLeft - pad,
-            cardTop.coerceAtLeast(edge) - pad
+            popupParent, Gravity.NO_GRAVITY,
+            cardLeft - pad + boundsScreen[0] - parentScreen[0],
+            cardTop - pad + boundsScreen[1] - parentScreen[1]
         )
         return this
     }

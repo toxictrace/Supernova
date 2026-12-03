@@ -167,7 +167,8 @@ class LauncherActivity :
                 app = app,
                 windowAnchor = windowAnchor,
                 touchX = null,
-                onSourceDismiss = { appSearch.dismiss() }
+                onSourceDismiss = { appSearch.dismiss() },
+                scrollable = false
             )
         }
     }
