@@ -410,7 +410,10 @@ class LauncherActivity :
     // (visibility only, reserved margins stay), never persisted.
     private var dockToggledOff = false
 
-    // Guard so system-chrome window calls run only when the prefs change.
+    // The status-bar wallpaper contrast follows the surface under it.
+    private var drawerOpenForSystemBars = false
+
+    // Guard so system-chrome window calls run only when the prefs or surface change.
     private var appliedSystemChrome: List<Any>? = null
 
     // Save-APK flow: the SAF launcher is registered up front; the popup row
@@ -1653,6 +1656,8 @@ class LauncherActivity :
         // Covers every close path (back, close button, drag-dismiss); opening
         // is also triggered directly from openDrawer for immediacy.
         drawer.onOpenStateChanged = { open ->
+            drawerOpenForSystemBars = open
+            applySystemChrome(viewModel.state.value.prefs)
             animateWallpaperZoom(if (open) 1f else 0f)
             binding.root.post { syncRootClockForSurface() }
         }
@@ -2147,10 +2152,12 @@ class LauncherActivity :
     // Status bar visibility/icon tint, nav bar transparency and rotation
     // (Part E). Guarded so repeat emissions don't touch the window.
     private fun applySystemChrome(prefs: LauncherPrefs) {
-        val lightBars = com.supernova.launcher.ui.SystemBarIcons.lightStatusBar(this, prefs)
+        val lightBars = com.supernova.launcher.ui.SystemBarIcons.lightStatusBar(
+            this, prefs, drawerOpenForSystemBars
+        )
         val lightNav = com.supernova.launcher.ui.SystemBarIcons.lightNavBar(this, prefs)
         val key = listOf(
-            prefs.hideStatusBar, lightBars, lightNav, prefs.transparentNav,
+            prefs.hideStatusBar, drawerOpenForSystemBars, lightBars, lightNav, prefs.transparentNav,
             prefs.transparentStatus, prefs.homeRotation,
             prefs.homeOrientation
         )
@@ -2780,6 +2787,8 @@ class LauncherActivity :
     }
 
     private fun openDrawer(forSearch: Boolean = false) {
+        drawerOpenForSystemBars = true
+        applySystemChrome(viewModel.state.value.prefs)
         animateWallpaperZoom(1f)
         drawer.open(forSearch)
         syncRootClockForSurface()
