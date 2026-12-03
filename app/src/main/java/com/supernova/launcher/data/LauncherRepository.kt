@@ -246,20 +246,25 @@ class LauncherRepository(private val context: Context) {
         addNewWorkspaceItem(item, cols, rows, displace, mergeFolders = false)
     }
 
-    suspend fun addAppToDock(app: LaunchableApp, rank: Int, cols: Int, rows: Int, preferredPage: Int = 0) {
-        addNewItemToDock(
-            LauncherItem(
-                id = id(),
-                itemType = ItemType.APP,
-                container = ContainerType.DOCK,
-                rank = rank,
-                label = app.label,
-                packageName = app.packageName,
-                className = app.className,
-                userSerial = app.userSerial
-            ),
-            emptyList(), rank, cols, rows, preferredPage
+    suspend fun addAppToDock(
+        app: LaunchableApp,
+        rank: Int,
+        cols: Int,
+        rows: Int,
+        preferredPage: Int = 0,
+        maxDockSlots: Int = Int.MAX_VALUE
+    ) {
+        val item = LauncherItem(
+            id = id(),
+            itemType = ItemType.APP,
+            container = ContainerType.DOCK,
+            rank = rank,
+            label = app.label,
+            packageName = app.packageName,
+            className = app.className,
+            userSerial = app.userSerial
         )
+        mutateFitted(cols, rows) { withNewAppInDock(it, item, rank, maxDockSlots) }
     }
 
     suspend fun addShortcutToDock(
@@ -1501,6 +1506,31 @@ class LauncherRepository(private val context: Context) {
 
         private fun isFolderEligible(item: LauncherItem): Boolean {
             return item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT
+        }
+
+        // A new drawer app is inserted like a moved item, but it has no
+        // existing model entry. Existing dock items keep their containers.
+        internal fun withNewAppInDock(
+            current: LauncherModel,
+            item: LauncherItem,
+            rank: Int,
+            maxDockSlots: Int = Int.MAX_VALUE
+        ): LauncherModel {
+            val dockItems = current.items
+                .filter { it.container == ContainerType.DOCK }
+                .sortedBy { it.rank }
+            if (dockItems.size >= maxDockSlots) return current
+            val insertAt = rank.coerceIn(0, dockItems.size)
+            val inserted = item.copy(
+                container = ContainerType.DOCK,
+                workspaceX = null,
+                workspaceY = null,
+                rank = insertAt,
+                folderId = null
+            )
+            val ordered = dockItems.toMutableList().apply { add(insertAt, inserted) }
+            val ranks = ordered.mapIndexed { index, dockItem -> dockItem.id to dockItem.copy(rank = index) }.toMap()
+            return current.copy(items = current.items.map { ranks[it.id] ?: it } + inserted)
         }
 
         // moveItemToDock's insertion model change, pure so ordering can be tested.

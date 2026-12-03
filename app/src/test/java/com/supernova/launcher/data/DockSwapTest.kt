@@ -104,6 +104,51 @@ class DockInsertTest {
     }
 
     @Test
+    fun newDrawerAppInsertsBetweenDockItems() {
+        val model = LauncherModel(items = listOf(
+            app("a", ContainerType.DOCK, rank = 0),
+            app("b", ContainerType.DOCK, rank = 1),
+            app("c", ContainerType.DOCK, rank = 2),
+            app("w", ContainerType.WORKSPACE, page = 1, x = 2, y = 3)
+        ))
+        val added = LauncherRepository.withNewAppInDock(model, app("new", ContainerType.DOCK), 1, 4)
+        val dock = added.items.filter { it.container == ContainerType.DOCK }.sortedBy { it.rank }
+        assertEquals(listOf("a", "new", "b", "c"), dock.map { it.id })
+        assertEquals(listOf(0, 1, 2, 3), dock.map { it.rank })
+        assertEquals(ContainerType.WORKSPACE, added.item("w").container)
+        assertEquals(1, added.item("w").page)
+        assertEquals(2, added.item("w").cellX)
+        assertEquals(3, added.item("w").cellY)
+    }
+
+    @Test
+    fun newDrawerAppAtEndKeepsExistingDockOrder() {
+        val model = LauncherModel(items = listOf(
+            app("a", ContainerType.DOCK, rank = 0),
+            app("b", ContainerType.DOCK, rank = 1)
+        ))
+        val added = LauncherRepository.withNewAppInDock(model, app("new", ContainerType.DOCK), 99, 3)
+        assertEquals(listOf("a", "b", "new"), added.items
+            .filter { it.container == ContainerType.DOCK }
+            .sortedBy { it.rank }
+            .map { it.id })
+    }
+
+    @Test
+    fun newDrawerAppIsRejectedWhenDockIsFull() {
+        val model = LauncherModel(items = listOf(
+            app("a", ContainerType.DOCK, rank = 0),
+            app("b", ContainerType.DOCK, rank = 1)
+        ))
+        assertSame(model, LauncherRepository.withNewAppInDock(
+            model,
+            app("new", ContainerType.DOCK),
+            1,
+            maxDockSlots = 2
+        ))
+    }
+
+    @Test
     fun widgetsStayOffTheDock() {
         val model = LauncherModel(items = listOf(
             LauncherItem(id = "x", itemType = ItemType.WIDGET, appWidgetId = 5, spanX = 2, spanY = 2)

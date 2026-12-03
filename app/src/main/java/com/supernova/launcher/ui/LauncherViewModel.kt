@@ -858,7 +858,10 @@ class LauncherViewModel(
 
     fun addAppToDock(app: LaunchableApp, rank: Int, preferredPage: Int = 0) {
         val prefs = state.value.prefs
-        viewModelScope.launch { repository.addAppToDock(app, rank, prefs.gridCols, prefs.gridRows, preferredPage) }
+        val maxDockSlots = prefs.dockCount * prefs.dockPages
+        viewModelScope.launch {
+            repository.addAppToDock(app, rank, prefs.gridCols, prefs.gridRows, preferredPage, maxDockSlots)
+        }
     }
 
     // A placed widget onto `rect` (in cells, half ones included).
