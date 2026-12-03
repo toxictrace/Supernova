@@ -170,6 +170,7 @@ class DrawerController(
     // Set while rebuildTabs picks the tab: no change the user made, no slide.
     private var rebuildingTabs = false
     private var renderedTabsKey: String? = null
+    private var lastTabIconShapeConfig: String? = null
     private var renderedDefaultTab: String? = null
     private var appliedStyle: List<Any?>? = null
     private var currentStyle = DrawerStyle.VERTICAL_GRID
@@ -2097,6 +2098,16 @@ class DrawerController(
         // A tile's content height follows the icon size and the labels.
         if (adapter.setDisplay(drawerScale, state.prefs.drawerLabels, state.prefs)) refreshGridRows(state.prefs)
         rebuildTabs(state.prefs)
+        val tabIconShapeConfig = if (state.prefs.drawerTabsRepeatIconShape) {
+            "${state.prefs.iconShape.name}|${state.prefs.iconShapeCustom}"
+        } else {
+            "OFF"
+        }
+        if (tabIconShapeConfig != lastTabIconShapeConfig) {
+            val hadPreviousConfig = lastTabIconShapeConfig != null
+            lastTabIconShapeConfig = tabIconShapeConfig
+            if (hadPreviousConfig) refreshPackTabIcons(state.prefs)
+        }
         // Work apps pausing or turning back on greys or restores their icons
         // in the list and the recents row alike.
         val pausedChanged = state.pausedWorkProfiles != lastPaused
@@ -2610,12 +2621,12 @@ class DrawerController(
                 val prefs = viewModel.state.value.prefs
                 val custom = if (prefs.drawerAllTabIconPack.isNotEmpty() ||
                     prefs.drawerAllTabIconName.isNotEmpty() || prefs.drawerAllTabIconBase64.isNotEmpty()
-                ) customTabIcon(DrawerGroup(
+                ) customTabIconFor(DrawerGroup(
                     name = allTabLabel(), members = emptySet(),
                     iconPack = prefs.drawerAllTabIconPack.takeIf { it.isNotEmpty() },
                     iconName = prefs.drawerAllTabIconName.takeIf { it.isNotEmpty() },
                     iconBase64 = prefs.drawerAllTabIconBase64.takeIf { it.isNotEmpty() }
-                )) else null
+                ), prefs) else null
                 custom?.let { TabIcons.Untinted(it) } ?: TabIcons.glyph(context, TabIcons.ALL)
             }
         }
@@ -2624,11 +2635,41 @@ class DrawerController(
         }
         groups.forEach { group ->
             add(group, group.name) {
-                customTabIcon(group)?.let { TabIcons.Untinted(it) } ?: TabIcons.groupGlyph(context, group.name)
+                customTabIconFor(group, viewModel.state.value.prefs)?.let { TabIcons.Untinted(it) } ?: TabIcons.groupGlyph(context, group.name)
             }
         }
         if (private) {
             add(PrivateTab, context.getString(R.string.drawer_private)) { TabIcons.glyph(context, TabIcons.PRIVATE) }
+        }
+    }
+
+    // Pack/app icons follow the selected shape only when the dedicated option is on.
+    // Photo icons retain their existing raw/rendered choice.
+    private fun customTabIconFor(group: DrawerGroup, prefs: LauncherPrefs): Drawable? {
+        val packIcon = group.iconPack != null && group.iconName != null
+        val source = if (packIcon) group.copy(iconRaw = !prefs.drawerTabsRepeatIconShape) else group
+        return customTabIcon(source)
+    }
+
+    // Re-render only pack-backed tab icons when the shape option or shape changes.
+    // Photo-backed tabs and the standard glyphs are deliberately left untouched.
+    private fun refreshPackTabIcons(prefs: LauncherPrefs) {
+        for (index in 0 until binding.drawerTabs.tabCount) {
+            val tab = binding.drawerTabs.getTabAt(index) ?: continue
+            val group = when (val tag = tab.tag) {
+                is DrawerGroup -> tag.takeIf { it.iconPack != null && it.iconName != null }
+                null -> if (prefs.drawerAllTabIconPack.isNotEmpty() &&
+                    prefs.drawerAllTabIconName.isNotEmpty()
+                ) DrawerGroup(
+                    name = allTabLabel(),
+                    members = emptySet(),
+                    iconPack = prefs.drawerAllTabIconPack,
+                    iconName = prefs.drawerAllTabIconName,
+                    iconBase64 = prefs.drawerAllTabIconBase64.takeIf { it.isNotEmpty() }
+                ) else null
+                else -> null
+            } ?: continue
+            tab.icon = customTabIconFor(group, prefs)?.let { TabIcons.Untinted(it) }
         }
     }
 

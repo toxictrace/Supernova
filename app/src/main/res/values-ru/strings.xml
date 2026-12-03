@@ -492,6 +492,8 @@
     <string name="drawer_isolate_tabs_summary">Запретить переключение вкладок при горизонтальном свайпе</string>
     <string name="drawer_tabs_loop">Зацикливать вкладки</string>
     <string name="drawer_tabs_loop_summary">Переходить с последней вкладки на первую свайпом</string>
+    <string name="drawer_tabs_repeat_icon_shape">Повторять форму иконок приложений</string>
+    <string name="drawer_tabs_repeat_icon_shape_summary">Только для иконок приложений и иконпаков</string>
     <string name="drawer_tab_style">Тип вкладок</string>
     <string name="tab_style_classic">Классический</string>
     <string name="tab_style_bubble">Пузырьки</string>

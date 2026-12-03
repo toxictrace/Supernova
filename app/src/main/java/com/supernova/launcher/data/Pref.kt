@@ -216,6 +216,7 @@ object Pref {
     val drawerTabAlign = choice("drawer_tab_align", DrawerTabAlign.entries)
     val drawerTabsNoSwipe = bool("drawer_tabs_no_swipe")
     val drawerTabsLoop = bool("drawer_tabs_loop")
+    val drawerTabsRepeatIconShape = bool("drawer_tabs_repeat_icon_shape")
     val drawerFrequentRow = bool("drawer_frequent_row")
     val drawerFrequentRowAllTabs = bool("drawer_frequent_row_all_tabs")
     val drawerFrequentRowPaddingH = int("drawer_frequent_row_padding_h", 0..DESKTOP_PADDING_MAX)

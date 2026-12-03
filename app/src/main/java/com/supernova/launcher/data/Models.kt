@@ -271,6 +271,8 @@ data class LauncherPrefs(
     // Isolate tabs: a sideways swipe on the list stays on the tab.
     val drawerTabsNoSwipe: Boolean = false,
     val drawerTabsLoop: Boolean = false,
+    // Apply the selected launcher icon shape to app and icon-pack tab icons.
+    val drawerTabsRepeatIconShape: Boolean = false,
     // The top row over the drawer list: the recently opened apps.
     val drawerFrequentRow: Boolean = true,
     // Extend the frequent-apps row from All to the other drawer tabs.

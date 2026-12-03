@@ -1024,6 +1024,15 @@ object SettingsCatalogue {
                     dependsOn(R.string.drawer_tab_bar, it.drawerTabBar == DrawerTabBar.NONE)
                 },
                 SettingItem.Toggle(
+                    R.string.drawer_tabs_repeat_icon_shape,
+                    get = { it.drawerTabsRepeatIconShape },
+                    set = { viewModel.set(Pref.drawerTabsRepeatIconShape, it) },
+                    visibleIf = { viewModel.drawerTabGroups().isNotEmpty() || viewModel.hasWorkApps() },
+                    subtitle = R.string.drawer_tabs_repeat_icon_shape_summary
+                ).hiddenWhen {
+                    dependsOn(R.string.drawer_tab_bar, it.drawerTabBar == DrawerTabBar.NONE)
+                },
+                SettingItem.Toggle(
                     R.string.drawer_work_tab,
                     get = { it.drawerWorkTab },
                     set = { viewModel.set(Pref.drawerWorkTab, it) },
