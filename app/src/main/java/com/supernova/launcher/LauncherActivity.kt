@@ -3328,14 +3328,16 @@ class LauncherActivity :
     // a row of icons (popupActionIcons); the smaller menus keep their labels.
     private fun newItemPopup(
         forItem: Boolean = false,
-        focusableOnShow: Boolean = false
+        focusableOnShow: Boolean = false,
+        scrollable: Boolean = true
     ): SupernovaPopupMenu {
         val menu = SupernovaPopupMenu(
             this, popupSurface(), Animations.enabled(viewModel.state.value.prefs),
             cardBackground = viewModel.state.value.prefs.popupCardBg,
             style = viewModel.state.value.prefs.popupStyle,
             groupShortcuts = viewModel.state.value.prefs.popupGroupShortcuts,
-            focusableOnShow = focusableOnShow
+            focusableOnShow = focusableOnShow,
+            scrollable = scrollable
         )
         menu.actionIcons = forItem && viewModel.state.value.prefs.popupActionIcons
         // Same dismiss contract PopupMenu had; the armed-drag interplay
@@ -3478,11 +3480,13 @@ class LauncherActivity :
         source: android.widget.PopupWindow? = null,
         windowAnchor: View? = null,
         touchX: Float? = menuTouchX,
-        onSourceDismiss: () -> Unit = {}
+        onSourceDismiss: () -> Unit = {},
+        scrollable: Boolean = true
     ): SupernovaPopupMenu {
         val menu = newItemPopup(
             forItem = true,
-            focusableOnShow = windowAnchor != null
+            focusableOnShow = windowAnchor != null,
+            scrollable = scrollable
         )
         addNotificationRows(menu, app.packageName, app.userSerial)
         val popupPrefs = viewModel.state.value.prefs
@@ -3673,9 +3677,12 @@ class LauncherActivity :
     // under the menu moves when the keyboard goes.
     private fun longPressNewApp(view: View, app: LaunchableApp) {
         drawer.hideKeyboardIfShowing()
+        val searchMenu = ::search.isInitialized && search.isOpen
         // A private space app stays in the drawer: on the home screen it
         // would show while the space is locked.
-        drag.arm(view, DragPayload.DrawerApp(app), draggable = !app.privateSpace) { showDrawerItemMenu(view, app) }
+        drag.arm(view, DragPayload.DrawerApp(app), draggable = !app.privateSpace) {
+            showDrawerItemMenu(view, app, scrollable = !searchMenu)
+        }
     }
 
     private fun longPressNewShortcut(view: View, shortcut: DragPayload.DrawerShortcut) {

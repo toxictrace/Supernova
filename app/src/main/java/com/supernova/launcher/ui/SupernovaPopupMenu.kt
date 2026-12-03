@@ -114,7 +114,8 @@ class SupernovaPopupMenu(
     groupShortcuts: Boolean = false,
     // Search has no drag handoff, so its popup can own Back and outside taps
     // from the moment it appears.
-    focusableOnShow: Boolean = false
+    focusableOnShow: Boolean = false,
+    private val scrollable: Boolean = true
 ) {
 
     // popupActionIcons: addRow's rows go into rows of icons instead. Set
@@ -155,7 +156,7 @@ class SupernovaPopupMenu(
     // and the shadow follows the slab's rounded outline. PILLS has no slab -
     // each row is its own floating pill - so those rows carry their own lift
     // instead, and a shadow here would draw a rectangle behind the gaps.
-    private val scroller = ScrollView(context).apply {
+    private val scroller: ScrollView? = if (scrollable) ScrollView(context).apply {
         isVerticalScrollBarEnabled = false
         if (style != PopupMenuStyle.PILLS) {
             background = content.background
@@ -170,6 +171,13 @@ class SupernovaPopupMenu(
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
+    } else null
+
+    private val menuBody: View = scroller ?: content.also {
+        if (style != PopupMenuStyle.PILLS) {
+            it.clipToOutline = true
+            it.elevation = ELEVATION_DP * density
+        }
     }
 
     // A transparent gutter for the shadow to fall into. The popup window is
@@ -181,7 +189,7 @@ class SupernovaPopupMenu(
         clipChildren = false
         setPadding(context.dp(SHADOW_PAD_DP), context.dp(SHADOW_PAD_DP), context.dp(SHADOW_PAD_DP), context.dp(SHADOW_PAD_DP))
         addView(
-            scroller,
+            menuBody,
             android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
@@ -467,7 +475,11 @@ class SupernovaPopupMenu(
         val root = popup.contentView
         root.measure(
             View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(window.height, View.MeasureSpec.AT_MOST)
+            if (scrollable) {
+                View.MeasureSpec.makeMeasureSpec(window.height, View.MeasureSpec.AT_MOST)
+            } else {
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            }
         )
         // The measurement includes the shadow gutter; the menu people see is
         // what sits inside it.
