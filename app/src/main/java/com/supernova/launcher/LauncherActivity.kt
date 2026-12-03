@@ -1763,11 +1763,8 @@ class LauncherActivity :
             afterLaunch = {},
             dismiss = { hideDrawer() }
         )
-        // The home bar opens the drawer, not the search window: the drawer
-        // arrives with its own field focused and the keyboard up, whatever
-        // the drawer's keyboard setting. The bar's search chip and the
-        // gestures still reach the global overlay.
-        binding.desktopSearchBar.onTap = { openDrawer(forSearch = true) }
+        // Tapping the desktop search bar opens the global search input.
+        binding.desktopSearchBar.onTap = { search.open() }
         binding.desktopSearchBar.prefs = { viewModel.state.value.prefs }
         binding.desktopSearchBar.onLongPress = { anchor -> showSearchBarMenu(anchor) }
     }
