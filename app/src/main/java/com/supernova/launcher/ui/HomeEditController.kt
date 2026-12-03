@@ -248,6 +248,13 @@ class HomeEditController(
 
         // The edit-mode sheet uses the same independent style as the
         // standalone widget picker.
+        val editActionColor = WallpaperStatusIcons.contentColor(activity, prefs)
+        val editActionTint = android.content.res.ColorStateList.valueOf(editActionColor)
+        ov.editWallpaperIcon.imageTintList = editActionTint
+        ov.editWallpaperLabel.setTextColor(editActionColor)
+        ov.editSettingsIcon.imageTintList = editActionTint
+        ov.editSettingsLabel.setTextColor(editActionColor)
+
         val pickerStyle = com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
             .of(com.supernova.launcher.ui.theme.SurfaceId.WIDGET_PICKER)
         val surface = pickerStyle.surface

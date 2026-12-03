@@ -2,13 +2,31 @@ package com.supernova.launcher.ui
 
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Color
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
 
+private const val DARK_TEXT = 0xFF11161D.toInt()
+
 // "Based on wallpaper" icons use the wallpaper's overall primary colour.
 // The HOME surface is composited over it before luminance is measured.
 object WallpaperStatusIcons {
+    fun contentColor(context: Context, prefs: LauncherPrefs): Int {
+        val wallpaperColor = runCatching {
+            WallpaperManager.getInstance(context)
+                .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                ?.primaryColor
+                ?.toArgb()
+        }.getOrNull() ?: return context.getColor(com.supernova.launcher.R.color.onWallpaper)
+
+        val homeBackground = Styles.resolve(context, prefs).of(SurfaceId.HOME).surface
+        return contentColorForColor(wallpaperColor, homeBackground)
+    }
+
+    fun contentColorForColor(wallpaperColor: Int, homeBackground: Int): Int =
+        if (darkIconsForColor(wallpaperColor, homeBackground)) DARK_TEXT else Color.WHITE
+
     fun darkIcons(context: Context, prefs: LauncherPrefs): Boolean? {
         val wallpaperColor = runCatching {
             WallpaperManager.getInstance(context)
