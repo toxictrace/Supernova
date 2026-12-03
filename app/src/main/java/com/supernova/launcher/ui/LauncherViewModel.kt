@@ -897,11 +897,17 @@ class LauncherViewModel(
     fun applyFolderChecklist(folderId: String, added: List<LaunchableApp>, removedIds: Set<String>) =
         persist { repository.applyFolderChecklist(folderId, added, removedIds) }
 
-    fun removeItem(itemId: String) = persist { repository.removeItem(itemId) }
+    fun removeItem(itemId: String) {
+        val compactDockRanks = state.value.prefs.dockSpreadIcons
+        persist { repository.removeItem(itemId, compactDockRanks) }
+    }
 
     fun removeItemWithCompletion(itemId: String, onRemoved: () -> Unit) {
         viewModelScope.launch {
-            com.supernova.launcher.runLogged("remove item from workspace") { repository.removeItem(itemId) }
+            val compactDockRanks = state.value.prefs.dockSpreadIcons
+            com.supernova.launcher.runLogged("remove item from workspace") {
+                repository.removeItem(itemId, compactDockRanks)
+            }
                 .onSuccess { onRemoved() }
         }
     }

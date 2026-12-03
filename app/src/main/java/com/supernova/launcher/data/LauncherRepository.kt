@@ -433,8 +433,8 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    suspend fun removeItem(itemId: String) {
-        mutate { current -> ItemRemoval.removed(current, itemId) }
+    suspend fun removeItem(itemId: String, compactDockRanks: Boolean = false) {
+        mutate { current -> ItemRemoval.removed(current, itemId, compactDockRanks) }
     }
 
     // Undo for a removal: re-adds the captured items verbatim. The first
