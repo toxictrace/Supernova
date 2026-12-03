@@ -10,7 +10,7 @@ import com.supernova.launcher.ui.theme.SurfaceId
 private const val DARK_TEXT = 0xFF11161D.toInt()
 
 // "Based on wallpaper" icons use the wallpaper's overall primary colour.
-// The HOME surface is composited over it before luminance is measured.
+// The active surface is composited over it before luminance is measured.
 object WallpaperStatusIcons {
     fun contentColor(context: Context, prefs: LauncherPrefs): Int {
         val wallpaperColor = runCatching {
@@ -27,7 +27,11 @@ object WallpaperStatusIcons {
     fun contentColorForColor(wallpaperColor: Int, homeBackground: Int): Int =
         if (darkIconsForColor(wallpaperColor, homeBackground)) DARK_TEXT else Color.WHITE
 
-    fun darkIcons(context: Context, prefs: LauncherPrefs): Boolean? {
+    fun darkIcons(
+        context: Context,
+        prefs: LauncherPrefs,
+        surfaceId: SurfaceId = SurfaceId.HOME
+    ): Boolean? {
         val wallpaperColor = runCatching {
             WallpaperManager.getInstance(context)
                 .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
@@ -35,8 +39,8 @@ object WallpaperStatusIcons {
                 ?.toArgb()
         }.getOrNull() ?: return null
 
-        val homeBackground = Styles.resolve(context, prefs).of(SurfaceId.HOME).surface
-        return darkIconsForColor(wallpaperColor, homeBackground)
+        val surfaceBackground = Styles.resolve(context, prefs).of(surfaceId).surface
+        return darkIconsForColor(wallpaperColor, surfaceBackground)
     }
 
     // Pure Kotlin implementation keeps colour calculations testable on the JVM.
