@@ -34,9 +34,18 @@ object SystemBarIcons {
         NavBarButtons.DARK -> StatusBarIcons.DARK
     }
 
-    fun lightStatusBar(context: Context, prefs: LauncherPrefs): Boolean =
+    fun lightStatusBar(
+        context: Context,
+        prefs: LauncherPrefs,
+        drawerOpen: Boolean = false
+    ): Boolean =
         lightBar(prefs.darkStatusIcons, isNight(context), prefs.transparentStatus) {
-            WallpaperStatusIcons.darkIcons(context, prefs)
+            val surface = if (drawerOpen) {
+                com.supernova.launcher.ui.theme.SurfaceId.DRAWER
+            } else {
+                com.supernova.launcher.ui.theme.SurfaceId.HOME
+            }
+            WallpaperStatusIcons.darkIcons(context, prefs, surface)
         }
 
     fun lightNavBar(context: Context, prefs: LauncherPrefs): Boolean =
