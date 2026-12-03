@@ -151,6 +151,14 @@ class LauncherViewModel(
     // need more than their own key written keep a function of their own.
     fun <T : Any> set(spec: PrefSpec<T>, value: T) = persist { preferences.set(spec, value) }
 
+    fun setDockCount(value: Int) {
+        val compactDockRanks = state.value.prefs.dockSpreadIcons
+        persist {
+            preferences.set(Pref.dockCount, value)
+            if (compactDockRanks) repository.compactDockRanks()
+        }
+    }
+
     // A caller that must sequence an external operation after persistence can await this write.
     suspend fun <T : Any> setAndWait(spec: PrefSpec<T>, value: T) {
         preferences.set(spec, value)

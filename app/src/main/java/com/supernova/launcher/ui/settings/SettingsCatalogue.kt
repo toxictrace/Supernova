@@ -659,7 +659,7 @@ object SettingsCatalogue {
                     min = 3, max = com.supernova.launcher.data.GridLimits.DOCK,
                     bigGridMax = com.supernova.launcher.data.GridLimits.DOCK_BIG,
                     get = { it.dockCount },
-                    set = { viewModel.set(Pref.dockCount, it) },
+                    set = { viewModel.setDockCount(it) },
                     display = { it.toString() },
                     preview = { p, v -> p.copy(dockCount = v) }
                 ).waitsOn(R.string.dock_enabled, dockOff),

@@ -437,6 +437,10 @@ class LauncherRepository(private val context: Context) {
         mutate { current -> ItemRemoval.removed(current, itemId, compactDockRanks) }
     }
 
+    suspend fun compactDockRanks() {
+        mutate { current -> ItemRemoval.compactDockRanks(current) }
+    }
+
     // Undo for a removal: re-adds the captured items verbatim. The first
     // workspace item goes back to its original cell when free, else the
     // nearest free cell; folder members re-attach by their kept folderId.

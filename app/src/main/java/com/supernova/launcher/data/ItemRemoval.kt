@@ -20,12 +20,19 @@ object ItemRemoval {
         }
         if (!compactDockRanks || removedItem?.container != ContainerType.DOCK) return afterFolder
 
-        val dockRanks = afterFolder.items
+        return compactDockRanks(afterFolder)
+    }
+
+    fun compactDockRanks(current: LauncherModel): LauncherModel {
+        val dockRanks = current.items
             .filter { it.container == ContainerType.DOCK }
             .sortedBy { it.rank }
             .mapIndexed { rank, item -> item.id to rank }
             .toMap()
-        return afterFolder.copy(items = afterFolder.items.map { item ->
+        if (current.items.none { item ->
+                item.container == ContainerType.DOCK && dockRanks[item.id] != item.rank
+            }) return current
+        return current.copy(items = current.items.map { item ->
             dockRanks[item.id]?.let { rank -> item.copy(rank = rank) } ?: item
         })
     }
