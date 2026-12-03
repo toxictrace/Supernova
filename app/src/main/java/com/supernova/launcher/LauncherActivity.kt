@@ -2471,7 +2471,7 @@ class LauncherActivity :
         val content = if (shared != null) {
             shared.dock - 2 * dp(prefs.dockPaddingH)
         } else {
-            val window = landscapeChromeWidthPx().takeIf { it > 0 }
+            val window = landscapeChromeWidthPx().takeIf { it > 0 && !prefs.dockSpreadIcons }
                 ?.let { stackedDockWidthPx(prefs, it) + systemInsets.left + systemInsets.right }
                 ?: resources.displayMetrics.widthPixels
             window - sideMargins
@@ -2572,7 +2572,7 @@ class LauncherActivity :
             prefs.dockOverlay, prefs.showScrims,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
-            prefs.dockPaddingH, prefs.dockPaddingV,
+            prefs.dockPaddingH, prefs.dockPaddingV, prefs.dockSpreadIcons,
             prefs.dockBgBehindNav, prefs.dockBgPadding,
             // What a landscape dock's width is worked out from.
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
@@ -2683,13 +2683,10 @@ class LauncherActivity :
         val dockSideMargin = dockSideMarginPx(prefs, dockBehindNav || dockFullBleed)
         dockParams.leftMargin = if (dockBehindNav) 0 else dockSideMargin + systemInsets.left
         dockParams.rightMargin = if (dockBehindNav) 0 else dockSideMargin + systemInsets.right
-        // Landscape: the slots share the bar's width by weight, so a bar that
-        // spans a window twice as wide leaves the same icons stranded a
-        // half-screen apart. Cap the bar near its portrait width and centre
-        // it, so the dock reads as one row rather than a scattered line. The
-        // edge-to-edge background styles are the exception - a slab that
-        // stops short of the edges is not the thing they are asking for.
-        val dockCap = landscapeChromeWidthPx()
+        // Keep the dock compact in landscape unless equal icon distribution is enabled.
+        // The search bar keeps its own width cap in either mode.
+        val dockCap = if (prefs.dockSpreadIcons) 0 else landscapeChromeWidthPx()
+        val barCap = landscapeChromeWidthPx()
         if (shared != null) {
             dockParams.width = shared.dock
             // The bar's 16dp, mirrored at the other edge.
@@ -2712,18 +2709,17 @@ class LauncherActivity :
         barParams.topMargin = topBar?.barTop ?: 0
         barParams.leftMargin = dp(16) + systemInsets.left
         barParams.rightMargin = dp(16) + systemInsets.right
-        // Same landscape cap the dock takes: a search field running the full
-        // width of a landscape window is a very long, very empty box.
+        // Keep the search field capped in landscape, even when the dock spreads its icons.
         // Side by side it takes what the dock leaves of the row, at the start.
         val barWidth = when {
             shared != null -> shared.bar
-            dockCap > 0 -> dockCap
+            barCap > 0 -> barCap
             else -> ViewGroup.LayoutParams.MATCH_PARENT
         }
         val barEdge = if (topBar != null) Gravity.TOP else Gravity.BOTTOM
         val barGravity = when {
             shared != null -> barEdge or Gravity.START
-            dockCap > 0 -> barEdge or Gravity.CENTER_HORIZONTAL
+            barCap > 0 -> barEdge or Gravity.CENTER_HORIZONTAL
             else -> barEdge
         }
         barParams.width = barWidth
