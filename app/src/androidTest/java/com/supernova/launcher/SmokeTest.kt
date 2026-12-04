@@ -55,8 +55,7 @@ class SmokeTest {
         // Started while already in front, the launcher takes this as the
         // home button pressed again, which may be set to open the drawer.
         if (device.hasObject(By.res(appId, "drawerSheet"))) {
-            device.pressBack()
-            assertTrue("the drawer didn't close", gone("drawerSheet"))
+            closeDrawerUsingBack(runBlocking { context.appGraph.preferences.snapshot().drawerAutoKeyboard })
         }
     }
 
@@ -77,8 +76,7 @@ class SmokeTest {
         assertTrue("the drawer didn't open", shows("drawerSheet"))
 
         device.waitForIdle()
-        device.pressBack()
-        assertTrue("the drawer didn't close", gone("drawerSheet"))
+        closeDrawerUsingBack(prefs.drawerAutoKeyboard)
     }
 
     @Test
@@ -101,6 +99,13 @@ class SmokeTest {
 
         assertEquals(prefs, payload.prefs)
         assertEquals(model, payload.model)
+    }
+
+    private fun closeDrawerUsingBack(autoKeyboard: Boolean) {
+        device.pressBack()
+        if (gone("drawerSheet")) return
+        if (autoKeyboard) device.pressBack()
+        assertTrue("the drawer didn't close", gone("drawerSheet"))
     }
 
     private fun shows(viewId: String): Boolean =
