@@ -352,10 +352,11 @@ class DrawerController(
         body.translationX = 0f
         scroller.alpha = 0f
         bubble.alpha = 0f
-        val bitmap = android.graphics.Bitmap.createBitmap(
-            body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
-        )
-        body.draw(android.graphics.Canvas(bitmap))
+        val bitmap = com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.bitmap_capture") {
+            android.graphics.Bitmap.createBitmap(
+                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+            ).also { body.draw(android.graphics.Canvas(it)) }
+        }
         scroller.alpha = scrollerAlpha
         bubble.alpha = bubbleAlpha
         body.translationX = offset
@@ -390,32 +391,33 @@ class DrawerController(
         PageTransformers.resetTransforms(body)
         try {
             selectedTab = tab
-            submit(replace = true)
+            com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.submit_incoming") { submit(replace = true) }
             val query = binding.drawerSearch.text?.toString().orEmpty()
             if (query.isNotEmpty()) {
-                adapter.filter(query)
-                syncPages()
+                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.filter_incoming") { adapter.filter(query) }
+                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.sync_incoming") { syncPages() }
             }
             recycler.scrollToPosition(0)
             recycler.itemAnimator?.endAnimations()
-            layoutDrawerBodyNow()
-
+            com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.layout_incoming") { layoutDrawerBodyNow() }
             scroller.alpha = 0f
             bubble.alpha = 0f
-            result = android.graphics.Bitmap.createBitmap(
-                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
-            ).also { body.draw(android.graphics.Canvas(it)) }
+            result = com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.bitmap_draw") {
+                android.graphics.Bitmap.createBitmap(
+                    body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+                ).also { body.draw(android.graphics.Canvas(it)) }
+            }
         } finally {
             selectedTab = previousTab
-            submit(replace = true)
+            com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.submit_restore") { submit(replace = true) }
             val restoreQuery = binding.drawerSearch.text?.toString().orEmpty()
             if (restoreQuery.isNotEmpty()) {
-                adapter.filter(restoreQuery)
-                syncPages()
+                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.filter_restore") { adapter.filter(restoreQuery) }
+                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.sync_restore") { syncPages() }
             }
             recycler.layoutManager?.onRestoreInstanceState(previousState)
             recycler.itemAnimator?.endAnimations()
-            layoutDrawerBodyNow()
+            com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.layout_restore") { layoutDrawerBodyNow() }
             scroller.alpha = scrollerAlpha
             bubble.alpha = bubbleAlpha
             cover?.visibility = coverVisibility
@@ -2357,39 +2359,40 @@ class DrawerController(
         // FOLDER-type groups render on the All (or Personal) list and in the
         // tabs that hold them (TabFolders); a tab that takes its apps out of
         // the main list takes its folders too.
-        val shownFolders = when (tab) {
-            null -> viewModel.drawerFoldersFor(null)
-            is DrawerGroup -> viewModel.drawerFoldersFor(storedTab(tab))
-            else -> emptyList()
-        }
-        val folders = shownFolders.mapNotNull { group ->
-            val members = viewModel.drawerFolderApps(group)
-            // Shown while it has an app, or a folder inside it that has one.
-            if (!viewModel.drawerFolderHasContent(group)) {
-                null
-            } else {
-                AppDrawerAdapter.FolderEntry(
-                    group, buildFolderIcon(group, members, ::onLateIcons.takeUnless { lateRebuild }), members
-                )
+        val shownFolders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_lookup") {
+            when (tab) {
+                null -> viewModel.drawerFoldersFor(null)
+                is DrawerGroup -> viewModel.drawerFoldersFor(storedTab(tab))
+                else -> emptyList()
             }
         }
+        val folders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_build") {
+            shownFolders.mapNotNull { group ->
+                val members = viewModel.drawerFolderApps(group)
+                if (!viewModel.drawerFolderHasContent(group)) null else {
+                    AppDrawerAdapter.FolderEntry(
+                        group, buildFolderIcon(group, members, ::onLateIcons.takeUnless { lateRebuild }), members
+                    )
+                }
+            }
+        }
+        com.supernova.launcher.PerformanceLogger.mark("drawer.submit.folder_count", "count=${folders.size}")
         // On the main list a folder's apps leave the flat list and live inside
         // it, unless it keeps its apps in the main list too - also while a tab
         // holds the folder. A tab lists exactly the apps it holds.
-        val excluded = if (tab == null) {
-            viewModel.drawerFolderGroups()
-                .filter { viewModel.leavesMainList(it) }
-                .flatMapTo(mutableSetOf()) { it.members } - peekedHiddenKeys()
-        } else {
-            emptySet()
+        val excluded = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.excluded_apps") {
+            if (tab == null) {
+                viewModel.drawerFolderGroups().filter { viewModel.leavesMainList(it) }
+                    .flatMapTo(mutableSetOf()) { it.members } - peekedHiddenKeys()
+            } else emptySet()
         }
-        val apps = if (excluded.isEmpty()) {
-            appsForTab(tab)
-        } else {
-            appsForTab(tab).filterNot {
+        val apps = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.app_selection") {
+            val tabApps = appsForTab(tab)
+            if (excluded.isEmpty()) tabApps else tabApps.filterNot {
                 "${it.userSerial}/${it.packageName}/${it.className}" in excluded
             }
         }
+        com.supernova.launcher.PerformanceLogger.mark("drawer.submit.app_count", "count=${apps.size}; excluded=${excluded.size}")
         adapter.emptyState = (tab as? DrawerGroup)?.let { group ->
             AppDrawerAdapter.EmptyState(
                 binding.root.context.getString(R.string.drawer_tab_empty),
@@ -2404,14 +2407,15 @@ class DrawerController(
             if (section) privateSection.root else null,
             if (section) viewModel.privateApps() else emptyList()
         )
-        adapter.submit(apps, folders, prefs.drawerFoldersFirst, listOrder(prefs), replace)
+        com.supernova.launcher.PerformanceLogger.measure("drawer.submit.adapter") {
+            adapter.submit(apps, folders, prefs.drawerFoldersFirst, listOrder(prefs), replace)
+        }
         revealPrivateSectionIfDue()
-        // The first apps make a tile measurable.
         if (adapter.tileHeightPx == 0) refreshGridRows(prefs)
         updatePrivateBar()
         updateWorkViews()
-        syncPages()
-        updateFrequentRow()
+        com.supernova.launcher.PerformanceLogger.measure("drawer.submit.sync_pages") { syncPages() }
+        com.supernova.launcher.PerformanceLogger.measure("drawer.submit.frequent_row") { updateFrequentRow() }
     }
 
     private fun listOrder(prefs: LauncherPrefs): AppDrawerAdapter.Order =

@@ -516,17 +516,23 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // Everything but a widget resize frame. It outlives the rebind - a
             // committed resize is one - and a drag on it isn't cut off; the
             // host re-anchors it once the page is built (onPageBound).
-            for (i in canvas.childCount - 1 downTo 0) {
-                if (canvas.getChildAt(i) !is WidgetResizeFrame) canvas.removeViewAt(i)
+            com.supernova.launcher.PerformanceLogger.measure("workspace.page.clear_children") {
+                for (i in canvas.childCount - 1 downTo 0) {
+                    if (canvas.getChildAt(i) !is WidgetResizeFrame) canvas.removeViewAt(i)
+                }
             }
             val boundWidgets = mutableListOf<Pair<LauncherItem, View>>()
-
-            // As fitted to the grid in use: after a grid change, an item that
-            // no longer lines up shows on a free cell (WorkspaceGeometry.fitted).
-            val pageItems = WorkspaceGeometry.fitted(state.model, cols, rows).items
-                .filter { it.container == ContainerType.WORKSPACE && it.page == page }
-            pageItems.forEach { item ->
-                val child = host.viewForItem(item)
+            val pageItems = com.supernova.launcher.PerformanceLogger.measure("workspace.page.collect_items") {
+                WorkspaceGeometry.fitted(state.model, cols, rows).items
+                    .filter { it.container == ContainerType.WORKSPACE && it.page == page }
+            }
+            val widgetCount = pageItems.count { it.itemType == ItemType.WIDGET }
+            com.supernova.launcher.PerformanceLogger.mark("workspace.page.item_counts", "page=$page; items=${pageItems.size}; widgets=$widgetCount; icons=${pageItems.size - widgetCount}")
+            com.supernova.launcher.PerformanceLogger.measure("workspace.page.bind_children") {
+                pageItems.forEach { item ->
+                val child = com.supernova.launcher.PerformanceLogger.measure(if (item.itemType == ItemType.WIDGET) "workspace.page.widget_view_create" else "workspace.page.icon_view_create") {
+                    host.viewForItem(item)
+                }
                 if (child.parent != null) {
                     (child.parent as? ViewGroup)?.removeView(child)
                 }
@@ -557,18 +563,20 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                         val rect = WorkspaceGeometry.itemRect(item, cols, rows)
                         val spanX = (rect.right - rect.left).coerceIn(MIN_WIDGET_SPAN, cols.toFloat())
                         val spanY = (rect.bottom - rect.top).coerceIn(MIN_WIDGET_SPAN, rows.toFloat())
-                        canvas.addView(
-                            child,
-                            WorkspaceCanvas.WidgetParams(
-                                0, 0, 1, 1, cols, rows,
-                                ((item.widgetPadding ?: state.prefs.widgetPadding) * density).toInt()
-                            ).apply {
-                                this.cellX = rect.left.coerceIn(0f, cols - MIN_WIDGET_SPAN)
-                                this.cellY = rect.top.coerceIn(0f, rows - MIN_WIDGET_SPAN)
-                                this.spanX = spanX
-                                this.spanY = spanY
-                            }
-                        )
+                        com.supernova.launcher.PerformanceLogger.measure("workspace.page.widget_add") {
+                            canvas.addView(
+                                child,
+                                WorkspaceCanvas.WidgetParams(
+                                    0, 0, 1, 1, cols, rows,
+                                    ((item.widgetPadding ?: state.prefs.widgetPadding) * density).toInt()
+                                ).apply {
+                                    this.cellX = rect.left.coerceIn(0f, cols - MIN_WIDGET_SPAN)
+                                    this.cellY = rect.top.coerceIn(0f, rows - MIN_WIDGET_SPAN)
+                                    this.spanX = spanX
+                                    this.spanY = spanY
+                                }
+                            )
+                        }
                         child.doOnLayout { host.reportWidgetSize(item, child) }
                         boundWidgets += item to child
                     }
@@ -581,8 +589,11 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                         val centerX = item.workspaceX ?: ((item.cellX + span / 2f) / max(1, cols))
                         val centerY = item.workspaceY ?: ((item.cellY + span / 2f) / max(1, rows))
                         val fit = child.getTag(R.id.tag_icon_fit) as? WorkspaceCanvas.IconFit
-                        canvas.addView(child, WorkspaceCanvas.IconParams(centerX, centerY, cols, rows, fit, span))
+                        com.supernova.launcher.PerformanceLogger.measure("workspace.page.icon_add") {
+                            canvas.addView(child, WorkspaceCanvas.IconParams(centerX, centerY, cols, rows, fit, span))
+                        }
                     }
+                }
                 }
             }
             widgets = boundWidgets
@@ -626,7 +637,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // Drops arrive through the activity's drag layer, which finds the
             // page under the finger itself; the page tags itself so it can.
             canvas.setTag(R.id.tag_page, page)
-            host.onPageBound(canvas)
+            com.supernova.launcher.PerformanceLogger.measure("workspace.page.on_page_bound") { host.onPageBound(canvas) }
         }
     }
 
