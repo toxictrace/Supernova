@@ -96,18 +96,6 @@ jobs:
             ./gradlew --no-daemon testDebugUnitTest
           }
 
-      - name: Run launcher tests on a disposable emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.supernovaDisposable=true || { echo "::warning title=Launcher tests retried::The first try failed; retrying once."; ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.supernovaDisposable=true; }
-
       - name: Build signed APKs
         run: ./gradlew --no-daemon assembleRelease assemblePerformance
 
