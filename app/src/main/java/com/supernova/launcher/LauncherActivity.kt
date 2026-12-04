@@ -4615,7 +4615,7 @@ class LauncherActivity :
                 }
                 addMoveToDrawerRow(menu, folder) { popup?.dismiss() }
                 drag.activeItemPopup = menu
-                menu.show(button)
+                menu.show(button, windowAnchor = anchor.rootView)
                 menu.makeModal()
                 memberMenu = menu
             },
