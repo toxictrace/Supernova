@@ -1022,12 +1022,8 @@ class LauncherRepository(private val context: Context) {
         }.map { it.id }.toSet()
 
         val kept = migrated.items.filterNot { it.id in missing }
-        val emptyFolders = kept.filter { folder ->
-            folder.itemType == ItemType.FOLDER && kept.none { it.folderId == folder.id }
-        }.map { it.id }.toSet()
-
         val validated = RestoredWidgets.withStaleCleared(
-            migrated.copy(items = kept.filterNot { it.id in emptyFolders }),
+            migrated.copy(items = NestedFolders.withEmptyFoldersRemoved(kept)),
             widgetBound
         )
         val restoredPrefs = if (widgetBound(payload.prefs.searchBarWidgetId, payload.prefs.searchBarWidgetProvider)) {
