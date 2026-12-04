@@ -1,6 +1,8 @@
 package com.supernova.launcher.ui
 
 import android.content.Context
+import com.supernova.launcher.PerformanceLogger
+import com.supernova.launcher.R
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -61,34 +63,47 @@ class EdgeFadeRecyclerView @JvmOverloads constructor(
     }
 
     override fun draw(canvas: Canvas) {
-        val top = fadeTop * strength(hiddenAbove(), fadeTop)
-        val bottom = fadeBottom * strength(hiddenBelow(), fadeBottom)
+        val prefix = if (id == R.id.drawerSearchResults) {
+            "drawer.search_results"
+        } else {
+            "drawer.recycler"
+        }
+        val edges = PerformanceLogger.measure("$prefix.edge_state") {
+            fadeTop * strength(hiddenAbove(), fadeTop) to
+                fadeBottom * strength(hiddenBelow(), fadeBottom)
+        }
+        val top = edges.first
+        val bottom = edges.second
         if (top < 1f && bottom < 1f) {
-            super.draw(canvas)
+            PerformanceLogger.measure("$prefix.content_draw") { super.draw(canvas) }
             return
         }
         val w = width.toFloat()
         val h = height.toFloat()
-        val layer = canvas.saveLayer(0f, 0f, w, h, null)
-        super.draw(canvas)
-        if (top >= 1f) {
-            // Clear at the edge, whole a fade's length in.
-            matrix.setScale(1f, top)
-            gradient.setLocalMatrix(matrix)
-            // Set again after each matrix, as View's own fading edges do:
-            // the paint picks the shader's new state up here.
-            paint.shader = gradient
-            canvas.drawRect(0f, 0f, w, top, paint)
+        val layer = PerformanceLogger.measure("$prefix.layer_save") {
+            canvas.saveLayer(0f, 0f, w, h, null)
         }
-        if (bottom >= 1f) {
-            // The same, upside down from the bottom edge.
-            matrix.setScale(1f, -bottom)
-            matrix.postTranslate(0f, h)
-            gradient.setLocalMatrix(matrix)
-            paint.shader = gradient
-            canvas.drawRect(0f, h - bottom, w, h, paint)
+        PerformanceLogger.measure("$prefix.content_draw") { super.draw(canvas) }
+        PerformanceLogger.measure("$prefix.mask_draw") {
+            if (top >= 1f) {
+                // Clear at the edge, whole a fade's length in.
+                matrix.setScale(1f, top)
+                gradient.setLocalMatrix(matrix)
+                // Set again after each matrix, as View's own fading edges do:
+                // the paint picks the shader's new state up here.
+                paint.shader = gradient
+                canvas.drawRect(0f, 0f, w, top, paint)
+            }
+            if (bottom >= 1f) {
+                // The same, upside down from the bottom edge.
+                matrix.setScale(1f, -bottom)
+                matrix.postTranslate(0f, h)
+                gradient.setLocalMatrix(matrix)
+                paint.shader = gradient
+                canvas.drawRect(0f, h - bottom, w, h, paint)
+            }
         }
-        canvas.restoreToCount(layer)
+        PerformanceLogger.measure("$prefix.layer_restore") { canvas.restoreToCount(layer) }
     }
 
     // How much of the list is out of sight past the top: the first item's
