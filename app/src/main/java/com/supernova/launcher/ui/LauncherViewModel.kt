@@ -1001,7 +1001,35 @@ class LauncherViewModel(
 
     fun setDesktopPadding(horizontal: Int, vertical: Int) = persist { preferences.setDesktopPadding(horizontal, vertical) }
 
-    fun setSearchBarWidget(id: Int, provider: String) = persist { preferences.setSearchBarWidget(id, provider) }
+    private val searchBarWidgetCommitIds = mutableSetOf<Int>()
+
+    internal fun isSearchBarWidgetCommittedHere(id: Int): Boolean = id in searchBarWidgetCommitIds
+
+    fun setSearchBarWidget(id: Int, provider: String, expectedId: Int? = null) {
+        if (id != 0) searchBarWidgetCommitIds += id
+        viewModelScope.launch {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val context = getApplication<Application>()
+                val host = com.supernova.launcher.widget.SupernovaWidgetHost(
+                    context, com.supernova.launcher.widget.SupernovaWidgetHost.HOST_ID
+                )
+                val saved = com.supernova.launcher.runLogged("save search bar widget") {
+                    preferences.setSearchBarWidget(id, provider, expectedId)
+                }
+                val unused = saved.getOrElse { id }
+                if (unused != 0 && (saved.isFailure || unused != id)) {
+                    com.supernova.launcher.runLogged("release search bar widget") {
+                        host.deleteAppWidgetId(unused)
+                    }
+                }
+                if (saved.isFailure) {
+                    android.widget.Toast.makeText(
+                        context, R.string.widget_bind_failed, android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
 
     // Rewrites one context's slice of the labelConfig document. The transform
     // sees the stored override (values kept while switched off); an all-null
