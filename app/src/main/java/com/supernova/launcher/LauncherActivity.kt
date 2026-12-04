@@ -689,6 +689,8 @@ class LauncherActivity :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PerformanceLogger.mark("launcher.onCreate.begin", "saved_state=${savedInstanceState != null}")
+        PerformanceLogger.attachWindow(window)
         liveLaunchers.removeAll { it.get() == null }
         liveLaunchers += java.lang.ref.WeakReference(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
@@ -994,6 +996,7 @@ class LauncherActivity :
         }
 
     override fun onDestroy() {
+        PerformanceLogger.detachWindow()
         liveLaunchers.removeAll { it.get() == null || it.get() === this }
         // A recreate (a theme flip, an accent change) can come with the feed
         // showing; its media and calendar listeners are registered with the
@@ -1083,12 +1086,14 @@ class LauncherActivity :
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
+        PerformanceLogger.mark("launcher.onStop")
         if (::googleDiscover.isInitialized) googleDiscover.onStop()
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
+        PerformanceLogger.mark("launcher.onResume")
         if (::googleDiscover.isInitialized) googleDiscover.onResume()
         // Cleared after onNewIntent, which runs first on the way back in.
         startedSinceResume = false
@@ -1155,10 +1160,23 @@ class LauncherActivity :
 
     override fun onPostResume() {
         super.onPostResume()
-        Log.i("Supernova", "startup_ms=${SystemClock.elapsedRealtime() - launchStartMs}")
+        val startupMs = SystemClock.elapsedRealtime() - launchStartMs
+        PerformanceLogger.mark("launcher.onPostResume", "startup_ms=$startupMs")
+        Log.i("Supernova", "startup_ms=$startupMs")
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        return if (ev.actionMasked == MotionEvent.ACTION_DOWN ||
+            ev.actionMasked == MotionEvent.ACTION_UP ||
+            ev.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            PerformanceLogger.measure("input.dispatch") { dispatchTouchEventMeasured(ev) }
+        } else {
+            dispatchTouchEventMeasured(ev)
+        }
+    }
+
+    private fun dispatchTouchEventMeasured(ev: MotionEvent): Boolean {
         // Ahead of every route below: it has to see each stream's lift.
         if (::binding.isInitialized) pageSwipeGuard.onTouch(ev)
         // A press on the home screen: a home press after it is the user's
@@ -2073,6 +2091,7 @@ class LauncherActivity :
                     }
                     if (!reportedFullyDrawn) {
                         reportedFullyDrawn = true
+                        PerformanceLogger.mark("launcher.fully_drawn")
                         runCatching { reportFullyDrawn() }
                     }
                     drawer.onState(state)
@@ -2269,6 +2288,10 @@ class LauncherActivity :
     }
 
     private fun renderDock(state: LauncherUiState, force: Boolean = false, slide: Int = 0) {
+        PerformanceLogger.measure("dock.render") { renderDockMeasured(state, force, slide) }
+    }
+
+    private fun renderDockMeasured(state: LauncherUiState, force: Boolean, slide: Int) {
         val key = dockSignature(state)
         if (!force && renderedDock == key) return
         renderedDock = key

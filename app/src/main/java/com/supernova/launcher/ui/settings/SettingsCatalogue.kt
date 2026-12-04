@@ -75,6 +75,7 @@ object SettingsCatalogue {
         val resetHiddenLabels: () -> Unit = {},
         val clearIconCache: () -> Unit = {},
         val exportIcons: () -> Unit = {},
+        val exportPerformanceLog: () -> Unit = {},
         val managePermission: (LabsPermission) -> Unit = {},
         val pickDesktopGrid: () -> Unit = {},
         val editThemeSchedule: () -> Unit = {},
@@ -2042,7 +2043,7 @@ object SettingsCatalogue {
         // Labs: switches for unusual setups and icon theme makers.
         SettingsSection(
             R.string.labs,
-            listOf(
+            listOfNotNull(
                 SettingItem.Toggle(
                     R.string.labs_show_component,
                     get = { it.labsShowComponent },
@@ -2068,6 +2069,12 @@ object SettingsCatalogue {
                     onClick = actions.exportIcons,
                     look = SettingItem.RowLook(end = 0)
                 ).describedBy(R.string.labs_export_icons_summary),
+                if (com.supernova.launcher.BuildConfig.PERFORMANCE_DIAGNOSTICS) SettingItem.Row(
+                    R.string.performance_log_save,
+                    subtitle = { context.getString(R.string.performance_log_save_summary) },
+                    onClick = actions.exportPerformanceLog,
+                    look = SettingItem.RowLook(end = 0)
+                ).describedBy(R.string.performance_log_save_summary) else null,
                 SettingItem.Row(
                     R.string.labs_clear_icon_cache,
                     subtitle = { context.getString(R.string.labs_clear_icon_cache_summary) },

@@ -83,6 +83,10 @@ object MainStallWatch {
             append(", ").append(sinceStart).append(" ms after the process started. Main thread at 1 s:\n")
             stack.take(FRAMES).forEach { append("    at ").append(it).append("\n") }
         }
+        PerformanceLogger.recordDuration(
+            "main_thread.stall", leastMs * 1_000_000L,
+            "maximum_ms=$mostMs; since_process_start_ms=$sinceStart; still_frozen=$stillFrozen"
+        )
         Diagnostics.note("main thread froze", detail)
     }
 }

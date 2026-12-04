@@ -232,6 +232,23 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     // Labs' Export icons: the zip goes wherever the picker says.
+    private val performanceLogLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.use {
+                        PerformanceLogger.writeTo(it, this@SettingsActivity)
+                    } ?: error("Unable to open output stream")
+                }
+            }.onSuccess {
+                Toast.makeText(this@SettingsActivity, R.string.performance_log_saved, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(this@SettingsActivity, getString(R.string.performance_log_failed, it.message ?: "unknown"), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private val exportIconsLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
@@ -528,6 +545,7 @@ class SettingsActivity : AppCompatActivity() {
             resetCustomIcons = ::confirmResetCustomIcons,
             resetHiddenLabels = ::confirmResetHiddenLabels,
             exportIcons = { exportIconsLauncher.launch("supernova-icons.zip") },
+            exportPerformanceLog = { performanceLogLauncher.launch(PerformanceLogger.suggestedFileName()) },
             managePermission = ::manageLabsPermission,
             clearIconCache = {
                 viewModel.clearIconCache()

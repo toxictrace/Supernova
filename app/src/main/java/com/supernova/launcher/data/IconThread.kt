@@ -3,38 +3,60 @@ package com.supernova.launcher.data
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import com.supernova.launcher.PerformanceLogger
 import com.supernova.launcher.runLogged
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
-// Renders icons a bind found missing from the cache, off the main thread, and
-// hands each over on the main thread (#277). One thread: renders serialize on
-// the catalog's render lock anyway, and requests land in the order asked.
+// Renders icons away from the main thread and records queue and render timings in performance builds.
 object IconThread {
-
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val queued = AtomicInteger()
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "icon-render").apply { isDaemon = true }
     }
 
-    // Several icons (a folder's preview, a row) rendered into the cache, then
-    // one call on the main thread - only if any rendered, so a caller that
-    // rebuilds on it can't loop on an icon that never renders.
     fun renderAll(catalog: AppCatalog, icons: List<Pair<LaunchableApp, AppOverride?>>, onReady: () -> Unit) =
         renderAll(icons.map { (app, edit) -> { catalog.iconFor(app, edit) } }, onReady)
 
-    // The same for any renders: each puts its icon in the cache.
     fun renderAll(renders: List<() -> Drawable?>, onReady: () -> Unit) {
         if (renders.isEmpty()) return
+        val queuedAt = SystemClock.elapsedRealtimeNanos()
+        val queueSize = queued.incrementAndGet()
         executor.execute {
-            val rendered = renders.count { render -> runLogged("render icon") { render() }.getOrNull() != null }
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            val queueWait = startedAt - queuedAt
+            var rendered = 0
+            try {
+                rendered = renders.count { render -> runLogged("render icon") { render() }.getOrNull() != null }
+            } finally {
+                queued.decrementAndGet()
+            }
+            PerformanceLogger.recordDuration(
+                "icons.batch", SystemClock.elapsedRealtimeNanos() - startedAt,
+                "requested=${renders.size}; rendered=$rendered; queue_wait_ms=${queueWait / 1_000_000.0}; queue_depth=$queueSize"
+            )
             if (rendered > 0) mainHandler.post(onReady)
         }
     }
 
-    // iconFor goes ahead of a running warm, as a bind's render did.
     fun render(catalog: AppCatalog, app: LaunchableApp, onReady: (Drawable?) -> Unit) {
+        val queuedAt = SystemClock.elapsedRealtimeNanos()
+        val queueSize = queued.incrementAndGet()
         executor.execute {
-            val icon = runLogged("render icon") { catalog.iconFor(app) }.getOrNull()
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            val queueWait = startedAt - queuedAt
+            var icon: Drawable? = null
+            try {
+                icon = runLogged("render icon") { catalog.iconFor(app) }.getOrNull()
+            } finally {
+                queued.decrementAndGet()
+            }
+            PerformanceLogger.recordDuration(
+                "icons.single", SystemClock.elapsedRealtimeNanos() - startedAt,
+                "queue_wait_ms=${queueWait / 1_000_000.0}; queue_depth=$queueSize; success=${icon != null}"
+            )
             mainHandler.post { onReady(icon) }
         }
     }

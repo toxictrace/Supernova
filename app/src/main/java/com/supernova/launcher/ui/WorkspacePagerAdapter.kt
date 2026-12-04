@@ -338,7 +338,12 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         }
     }
 
-    private fun pageSignature(state: LauncherUiState, page: Int): String {
+    private fun pageSignature(state: LauncherUiState, page: Int): String =
+        com.supernova.launcher.PerformanceLogger.measure("workspace.page_signature") {
+            pageSignatureMeasured(state, page)
+        }
+
+    private fun pageSignatureMeasured(state: LauncherUiState, page: Int): String {
         val pageItems = WorkspaceGeometry.fitted(state.model, state.prefs.gridCols, state.prefs.gridRows).items
             .filter { it.container == ContainerType.WORKSPACE && it.page == page }
         // The page adds its items in list order, which is their stacking where

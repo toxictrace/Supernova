@@ -86,7 +86,10 @@ class AppCatalog(
     private val profiles = ProfileState(launcherApps, userManager, ::serialFor)
     private val diskIcons = IconDiskCache(context)
 
-    fun listLaunchableApps(): List<LaunchableApp> {
+    fun listLaunchableApps(): List<LaunchableApp> =
+        com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") { listLaunchableAppsMeasured() }
+
+    private fun listLaunchableAppsMeasured(): List<LaunchableApp> {
         val infoCache = mutableMapOf<String, LauncherActivityInfo>()
         val privateUser = privateSpaceUser()
         val self = android.os.Process.myUserHandle()

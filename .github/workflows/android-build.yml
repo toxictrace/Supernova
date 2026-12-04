@@ -85,8 +85,8 @@ jobs:
           
           PY
 
-      - name: Run unit tests and build signed release APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - name: Run unit tests and build signed APKs
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease assemblePerformance
 
       - name: Verify APK signature and prepare artifact
         run: |
@@ -97,13 +97,17 @@ jobs:
             APK=app/build/outputs/apk/release/app-release-unsigned.apk
           fi
           test -f "$APK"
+          PERFORMANCE_APK=app/build/outputs/apk/performance/app-performance.apk
+          test -f "$PERFORMANCE_APK"
           COMPANION_APK=aidlbridge/build/outputs/apk/release/aidlbridge-release.apk
           test -f "$COMPANION_APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$PERFORMANCE_APK"
           "$APKSIGNER" verify --verbose --print-certs "$COMPANION_APK"
           cp "$APK" app-release.apk
+          cp "$PERFORMANCE_APK" app-performance.apk
           cp "$COMPANION_APK" supernova-google-companion-release.apk
 
       - name: Upload APK
@@ -111,6 +115,14 @@ jobs:
         with:
           name: app-release
           path: app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload performance APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-performance
+          path: app-performance.apk
           if-no-files-found: error
           retention-days: 14
 

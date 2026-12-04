@@ -788,6 +788,10 @@
     <plurals name="labs_icons_exported">
         <item quantity="one">Экспортирована %d иконка</item><item quantity="few">Экспортировано %d иконки</item><item quantity="many">Экспортировано %d иконок</item><item quantity="other">Экспортировано %d иконки</item>
     </plurals>
+    <string name="performance_log_save">Сохранить лог производительности</string>
+    <string name="performance_log_save_summary">Сохранить показатели времени и кадров в TXT-файл</string>
+    <string name="performance_log_saved">Лог производительности сохранён</string>
+    <string name="performance_log_failed">Не удалось сохранить лог производительности: %1$s</string>
     <string name="labs_clear_icon_cache">Очистить кэш иконок</string>
     <string name="permissions">Разрешения</string>
     <string name="section_permissions_subtitle">Контакты, календарь, доступ к уведомлениям и другое</string>

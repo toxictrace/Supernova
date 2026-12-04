@@ -364,7 +364,10 @@ class DrawerController(
 
     // Render the adjacent tab through the real drawer adapter, without
     // changing the selected TabLayout tab or exposing the temporary content.
-    private fun renderTabSnapshot(tab: Any?): android.graphics.Bitmap? {
+    private fun renderTabSnapshot(tab: Any?): android.graphics.Bitmap? =
+        com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot") { renderTabSnapshotMeasured(tab) }
+
+    private fun renderTabSnapshotMeasured(tab: Any?): android.graphics.Bitmap? {
         val body = binding.drawerListContainer
         val recycler = binding.drawerRecycler
         if (body.width <= 0 || body.height <= 0) return null
@@ -2343,6 +2346,10 @@ class DrawerController(
         viewModel.drawerTabGroups().firstOrNull { it.id == tab.id } ?: tab
 
     private fun submit(replace: Boolean = false) {
+        com.supernova.launcher.PerformanceLogger.measure("drawer.submit") { submitMeasured(replace) }
+    }
+
+    private fun submitMeasured(replace: Boolean) {
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
         // FOLDER-type groups render on the All (or Personal) list and in the

@@ -800,6 +800,10 @@
         <item quantity="one">Exported %d icon</item>
         <item quantity="other">Exported %d icons</item>
     </plurals>
+    <string name="performance_log_save">Save performance log</string>
+    <string name="performance_log_save_summary">Export timing and frame metrics to a timestamped TXT file</string>
+    <string name="performance_log_saved">Performance log saved</string>
+    <string name="performance_log_failed">Could not save performance log: %1$s</string>
     <string name="labs_clear_icon_cache">Clear icon cache</string>
     <string name="permissions">Permissions</string>
     <string name="section_permissions_subtitle">Contacts, calendar, notification access and more</string>

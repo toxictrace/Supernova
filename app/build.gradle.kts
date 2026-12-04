@@ -52,8 +52,10 @@ android {
         // class name and the settings alias) stays com.supernova.launcher.
         debug {
             applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "PERFORMANCE_DIAGNOSTICS", "false")
         }
         release {
+            buildConfigField("boolean", "PERFORMANCE_DIAGNOSTICS", "false")
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -62,10 +64,18 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("performance") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".performance"
+            versionNameSuffix = "-perf"
+            signingConfig = signingConfigs.findByName("release")
+            buildConfigField("boolean", "PERFORMANCE_DIAGNOSTICS", "true")
+        }
     }
 
     buildFeatures {
         aidl = true
+        buildConfig = true
         viewBinding = true
     }
 

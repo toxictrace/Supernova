@@ -20,6 +20,8 @@ class SupernovaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        PerformanceLogger.start(this)
+        PerformanceLogger.mark("application.onCreate")
         installCrashHandler()
         Diagnostics.install(this)
         com.supernova.launcher.data.StoreRecovery.install(this)
