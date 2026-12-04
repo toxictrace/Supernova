@@ -190,6 +190,7 @@ class LauncherViewModel(
     private var appliedThemedSig: String? = null
     private var appliedNight: Boolean? = null
     private var autoBackupWritten = false
+    private var autoBackupTries = 0
 
     // Whether each of the two icon-configuration collectors has applied its
     // first emission. The startup scan waits for both: a warm that runs
@@ -1746,11 +1747,12 @@ class LauncherViewModel(
 
     // One snapshot per session, taken once the real layout has loaded.
     fun writeAutoBackupOnce() {
-        if (autoBackupWritten) return
+        if (autoBackupWritten || autoBackupTries >= AUTO_BACKUP_TRIES) return
         autoBackupWritten = true
+        autoBackupTries++
         viewModelScope.launch {
             val prefs = state.value.prefs
-            withContext(Dispatchers.Default) { repository.writeAutoBackup(prefs) }
+            autoBackupWritten = withContext(Dispatchers.Default) { repository.writeAutoBackup(prefs) }
         }
     }
 
@@ -1854,6 +1856,7 @@ class LauncherViewModel(
     }
 
     private companion object {
+        const val AUTO_BACKUP_TRIES = 2
         // The icon size settings' top.
         const val MAX_ICON_RESOLUTION = 2f
         // A large icon fills its 2x2 block (largeIconBoxPx), about two and a
