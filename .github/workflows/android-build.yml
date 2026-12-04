@@ -85,12 +85,26 @@ jobs:
           
           PY
 
+      - name: Install Android build platform
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+
       - name: Run unit tests
         run: |
           ./gradlew --no-daemon testDebugUnitTest || {
             echo "::warning title=Unit tests retried::The first run failed; retrying once."
             ./gradlew --no-daemon testDebugUnitTest
           }
+
+      - name: Run launcher tests on a disposable emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.supernovaDisposable=true || { echo "::warning title=Launcher tests retried::The first try failed; retrying once."; ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.supernovaDisposable=true; }
 
       - name: Build signed APKs
         run: ./gradlew --no-daemon assembleRelease assemblePerformance
