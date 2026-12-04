@@ -142,6 +142,14 @@ class PageIndicatorView @JvmOverloads constructor(
         if (dragging) removeCallbacks(hide) else scheduleHide()
     }
 
+    fun pageAt(x: Float, y: Float): Int {
+        val inSight = style == IndicatorStyle.DOTS && isShown && alpha > 0f && shown > 0f && pageCount > 1
+        if (!inSight || y < -dp(TAP_SLOP_DP) || y > height + dp(TAP_SLOP_DP)) return -1
+        val (_, firstX, spacing) = PageIndicatorMath.dotRow(pageCount, width.toFloat(), density)
+        val along = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x else x
+        return PageIndicatorMath.dotAt(along, firstX, spacing, pageCount)
+    }
+
     private fun show() {
         fadeTo(1f, FADE_IN_MS)
         if (dragging) removeCallbacks(hide) else scheduleHide()
@@ -236,9 +244,7 @@ class PageIndicatorView @JvmOverloads constructor(
             paint.alpha = (baseAlpha * LINE_ALPHA).toInt()
             canvas.drawRoundRect(rect, half, half, paint)
         } else {
-            val radius = dp(DOT_RADIUS_DP)
-            val spacing = radius * DOT_SPACING_RADII
-            val firstX = (width - (pageCount - 1) * spacing) / 2f
+            val (radius, firstX, spacing) = PageIndicatorMath.dotRow(pageCount, width.toFloat(), density)
             // A settled dot hides the one it sits on rather than drawing over it.
             val settled = if (style == IndicatorStyle.DOTS && dotPosition == floor(dotPosition)) {
                 dotPosition.toInt()
@@ -271,9 +277,7 @@ class PageIndicatorView @JvmOverloads constructor(
         // room the home screen keeps it.
         const val MARK_HEIGHT_DP = 12f
 
-        private const val DOT_RADIUS_DP = 4f
-        // Launcher3's DOT_GAP_FACTOR: dot centres three radii apart.
-        private const val DOT_SPACING_RADII = 3f
+        private const val TAP_SLOP_DP = 12f
         private const val CIRCLE_CURRENT_SCALE = 1.5f
         private const val LINE_HEIGHT_DP = 1f
         // The line is 70% of its color; Launcher3's resting dots half.
