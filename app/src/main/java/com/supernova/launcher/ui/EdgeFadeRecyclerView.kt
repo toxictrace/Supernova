@@ -62,6 +62,18 @@ class EdgeFadeRecyclerView @JvmOverloads constructor(
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
     }
 
+    override fun onDraw(canvas: Canvas) {
+        PerformanceLogger.measure("drawer.recycler.on_draw") {
+            super.onDraw(canvas)
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        PerformanceLogger.measure("drawer.recycler.dispatch_draw") {
+            super.dispatchDraw(canvas)
+        }
+    }
+
     override fun draw(canvas: Canvas) {
         val prefix = if (id == R.id.drawerSearchResults) {
             "drawer.search_results"
