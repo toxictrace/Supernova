@@ -945,6 +945,7 @@ class DrawerController(
     // results and back.
     private fun showSearchResults(show: Boolean) {
         if (show == searchingExternally) return
+        com.supernova.launcher.PerformanceLogger.mark("drawer.search.results", "visible=$show")
         searchingExternally = show
         binding.drawerSearchResults.visibility = if (show) View.VISIBLE else View.GONE
         applyListVisibility()
@@ -1398,6 +1399,7 @@ class DrawerController(
 
     // forSearch: opened to type in (the home bar), keyboard setting or not.
     fun open(forSearch: Boolean = false) {
+        com.supernova.launcher.PerformanceLogger.mark("drawer.open", "for_search=$forSearch")
         val prefs = viewModel.state.value.prefs
         prepareContent(prefs)
         if (isPulling) return

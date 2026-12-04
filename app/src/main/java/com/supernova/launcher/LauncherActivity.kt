@@ -2811,6 +2811,7 @@ class LauncherActivity :
     }
 
     private fun openDrawer(forSearch: Boolean = false) {
+        PerformanceLogger.mark("launcher.drawer.open", "for_search=$forSearch")
         drawerOpenForSystemBars = true
         applySystemChrome(viewModel.state.value.prefs)
         animateWallpaperZoom(1f)
@@ -4509,6 +4510,7 @@ class LauncherActivity :
     }
 
     private fun showFolderPopup(anchor: View, folder: LauncherItem) {
+        PerformanceLogger.mark("folder.popup.open", "folder_id=${folder.id}; members=${viewModel.folderMembers(folder.id).size}")
         var folderAdapter: FolderMemberAdapter? = null
         var popup: android.widget.PopupWindow? = null
         // Moving an app inside the card, before it is taken out past the

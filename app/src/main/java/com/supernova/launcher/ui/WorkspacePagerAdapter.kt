@@ -481,6 +481,12 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         fun lostWidgets(): Boolean = widgets.any { (_, view) -> view.parent !== binding.workspaceCanvas }
 
         fun bind(page: Int) {
+            com.supernova.launcher.PerformanceLogger.measure("workspace.page_bind") {
+                bindMeasured(page)
+            }
+        }
+
+        private fun bindMeasured(page: Int) {
             val state = host.state()
             renderedPages[page] = pageSignature(state, page)
             val canvas = binding.workspaceCanvas

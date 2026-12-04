@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.view.FrameMetrics
@@ -53,7 +54,7 @@ object PerformanceLogger {
         if (!enabled) return
         synchronized(lock) {
             ensureStartedLocked()
-            addLocked(name, detail)
+            addLocked(name, withThread(detail))
         }
     }
 
@@ -71,8 +72,14 @@ object PerformanceLogger {
         if (!enabled) return
         synchronized(lock) {
             ensureStartedLocked()
-            addLocked(name, "duration_ms=${durationNs / 1_000_000.0}; $detail")
+            addLocked(name, "duration_ms=${durationNs / 1_000_000.0}; ${withThread(detail)}")
         }
+    }
+
+    private fun withThread(detail: String): String {
+        val thread = Thread.currentThread()
+        val threadInfo = "thread=${thread.name}; thread_id=${thread.id}; main_thread=${thread === Looper.getMainLooper().thread}"
+        return if (detail.isBlank()) threadInfo else "$threadInfo; $detail"
     }
 
     fun attachWindow(window: Window) {
@@ -154,7 +161,17 @@ object PerformanceLogger {
         fun percentile(values: List<Long>, p: Double): Long =
             if (values.isEmpty()) 0L else values[ceil((values.size - 1) * p).toInt().coerceIn(values.indices)]
         fun ms(value: Long) = "%.3f".format(java.util.Locale.US, value / 1_000_000.0)
-        val janky = totals.count { it > deadlineNs }
+        val janky = frameCopy.count { frame ->
+            frame.total > 0 && frame.total > (frame.deadline.takeIf { it > 0 } ?: deadlineNs)
+        }
+        val gcStats = listOf(
+            "art.gc.gc-count",
+            "art.gc.gc-time",
+            "art.gc.blocking-gc-count",
+            "art.gc.blocking-gc-time",
+            "art.gc.bytes-allocated",
+            "art.gc.bytes-freed"
+        ).associateWith { key -> runCatching { Debug.getRuntimeStat(key) }.getOrNull() }
         val report = buildString {
             appendLine("Supernova performance log")
             appendLine("Started: $start")
@@ -171,10 +188,13 @@ object PerformanceLogger {
             appendLine("Heap used: ${(runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024} MiB")
             appendLine("Native heap: ${Debug.getNativeHeapAllocatedSize() / 1024 / 1024} MiB")
             appendLine("PSS: ${memoryInfo.totalPss} KiB")
+            appendLine("[Runtime / GC]")
+            gcStats.forEach { (key, value) -> appendLine("$key: ${value ?: "unavailable"}") }
             appendLine()
             appendLine("[Frame metrics]")
             appendLine("Frames: ${totals.size}")
             appendLine("Janky frames: $janky (${if (totals.isEmpty()) 0.0 else janky * 100.0 / totals.size}%)")
+            appendLine("Jank rule: TOTAL_DURATION > per-frame DEADLINE; fallback to display refresh deadline when unavailable")
             appendLine("Dropped frame reports: $lost")
             appendLine("Total duration ms: p50=${ms(percentile(totals, .50))}, p90=${ms(percentile(totals, .90))}, p95=${ms(percentile(totals, .95))}, p99=${ms(percentile(totals, .99))}, max=${ms(totals.lastOrNull() ?: 0L)}")
             appendLine("input_ms,layout_measure_ms,draw_ms,sync_ms,command_issue_ms,swap_buffers_ms,unknown_delay_ms,total_ms,deadline_ms")
