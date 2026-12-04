@@ -94,6 +94,10 @@ class DesktopPreviewsOverlay(
         overlay = scrim
         thumbRow = row
         rebuild()
+        scroll.post {
+            val thumb = row.getChildAt(host.currentPage()) ?: return@post
+            scroll.scrollTo(thumb.left + thumb.width / 2 - scroll.width / 2, 0)
+        }
     }
 
     fun dismiss() {
