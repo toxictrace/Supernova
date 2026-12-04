@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include domain="file" path="." />
-    <exclude domain="file" path="auto_backups/" />
-    <exclude domain="file" path="supernova_crash.log" />
+    <include domain="file" path="datastore/supernova_store.preferences_pb" />
 </full-backup-content>
