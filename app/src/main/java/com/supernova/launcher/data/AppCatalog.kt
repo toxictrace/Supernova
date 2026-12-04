@@ -123,7 +123,7 @@ class AppCatalog(
     // and only changed keys are evicted on an update.
     private var overrides: Map<String, AppOverride> = emptyMap()
 
-    fun applyOverrides(next: Map<String, AppOverride>) = synchronized(renderLock) {
+    fun applyOverrides(next: Map<String, AppOverride>): Unit = synchronized(renderLock) {
         val changed = (overrides.keys + next.keys).filter { overrides[it] != next[it] }
         if (changed.isEmpty()) return
         changed.forEach {
@@ -472,7 +472,7 @@ class AppCatalog(
         }
     }
 
-    fun applyIconPack(packageName: String?) = synchronized(renderLock) {
+    fun applyIconPack(packageName: String?): Unit = synchronized(renderLock) {
         // Every view model applies the pack it reads from the store; a second
         // one applying the pack already loaded must not throw away the icons
         // the first has warmed.
@@ -503,7 +503,7 @@ class AppCatalog(
         dominantColors.clear()
     }
 
-    fun applyIconShape(shape: IconShape, custom: CustomShapeSpec? = null) = synchronized(renderLock) {
+    fun applyIconShape(shape: IconShape, custom: CustomShapeSpec? = null): Unit = synchronized(renderLock) {
         if (shape == iconShape && custom == customShapeSpec) return
         iconShape = shape
         customShapeSpec = custom
@@ -512,7 +512,7 @@ class AppCatalog(
     }
 
     // Reshape legacy, with Normalize icon size (#332), which works under it.
-    fun applyReshapeLegacy(value: ReshapeLegacy, normalizeSize: Boolean) = synchronized(renderLock) {
+    fun applyReshapeLegacy(value: ReshapeLegacy, normalizeSize: Boolean): Unit = synchronized(renderLock) {
         if (iconRenderer.reshapeLegacy == value && iconRenderer.normalizeSize == normalizeSize) return
         iconRenderer.reshapeLegacy = value
         iconRenderer.normalizeSize = normalizeSize
@@ -520,7 +520,7 @@ class AppCatalog(
         dominantColors.clear()
     }
 
-    fun applyIconGlass(value: IconGlass) = synchronized(renderLock) {
+    fun applyIconGlass(value: IconGlass): Unit = synchronized(renderLock) {
         if (iconRenderer.glass == value) return
         iconRenderer.glass = value
         iconCache.evictAll()
@@ -613,7 +613,7 @@ class AppCatalog(
         }
     }
 
-    fun applyIconShadow(value: Boolean) = synchronized(renderLock) {
+    fun applyIconShadow(value: Boolean): Unit = synchronized(renderLock) {
         if (iconRenderer.shadow == value) return
         iconRenderer.shadow = value
         iconCache.evictAll()
@@ -621,7 +621,7 @@ class AppCatalog(
     }
 
     // Icons render at the largest icon size in use; see IconRenderer.
-    fun applyIconResolution(scale: Float) = synchronized(renderLock) {
+    fun applyIconResolution(scale: Float): Unit = synchronized(renderLock) {
         if (iconRenderer.resolutionScale == scale) return
         iconRenderer.resolutionScale = scale
         iconCache.evictAll()
@@ -631,7 +631,7 @@ class AppCatalog(
     // Large icons' resolution: only their own copies go when it moves.
     @Volatile private var largeResolution: Float = 1f
 
-    fun applyLargeIconResolution(scale: Float) = synchronized(renderLock) {
+    fun applyLargeIconResolution(scale: Float): Unit = synchronized(renderLock) {
         if (largeResolution == scale) return
         largeResolution = scale
         iconCache.snapshot().keys.filter { LARGE_KEY in it }.forEach(iconCache::remove)
