@@ -23,6 +23,12 @@ class SearchGridView @JvmOverloads constructor(
         }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        com.supernova.launcher.PerformanceLogger.measure("search.grid.measure") {
+            measureGrid(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    private fun measureGrid(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val cell = ((width - paddingLeft - paddingRight) / columns).coerceAtLeast(1)
         var total = 0
@@ -49,6 +55,12 @@ class SearchGridView @JvmOverloads constructor(
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        com.supernova.launcher.PerformanceLogger.measure("search.grid.layout") {
+            layoutGrid(changed, l, t, r, b)
+        }
+    }
+
+    private fun layoutGrid(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val cell = ((r - l - paddingLeft - paddingRight) / columns).coerceAtLeast(1)
         var top = paddingTop
         var rowHeight = 0

@@ -62,6 +62,12 @@ class FadingTextView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        com.supernova.launcher.PerformanceLogger.measure("drawer.tile.label_draw") {
+            drawLabel(canvas)
+        }
+    }
+
+    private fun drawLabel(canvas: Canvas) {
         val layout = layout
         val room = width - compoundPaddingLeft - compoundPaddingRight
         // Fits in maxLines, or maxLines is -1: the height is capped some
@@ -71,7 +77,9 @@ class FadingTextView @JvmOverloads constructor(
             return
         }
         val last = maxLines - 1
-        val tail = tailOf(layout, last)
+        val tail = com.supernova.launcher.PerformanceLogger.measure("drawer.tile.label_tail_layout") {
+            tailOf(layout, last)
+        }
         val overflow = tail.getLineWidth(0) - room
         // More lines but a short rest: a line break in the text, nothing to
         // fade.
@@ -79,7 +87,9 @@ class FadingTextView @JvmOverloads constructor(
             super.onDraw(canvas)
             return
         }
-        drawFaded(canvas, layout, last, tail, overflow)
+        com.supernova.launcher.PerformanceLogger.measure("drawer.tile.label_fade_draw") {
+            drawFaded(canvas, layout, last, tail, overflow)
+        }
     }
 
     // The text's room, and TextView's own clip around it: that room widened

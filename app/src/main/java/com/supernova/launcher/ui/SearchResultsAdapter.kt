@@ -349,7 +349,8 @@ class SearchResultsAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         val density = parent.resources.displayMetrics.density
-        return when (viewType) {
+        return com.supernova.launcher.PerformanceLogger.measure("search.adapter.create") {
+            when (viewType) {
             TYPE_CALC -> CalcHolder(ItemSearchCalcBinding.inflate(inflater, parent, false))
             TYPE_CARD -> CardHolder(
                 com.supernova.launcher.databinding.ItemFeedCustomBinding.inflate(inflater, parent, false)
@@ -366,10 +367,12 @@ class SearchResultsAdapter(
             TYPE_PROVIDER_ICONS -> ProviderIconsHolder(fullWidth(FrequentAppsRowView(parent.context)) as FrequentAppsRowView)
             TYPE_FREQUENT -> FrequentHolder(fullWidth(FrequentAppsRowView(parent.context)) as FrequentAppsRowView)
             else -> RowHolder(ItemSearchRowBinding.inflate(inflater, parent, false))
+            }
         }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        com.supernova.launcher.PerformanceLogger.measure("search.adapter.bind") {
         when (val row = rows[position]) {
             is Row.Header -> (holder as HeaderHolder).bind(row.title)
             is Row.Frequent -> (holder as FrequentHolder).bind(row.apps)
@@ -389,6 +392,7 @@ class SearchResultsAdapter(
                 is SearchResult.Web -> (holder as RowHolder).bindWeb(result)
                 is SearchResult.App, is SearchResult.ProviderChips -> Unit
             }
+        }
         }
     }
 
@@ -468,7 +472,7 @@ class SearchResultsAdapter(
             apps: List<SearchResult.App>,
             folders: List<SearchResult.Folder>,
             rowColumns: Int
-        ) {
+        ) = com.supernova.launcher.PerformanceLogger.measure("search.grid.bind") {
             // Keep the column count used to split this adapter row.
             // A later drawer-column update must not wrap one item into two visual rows.
             grid.columns = rowColumns

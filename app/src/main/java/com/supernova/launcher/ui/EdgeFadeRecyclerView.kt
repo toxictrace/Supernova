@@ -63,13 +63,15 @@ class EdgeFadeRecyclerView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        PerformanceLogger.measure("drawer.recycler.on_draw") {
+        val prefix = if (id == R.id.drawerSearchResults) "drawer.search_results" else "drawer.recycler"
+        PerformanceLogger.measure("$prefix.on_draw") {
             super.onDraw(canvas)
         }
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        PerformanceLogger.measure("drawer.recycler.dispatch_draw") {
+        val prefix = if (id == R.id.drawerSearchResults) "drawer.search_results" else "drawer.recycler"
+        PerformanceLogger.measure("$prefix.dispatch_draw") {
             super.dispatchDraw(canvas)
         }
     }

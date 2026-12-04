@@ -18,6 +18,24 @@ class FrequentAppsRowView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        com.supernova.launcher.PerformanceLogger.measure("search.frequent.measure") {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        com.supernova.launcher.PerformanceLogger.measure("search.frequent.layout") {
+            super.onLayout(changed, l, t, r, b)
+        }
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        com.supernova.launcher.PerformanceLogger.measure("search.frequent.dispatch_draw") {
+            super.dispatchDraw(canvas)
+        }
+    }
+
     init {
         orientation = HORIZONTAL
         val horizontal = dp(12)
@@ -50,7 +68,7 @@ class FrequentAppsRowView @JvmOverloads constructor(
         val iconSize = dp(iconSizeDp)
         val cellPadding = dp(8)
         entries.take(MAX_ITEMS).forEach { entry ->
-            val cell = ImageView(context).apply {
+            val cell = PerformanceImageView(context).apply {
                 setPadding(cellPadding, cellPadding, cellPadding, cellPadding)
                 contentDescription = entry.label
                 foreground = context.getDrawable(R.drawable.ripple_icon)
@@ -112,7 +130,7 @@ class FrequentAppsRowView @JvmOverloads constructor(
                     }
                 }
             }
-            val icon = ImageView(context).apply {
+            val icon = PerformanceImageView(context).apply {
                 // The drawer tile's id: a drag lifts its picture from it, and
                 // a launch opens out of the icon rather than the whole cell.
                 id = R.id.appIcon

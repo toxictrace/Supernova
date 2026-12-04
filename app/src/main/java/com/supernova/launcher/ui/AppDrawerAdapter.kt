@@ -473,7 +473,8 @@ class AppDrawerAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        return when (viewType) {
+        return com.supernova.launcher.PerformanceLogger.measure("drawer.adapter.create") {
+            when (viewType) {
             TYPE_ROW -> RowHolder(ItemDrawerAppRowBinding.inflate(inflater, parent, false))
             TYPE_MARKS_HEADER -> HeaderHolder(
                 android.widget.TextView(parent.context).apply {
@@ -505,10 +506,12 @@ class AppDrawerAdapter(
             TYPE_FOLDER_TILE -> FolderTileHolder(ItemDrawerAppBinding.inflate(inflater, parent, false))
             TYPE_FOLDER_ROW -> FolderRowHolder(ItemDrawerAppRowBinding.inflate(inflater, parent, false))
             else -> TileHolder(ItemDrawerAppBinding.inflate(inflater, parent, false))
+            }
         }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        com.supernova.launcher.PerformanceLogger.measure("drawer.adapter.bind") {
         when (holder) {
             is TileHolder -> holder.bind((displayItems[position] as Entry).app)
             is RowHolder -> holder.bind((displayItems[position] as Entry).app)
@@ -521,6 +524,7 @@ class AppDrawerAdapter(
                 if (displayItems[position] === PrivateHeaderItem) privateHeader else headerView
             )
             is EmptyHolder -> emptyState?.let(holder::bind)
+        }
         }
     }
 
