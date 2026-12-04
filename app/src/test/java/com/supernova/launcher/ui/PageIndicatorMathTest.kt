@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageIndicatorMathTest {
@@ -54,6 +55,19 @@ class PageIndicatorMathTest {
     fun theGlidingMarksComeInFromTheOtherEndOnAWrap() {
         assertEquals(2.4f, PageIndicatorMath.wrapped(2.4f, 3), delta)
         assertEquals(-0.4f, PageIndicatorMath.wrapped(2.6f, 3), delta)
+    }
+
+    @Test
+    fun manyPagesFitInsideTheAvailableWidthAndRemainTappable() {
+        val fit = PageIndicatorMath.dotFit(100, 4f, 12f, 328f)
+        assertTrue(fit in 0f..1f)
+        assertTrue(fit < 1f)
+        val row = PageIndicatorMath.dotRow(100, 360f, 1f)
+        assertTrue(row.firstX >= 0f)
+        assertTrue(row.firstX + 99 * row.spacing <= 360f)
+        assertEquals(0, PageIndicatorMath.dotAt(row.firstX, row.firstX, row.spacing, 100))
+        assertEquals(99, PageIndicatorMath.dotAt(row.firstX + 99 * row.spacing, row.firstX, row.spacing, 100))
+        assertEquals(-1, PageIndicatorMath.dotAt(0f, row.firstX, row.spacing, 100))
     }
 
     @Test
