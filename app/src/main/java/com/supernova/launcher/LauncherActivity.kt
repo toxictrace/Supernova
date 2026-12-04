@@ -4756,7 +4756,7 @@ class LauncherActivity :
                 }
                 item.toLaunchableApp()?.let { app ->
                     drag.arm(memberView, DragPayload.DrawerApp(app), window = popup) {
-                        showDrawerItemMenu(memberView, app, source = popup).also { memberMenu = it }
+                        showDrawerItemMenu(memberView, app, source = popup, windowAnchor = anchor.rootView).also { memberMenu = it }
                     }
                 }
             }
