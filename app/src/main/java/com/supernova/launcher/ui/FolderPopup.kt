@@ -12,9 +12,12 @@ import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.PopupWindow
+import android.transition.Transition
+import android.transition.TransitionValues
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.GridLayoutManager
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.databinding.PopupFolderBinding
@@ -213,7 +216,7 @@ class FolderPopup(private val context: Context) {
             // paths that bypass the animated close (back key, launching an
             // app from the folder); 0 restores the old instant pop when
             // animations are disabled.
-            animationStyle = if (animate) com.supernova.launcher.R.style.FolderPopupAnimation else 0
+            animationStyle = 0
             // Below Android 11 a resizing window is what reports the keyboard
             // at all; the card is lifted clear of it below either way. From
             // 11 the keyboard arrives as an inset, so the window keeps its
@@ -241,28 +244,23 @@ class FolderPopup(private val context: Context) {
         // centred in IMMERSIVE.
         var restingY = 0f
 
-        // Collapse back into the folder icon, then dismiss for real. The
-        // pivot/scale captured at open time make close the exact reverse.
-        var openScale = 0.3f
+        var reveal: FolderReveal? = null
         var closing = false
-        fun animateClose() {
-            if (closing) return
-            if (!animate) {
-                popup.dismiss()
-                return
-            }
+        fun collapse(): android.animation.Animator {
             closing = true
-            binding.root.animate().alpha(0f).setDuration((CLOSE_MS * speed).toLong()).start()
-            binding.folderCard.animate()
-                .scaleX(openScale).scaleY(openScale)
-                // Down from above the keyboard too, if the title had it up.
-                .translationY(restingY)
-                .setDuration((CLOSE_MS * speed).toLong())
-                .setInterpolator(COLLAPSE)
-                .withEndAction { popup.dismiss() }
-                .start()
+            binding.root.animate().cancel()
+            binding.folderCard.animate().cancel()
+            val closeMs = (FolderReveal.CLOSE_MS * speed).toLong()
+            val fade = android.animation.ObjectAnimator.ofFloat(binding.root, View.ALPHA, 0f).apply {
+                startDelay = (closeMs * 0.55f).toLong()
+                duration = closeMs - startDelay
+            }
+            return android.animation.AnimatorSet().apply {
+                reveal?.let { playTogether(it.close(closeMs), fade) } ?: play(fade)
+            }
         }
-        binding.folderScrim.setOnClickListener { animateClose() }
+        if (animate) popup.exitTransition = FolderPopupExitTransition(::collapse)
+        binding.folderScrim.setOnClickListener { popup.dismiss() }
 
         // Renaming in the title brings up the keyboard, which covered a card
         // opened low on the screen, title and all. While it is up the card
@@ -271,7 +269,7 @@ class FolderPopup(private val context: Context) {
         var imeBottom = 0
         fun clearKeyboard() {
             val card = binding.folderCard
-            if (!card.isLaidOut || closing) return
+            if (!card.isLaidOut || closing || reveal?.isRunning == true) return
             val keyboardTop = binding.root.height - imeBottom
             val cardBottom = card.top + restingY + card.height + context.dp(KEYBOARD_GAP_DP)
             val target = restingY - (cardBottom - keyboardTop).coerceAtLeast(0f)
@@ -317,6 +315,7 @@ class FolderPopup(private val context: Context) {
             if (activityContent != null && originalLayerType == View.LAYER_TYPE_NONE) {
                 activityContent.setLayerType(originalLayerType, null)
             }
+            closing = true
             val newName = binding.folderTitle.text?.toString().orEmpty()
             if (newName.isNotBlank() && newName != title) onRename(newName)
             onDismiss?.invoke()
@@ -326,34 +325,22 @@ class FolderPopup(private val context: Context) {
         // the card has a measured size, and showing it centred for one frame
         // before that would flash.
         binding.root.alpha = 0f
-        if (animate) {
-            binding.folderCard.scaleX = 0f
-            binding.folderCard.scaleY = 0f
-        }
 
-        fun startExpand(card: View) {
-            binding.root.animate().alpha(1f).setDuration((SCRIM_MS * speed).toLong()).start()
-            if (!animate) return
-            val anchorAt = IntArray(2).also(anchor::getLocationOnScreen)
-            // The card is mid-transform, so derive its untransformed screen
-            // position from the (unscaled) root plus layout left/top and the
-            // positioning translation applied below.
-            val rootAt = IntArray(2).also(binding.root::getLocationOnScreen)
-            val anchorCenterX = anchorAt[0] + anchor.width / 2f
-            val anchorCenterY = anchorAt[1] + anchor.height / 2f
-            card.pivotX = (anchorCenterX - (rootAt[0] + card.left + card.translationX))
-                .coerceIn(0f, card.width.toFloat())
-            card.pivotY = (anchorCenterY - (rootAt[1] + card.top + card.translationY))
-                .coerceIn(0f, card.height.toFloat())
-            openScale = (anchor.width.toFloat() / card.width.coerceAtLeast(1))
-                .coerceIn(0.15f, 0.45f)
-            card.scaleX = openScale
-            card.scaleY = openScale
-            card.animate()
-                .scaleX(1f).scaleY(1f)
-                .setDuration((OPEN_MS * speed).toLong())
-                .setInterpolator(EXPAND)
-                .start()
+        fun startExpand() {
+            if (!animate) {
+                binding.root.alpha = 1f
+                return
+            }
+            val corner = (cornerRadiiDp?.minOrNull() ?: DEFAULT_CORNER_DP).coerceAtLeast(0f)
+            val opening = FolderReveal(binding.folderCard, anchor, context.dp(corner).toFloat())
+            reveal = opening
+            opening.prepare()
+            binding.root.doOnPreDraw {
+                if (closing) return@doOnPreDraw
+                binding.root.animate().alpha(1f)
+                    .setDuration((SCRIM_MS * speed).toLong()).start()
+                opening.open((FolderReveal.OPEN_MS * speed).toLong(), ::clearKeyboard)
+            }
         }
 
         binding.folderCard.doOnLayout { card ->
@@ -380,7 +367,7 @@ class FolderPopup(private val context: Context) {
                 restingY = top.toFloat()
                 card.translationY = restingY
             }
-            startExpand(card)
+            startExpand()
         }
 
         if (immersive) layOutInScreen(popup, binding.root)
@@ -474,6 +461,7 @@ class FolderPopup(private val context: Context) {
     }
 
     companion object {
+        private const val DEFAULT_CORNER_DP = 24f
         private const val HINT_ALPHA = 0x80
         private const val COUNT_ALPHA = 0xB3
 
@@ -553,4 +541,17 @@ class FolderPopup(private val context: Context) {
         private val EXPAND = PathInterpolator(0.4f, 0f, 0.2f, 1f)
         private val COLLAPSE = PathInterpolator(0.4f, 0f, 1f, 1f)
     }
+}
+
+ 
+private class FolderPopupExitTransition(
+    private val collapse: () -> android.animation.Animator
+) : Transition() {
+    override fun captureStartValues(transitionValues: TransitionValues) = Unit
+    override fun captureEndValues(transitionValues: TransitionValues) = Unit
+    override fun createAnimator(
+        sceneRoot: ViewGroup,
+        startValues: TransitionValues?,
+        endValues: TransitionValues?
+    ): android.animation.Animator = collapse()
 }
