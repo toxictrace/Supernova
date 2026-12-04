@@ -61,6 +61,32 @@ internal object PageIndicatorMath {
         out[1] = right
     }
 
+    const val CIRCLE_CURRENT_SCALE = 1.5f
+    private const val DOT_RADIUS_DP = 4f
+    private const val DOT_SPACING_RADII = 3f
+    private const val DOT_EDGE_DP = 16f
+
+    fun dotFit(pageCount: Int, radius: Float, spacing: Float, room: Float): Float {
+        val natural = (pageCount - 1) * spacing + 2f * radius * CIRCLE_CURRENT_SCALE
+        return if (natural <= room || natural <= 0f) 1f else (room / natural).coerceAtLeast(0f)
+    }
+
+    data class DotRow(val radius: Float, val firstX: Float, val spacing: Float)
+
+    fun dotRow(pageCount: Int, width: Float, density: Float): DotRow {
+        val fullRadius = DOT_RADIUS_DP * density
+        val fit = dotFit(pageCount, fullRadius, fullRadius * DOT_SPACING_RADII, width - 2f * DOT_EDGE_DP * density)
+        val radius = fullRadius * fit
+        val spacing = radius * DOT_SPACING_RADII
+        return DotRow(radius, (width - (pageCount - 1) * spacing) / 2f, spacing)
+    }
+
+    fun dotAt(along: Float, firstX: Float, spacing: Float, pageCount: Int): Int {
+        if (spacing <= 0f) return -1
+        val slot = (along - firstX) / spacing
+        return if (slot < -0.5f || slot >= pageCount - 0.5f) -1 else (slot + 0.5f).toInt().coerceIn(0, pageCount - 1)
+    }
+
     // A scroll position as the gliding styles draw it. Once a wrap from the
     // last page is half done the mark comes in from before the first page, so
     // it slides off one end and on at the other rather than running back
