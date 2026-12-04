@@ -353,14 +353,32 @@ class DrawerController(
         scroller.alpha = 0f
         bubble.alpha = 0f
         val bitmap = com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.bitmap_capture") {
-            android.graphics.Bitmap.createBitmap(
-                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
-            ).also { body.draw(android.graphics.Canvas(it)) }
+            createMeasuredTabSnapshot(body, "drawer.tab_snapshot.capture")
         }
         scroller.alpha = scrollerAlpha
         bubble.alpha = bubbleAlpha
         body.translationX = offset
         pendingTabSnapshot = bitmap to (offset / body.width)
+    }
+
+    // Keep allocation, Canvas construction, and View drawing as separate samples.
+    // This distinguishes bitmap allocation cost from the actual snapshot rendering cost.
+    private fun createMeasuredTabSnapshot(
+        body: View,
+        eventPrefix: String
+    ): android.graphics.Bitmap {
+        val bitmap = com.supernova.launcher.PerformanceLogger.measure("$eventPrefix.allocate") {
+            android.graphics.Bitmap.createBitmap(
+                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
+            )
+        }
+        val canvas = com.supernova.launcher.PerformanceLogger.measure("$eventPrefix.canvas_create") {
+            android.graphics.Canvas(bitmap)
+        }
+        com.supernova.launcher.PerformanceLogger.measure("$eventPrefix.view_draw") {
+            body.draw(canvas)
+        }
+        return bitmap
     }
 
     // Render the adjacent tab through the real drawer adapter, without
@@ -403,9 +421,7 @@ class DrawerController(
             scroller.alpha = 0f
             bubble.alpha = 0f
             result = com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.bitmap_draw") {
-                android.graphics.Bitmap.createBitmap(
-                    body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
-                ).also { body.draw(android.graphics.Canvas(it)) }
+                createMeasuredTabSnapshot(body, "drawer.tab_snapshot.incoming")
             }
         } finally {
             selectedTab = previousTab
@@ -680,10 +696,11 @@ class DrawerController(
             scroller.alpha = 0f
             bubble.alpha = 0f
             outgoing.visibility = View.INVISIBLE
-            val incomingBitmap = android.graphics.Bitmap.createBitmap(
-                body.width, body.height, android.graphics.Bitmap.Config.ARGB_8888
-            )
-            body.draw(android.graphics.Canvas(incomingBitmap))
+            val incomingBitmap = com.supernova.launcher.PerformanceLogger.measure(
+                "drawer.tab_snapshot.bitmap_slide_in"
+            ) {
+                createMeasuredTabSnapshot(body, "drawer.tab_snapshot.slide_incoming")
+            }
             outgoing.visibility = outgoingVisibility
             scroller.alpha = scrollerAlpha
             bubble.alpha = bubbleAlpha
