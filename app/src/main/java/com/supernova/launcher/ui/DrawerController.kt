@@ -425,19 +425,20 @@ class DrawerController(
         return result
     }
 
-    // RecyclerView defers adapter updates until its next traversal. Force the
-    // fixed-size drawer container through measure/layout before taking a preview.
+    // RecyclerView defers adapter updates until its next traversal. Measure only
+    // the visible content page; the fixed-size FrameLayout and its overlays do not change.
     private fun layoutDrawerBodyNow() {
-        val body = binding.drawerListContainer
-        val width = body.width
-        val height = body.height
-        if (width <= 0 || height <= 0) return
-        body.requestLayout()
-        body.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-        )
-        body.layout(body.left, body.top, body.left + width, body.top + height)
+        val pages = transitionPages()
+        pages.forEach { page ->
+            val width = page.width
+            val height = page.height
+            if (width <= 0 || height <= 0) return@forEach
+            page.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            )
+            page.layout(page.left, page.top, page.left + width, page.top + height)
+        }
     }
 
     private fun prepareSwipePreview(delta: Int) {
