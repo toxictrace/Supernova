@@ -4523,7 +4523,7 @@ class LauncherActivity :
                 memberMenu?.dismiss()
                 drag.arm(memberView, DragPayload.ExistingItem(member.id), window = popup) {
                     folderMemberMenu(folder, member, memberView, { popup?.dismiss() }, ::applied).also {
-                        it.show(memberView, menuTouchX)
+                        it.show(memberView, menuTouchX, windowAnchor = anchor.rootView)
                         memberMenu = it
                     }
                 }
