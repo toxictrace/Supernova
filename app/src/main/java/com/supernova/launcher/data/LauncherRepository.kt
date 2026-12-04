@@ -1615,7 +1615,7 @@ class LauncherRepository(private val context: Context) {
         // The narrowest a widget resizes to: half a cell, on the subgrid.
         private const val MIN_WIDGET_SPAN = 0.5f
         // Shared with the surfaces that offer an add-page control.
-        const val MAX_PAGES = 9
+        const val MAX_PAGES = 100
         // The top of the Widget padding bar, which a widget's own padding
         // shares.
         const val MAX_WIDGET_PADDING_DP = 24
