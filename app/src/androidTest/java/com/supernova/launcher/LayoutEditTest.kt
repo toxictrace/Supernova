@@ -12,6 +12,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.supernova.launcher.data.AccessibleMoves
+import com.supernova.launcher.data.BackupPayload
 import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LauncherItem
@@ -26,6 +27,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -185,6 +188,34 @@ class LayoutEditTest {
 
         val moved = awaitItem(icon.id) { sitsOn(it, target.cellX, target.cellY) }
         assertNotNull("the icon didn't move to ${target.cellX},${target.cellY}", moved)
+    }
+
+    @Test
+    fun importDropsMissingAppsAndNestedEmptyFolders() = runBlocking {
+        val kept = LauncherItem(
+            id = "kept-fixture", itemType = ItemType.SHORTCUT, label = "Kept", intentUri = "https://example.com"
+        )
+        val parent = LauncherItem(
+            id = "parent-folder-fixture", itemType = ItemType.FOLDER, label = "Parent", cellX = 1
+        )
+        val child = LauncherItem(
+            id = "child-folder-fixture", itemType = ItemType.FOLDER, label = "Child",
+            container = ContainerType.FOLDER, folderId = parent.id
+        )
+        val missing = LauncherItem(
+            id = "missing-fixture", itemType = ItemType.APP, packageName = "fixture.missing.app",
+            className = "fixture.missing.app.Main", label = "Missing",
+            container = ContainerType.FOLDER, folderId = child.id
+        )
+        val raw = Json.encodeToString(
+            BackupPayload(1, 0L, LauncherModel(items = listOf(kept, parent, child, missing)), prefsBefore)
+        )
+        val result = graph.repository.importBackup(
+            raw, prefsBefore, { packageName, _ -> packageName != missing.packageName }, { _, _ -> false }
+        )
+        assertEquals(1, result.restored)
+        assertEquals(1, result.droppedMissingApps)
+        assertEquals(listOf(kept.id), graph.repository.modelFlow.first().items.map { it.id })
     }
 
     @Test
