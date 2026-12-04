@@ -657,7 +657,9 @@ data class DrawerGroup(
     // share one. A group stored before ids existed has its name as its id,
     // which is what tabs and the default tab already hold for it; a new
     // group gets a fresh one (newId).
-    val id: String = name
+    val id: String = name,
+    // Manually arranged member order inside a drawer folder; empty follows drawer sorting.
+    val itemOrder: List<String> = emptyList()
 ) {
     val hasCustomIcon: Boolean get() = iconName != null || !iconBase64.isNullOrEmpty()
 
@@ -694,13 +696,15 @@ data class DrawerGroup(
         }
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
-        return when {
+        val encoded = when {
             // An id other than the name follows every other segment.
             id != name -> "$base|$keep|$icon|$id"
             hasCustomIcon -> "$base|$keep|$icon"
             keepInMain == null -> base
             else -> "$base|$keep"
         }
+        return if (itemOrder.isEmpty()) encoded
+        else "$encoded|$ITEM_ORDER_MARKER${itemOrder.joinToString(",")}"
     }
 
     companion object {
@@ -713,6 +717,7 @@ data class DrawerGroup(
         private const val ICON_RAW_FIELD = 8
         private const val ICON_PHOTO_FIELD = 9
         private const val ID_FIELD = 10
+        private const val ITEM_ORDER_MARKER = "items:"
         private const val RAW_MARKER = "raw"
         private const val ID_PREFIX = "#"
 
@@ -744,7 +749,9 @@ data class DrawerGroup(
                 iconName = parts.getOrNull(ICON_NAME_FIELD)?.ifEmpty { null },
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
-                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name
+                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name,
+                itemOrder = parts.firstOrNull { it.startsWith(ITEM_ORDER_MARKER) }
+                    ?.removePrefix(ITEM_ORDER_MARKER)?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
             )
         }
     }

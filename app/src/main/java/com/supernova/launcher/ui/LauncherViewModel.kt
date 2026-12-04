@@ -1385,14 +1385,30 @@ class LauncherViewModel(
     // drawer puts folders first or isn't sorted by name.
     fun drawerFolderContents(group: DrawerGroup, apps: List<LaunchableApp>): List<GroupPick> {
         val folders = drawerFolderFolders(group).map(GroupPick::Folder)
-        if (folders.isEmpty()) return apps.map(GroupPick::App)
         val prefs = state.value.prefs
         val byName = prefs.drawerSort == DrawerSort.ALPHA || prefs.drawerSort == DrawerSort.ALPHA_REVERSE
-        return if (byName && !prefs.drawerFoldersFirst) {
-            val descending = prefs.drawerSort == DrawerSort.ALPHA_REVERSE
-            LabelOrder.sorted(folders + apps.map(GroupPick::App), descending) { it.label }
-        } else {
-            LabelOrder.sorted(folders) { it.label } + apps.map(GroupPick::App)
+        val contents = when {
+            folders.isEmpty() -> apps.map(GroupPick::App)
+            byName && !prefs.drawerFoldersFirst -> {
+                val descending = prefs.drawerSort == DrawerSort.ALPHA_REVERSE
+                LabelOrder.sorted(folders + apps.map(GroupPick::App), descending) { it.label }
+            }
+            else -> LabelOrder.sorted(folders) { it.label } + apps.map(GroupPick::App)
+        }
+        if (group.itemOrder.isEmpty()) return contents
+        val positions = group.itemOrder.withIndex().associate { it.value to it.index }
+        return contents.withIndex()
+            .sortedBy { (index, pick) -> positions[memberKey(pick)] ?: group.itemOrder.size + index }
+            .map { it.value }
+    }
+
+    // Saves the order from a drawer folder's own grid, without changing membership.
+    fun setDrawerFolderOrder(groupId: String, orderedKeys: List<String>) {
+        editGroup(groupId) { group ->
+            group.copy(
+                itemOrder = orderedKeys.filter { it in group.members }.distinct(),
+                smart = false
+            )
         }
     }
 
@@ -1537,7 +1553,13 @@ class LauncherViewModel(
     fun setGroupMembership(groupId: String, changes: Map<GroupPick, Boolean>) {
         val add = changes.filterValues { it }.keys.map(::memberKey).toSet()
         val remove = changes.filterValues { !it }.keys.map(::memberKey).toSet()
-        editGroup(groupId) { it.copy(members = it.members - remove + add, smart = false) }
+        editGroup(groupId) { group ->
+            group.copy(
+                members = group.members - remove + add,
+                itemOrder = group.itemOrder.filterNot(remove::contains),
+                smart = false
+            )
+        }
     }
 
     // The new group ('|' can't be in its name), or null, and nothing

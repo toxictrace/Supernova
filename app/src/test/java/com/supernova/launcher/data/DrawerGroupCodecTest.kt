@@ -165,6 +165,17 @@ class DrawerGroupCodecTest {
     }
 
     @Test
+    fun drawerFolderItemOrderRoundTrips() {
+        val original = DrawerGroup(
+            name = "Games",
+            members = setOf("0/com.a/com.a.Main", "folder:#123456789abc"),
+            type = DrawerGroupType.FOLDER,
+            itemOrder = listOf("folder:#123456789abc", "0/com.a/com.a.Main")
+        )
+        assertEquals(original, DrawerGroup.decode(original.encode()))
+    }
+
+    @Test
     fun newIdsAreDistinctAndStoreSafely() {
         val ids = List(100) { DrawerGroup.newId() }
         assertEquals(100, ids.toSet().size)

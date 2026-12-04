@@ -67,6 +67,7 @@ import com.supernova.launcher.ui.WorkspaceCanvas
 import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.DrawerGroup
+import com.supernova.launcher.data.TabFolders
 import com.supernova.launcher.data.DrawerTarget
 import com.supernova.launcher.data.FolderToDrawer
 import com.supernova.launcher.data.ItemType
@@ -4724,6 +4725,7 @@ class LauncherActivity :
         var popup: android.widget.PopupWindow? = null
         // An app's menu open over the card, if any: it closes with the card.
         var memberMenu: SupernovaPopupMenu? = null
+        var reorder: FolderReorderDrag? = null
         // The group's name as of now: a rename typed into the title is saved
         // as the popup closes, which Edit does before opening the checklist.
         var groupName = group.name
@@ -4759,6 +4761,7 @@ class LauncherActivity :
                         showDrawerItemMenu(memberView, app, source = popup, windowAnchor = anchor.rootView).also { memberMenu = it }
                     }
                 }
+                reorder?.let(drag::armWindowDrag)
             }
         )
         adapter.decorateIcon = { icon, member ->
@@ -4822,6 +4825,17 @@ class LauncherActivity :
         // app held there, the drag it becomes, and the press that closes its
         // menu once modal (without also launching the app it lands on).
         popup?.let { window -> window.setTouchInterceptor { _, ev -> drag.routeGesture(ev, window) } }
+        reorder = (popup?.contentView as? ViewGroup)?.let { content ->
+            FolderReorderDrag(content, adapter, { viewModel.state.value.prefs }) { order ->
+                val orderedKeys = order.mapNotNull { id ->
+                    adapter.members.firstOrNull { it.id == id }?.let { item ->
+                        held[id]?.let { TabFolders.keyOf(it.id) }
+                            ?: item.toLaunchableApp()?.let(viewModel::hiddenKey)
+                    }
+                }
+                viewModel.setDrawerFolderOrder(group.id, orderedKeys)
+            }
+        }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
         syncRootClockForSurface()
