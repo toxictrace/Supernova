@@ -159,7 +159,8 @@ class LauncherActivity :
     override lateinit var workspaceAdapter: WorkspacePagerAdapter
     private lateinit var drawer: DrawerController
     private lateinit var drag: LiveDragController
-    private lateinit var widgets: WidgetController
+    internal lateinit var widgets: WidgetController
+        private set
     private lateinit var search: SearchController
     private val appSearch: com.supernova.launcher.ui.AppSearchController by lazy {
         com.supernova.launcher.ui.AppSearchController(this, viewModel, ::launchApp) { anchor, app, windowAnchor ->
