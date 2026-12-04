@@ -1,0 +1,86 @@
+Supernova 0.3.0 (30)
+Android 16 (API 36), Xiaomi 23013PC75G
+
+=== 2026-12-04T19:35:58.064229Z ===
+Version: 0.3.0 (30)
+Thread: main
+android.view.WindowManager$BadTokenException: Unable to add window -- token android.view.ViewRootImpl$W@a551337 is not valid; is your activity running?
+	at android.view.ViewRootImpl.setView(ViewRootImpl.java:1692)
+	at android.view.WindowManagerGlobal.addView(WindowManagerGlobal.java:500)
+	at android.view.WindowManagerImpl.addView(WindowManagerImpl.java:167)
+	at android.widget.PopupWindow.invokePopup(PopupWindow.java:1581)
+	at android.widget.PopupWindow.showAtLocation(PopupWindow.java:1346)
+	at android.widget.PopupWindow.showAtLocation(PopupWindow.java:1312)
+	at hz1.q(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:262)
+	at x90.h(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:494)
+	at aj.onClick(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:11)
+	at android.view.View.performClick(View.java:8204)
+	at android.view.View.performClickInternal(View.java:8181)
+	at android.view.View.-$$Nest$mperformClickInternal(Unknown Source:0)
+	at android.view.View$PerformClick.run(View.java:31919)
+	at android.os.Handler.handleCallback(Handler.java:1070)
+	at android.os.Handler.dispatchMessage(Handler.java:125)
+	at android.os.Looper.dispatchMessage(Looper.java:333)
+	at android.os.Looper.loopOnce(Looper.java:263)
+	at android.os.Looper.loop(Looper.java:367)
+	at android.app.ActivityThread.main(ActivityThread.java:9325)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:569)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:929)
+
+
+=== 2026-12-04T19:36:01.533519Z ===
+Version: 0.3.0 (30)
+Thread: main
+android.view.WindowManager$BadTokenException: Unable to add window -- token android.view.ViewRootImpl$W@b554fc3 is not valid; is your activity running?
+	at android.view.ViewRootImpl.setView(ViewRootImpl.java:1692)
+	at android.view.WindowManagerGlobal.addView(WindowManagerGlobal.java:500)
+	at android.view.WindowManagerImpl.addView(WindowManagerImpl.java:167)
+	at android.widget.PopupWindow.invokePopup(PopupWindow.java:1581)
+	at android.widget.PopupWindow.showAtLocation(PopupWindow.java:1346)
+	at android.widget.PopupWindow.showAtLocation(PopupWindow.java:1312)
+	at hz1.q(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:262)
+	at x90.h(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:494)
+	at aj.onClick(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:11)
+	at android.view.View.performClick(View.java:8204)
+	at android.view.View.performClickInternal(View.java:8181)
+	at android.view.View.-$$Nest$mperformClickInternal(Unknown Source:0)
+	at android.view.View$PerformClick.run(View.java:31919)
+	at android.os.Handler.handleCallback(Handler.java:1070)
+	at android.os.Handler.dispatchMessage(Handler.java:125)
+	at android.os.Looper.dispatchMessage(Looper.java:333)
+	at android.os.Looper.loopOnce(Looper.java:263)
+	at android.os.Looper.loop(Looper.java:367)
+	at android.app.ActivityThread.main(ActivityThread.java:9325)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:569)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:929)
+
+
+=== 2026-12-04T19:38:47.624344Z ===
+Version: 0.3.0 (30)
+Thread: main
+android.view.WindowManager$BadTokenException: Unable to add window -- token android.view.ViewRootImpl$W@2b2e7d8 is not valid; is your activity running?
+	at android.view.ViewRootImpl.setView(ViewRootImpl.java:1692)
+	at android.view.WindowManagerGlobal.addView(WindowManagerGlobal.java:500)
+	at android.view.WindowManagerImpl.addView(WindowManagerImpl.java:167)
+	at android.widget.PopupWindow.invokePopup(PopupWindow.java:1581)
+	at android.widget.PopupWindow.showAtLocation(PopupWindow.java:1346)
+	at android.widget.PopupWindow.showAtLocation(PopupWindow.java:1312)
+	at hz1.q(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:262)
+	at x90.h(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:494)
+	at aj.onClick(r8-map-id-822e9592fea9ed152b2437e190f675787d8ae8a9c2c2dc7fa655fe2c4875787b:11)
+	at android.view.View.performClick(View.java:8204)
+	at android.view.View.performClickInternal(View.java:8181)
+	at android.view.View.-$$Nest$mperformClickInternal(Unknown Source:0)
+	at android.view.View$PerformClick.run(View.java:31919)
+	at android.os.Handler.handleCallback(Handler.java:1070)
+	at android.os.Handler.dispatchMessage(Handler.java:125)
+	at android.os.Looper.dispatchMessage(Looper.java:333)
+	at android.os.Looper.loopOnce(Looper.java:263)
+	at android.os.Looper.loop(Looper.java:367)
+	at android.app.ActivityThread.main(ActivityThread.java:9325)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:569)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:929)
+
