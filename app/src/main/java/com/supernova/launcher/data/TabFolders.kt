@@ -93,8 +93,22 @@ object TabFolders {
             return seen
         }
 
+        // Every folder containing this folder, directly or through another folder.
+        // The reverse index makes one traversal reusable for all candidate containers.
+        fun ancestorIds(folder: DrawerGroup): Set<String> {
+            val seen = mutableSetOf(folder.id)
+            val pending = ArrayDeque<String>()
+            pending.addAll(parentsByChild[folder.id].orEmpty())
+            while (pending.isNotEmpty()) {
+                val parentId = pending.removeFirst()
+                if (seen.add(parentId)) pending.addAll(parentsByChild[parentId].orEmpty())
+            }
+            seen.remove(folder.id)
+            return seen
+        }
+
         fun canHold(parent: DrawerGroup, child: DrawerGroup): Boolean =
-            parent.id != child.id && parent.id !in nestedIds(child)
+            parent.id != child.id && child.id !in ancestorIds(parent)
 
         fun hasContent(folder: DrawerGroup, hasApps: (DrawerGroup) -> Boolean): Boolean {
             if (hasApps(folder)) return true
@@ -163,8 +177,10 @@ object FolderPlaces {
     fun of(folder: DrawerGroup, groups: List<DrawerGroup>): List<DrawerGroup> {
         val folders = groups.filter { it.type == DrawerGroupType.FOLDER }
         val index = TabFolders.Index(folders)
-        return groups.filter { it.type == DrawerGroupType.TAB || index.canHold(it, folder) }
-            .sortedBy { it.type != DrawerGroupType.TAB }
+        val blockedFolders = index.ancestorIds(folder) + folder.id
+        return groups.filter {
+            it.type == DrawerGroupType.TAB || it.id !in blockedFolders
+        }.sortedBy { it.type != DrawerGroupType.TAB }
     }
 
     // One index serves every path label in a place-picker dialog.

@@ -1609,8 +1609,10 @@ class LauncherViewModel(
         val appsByFolder = drawerFolderAppsById(all)
         val folderIndex = TabFolders.Index(all)
         val contentFolders = folderIndex.contentFolderIds { appsByFolder[it.id]?.isNotEmpty() == true }
+        val blockedFolders = if (group.type == DrawerGroupType.TAB) emptySet() else folderIndex.ancestorIds(group)
         val folders = all.filter { folder ->
-            val fits = group.type == DrawerGroupType.TAB || folderIndex.canHold(group, folder)
+            val fits = group.type == DrawerGroupType.TAB ||
+                (folder.id != group.id && folder.id !in blockedFolders)
             fits && (folder.id in contentFolders || isPicked(GroupPick.Folder(folder), group))
         }
         return folders.map(GroupPick::Folder) + apps.map(GroupPick::App)

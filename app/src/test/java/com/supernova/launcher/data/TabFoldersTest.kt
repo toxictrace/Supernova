@@ -115,6 +115,30 @@ class TabFoldersTest {
     }
 
     @Test
+    fun ancestorIndexMatchesNestedTraversalForEveryFolderPair() {
+        val a = folder("A", TabFolders.keyOf("C"))
+        val b = folder("B", TabFolders.keyOf("A"))
+        val c = folder("C", TabFolders.keyOf("B"))
+        val d = folder("D")
+        val all = listOf(a, b, c, d)
+        val index = TabFolders.Index(all)
+
+        all.forEach { parent ->
+            val ancestors = index.ancestorIds(parent)
+            all.forEach { child ->
+                assertEquals(
+                    parent.id != child.id && parent.id !in index.nestedIds(child),
+                    parent.id != child.id && child.id !in ancestors
+                )
+                assertEquals(
+                    parent.id != child.id && parent.id !in index.nestedIds(child),
+                    index.canHold(parent, child)
+                )
+            }
+        }
+    }
+
+    @Test
     fun aLoopEndsWhereItComesRound() {
         val a = folder("A", TabFolders.keyOf("B"))
         val b = folder("B", TabFolders.keyOf("A"))
