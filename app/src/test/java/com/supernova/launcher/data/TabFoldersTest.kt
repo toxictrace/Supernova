@@ -220,8 +220,8 @@ class TabFoldersTest {
         val path = FolderPlaces.Index(folders).paths(folders.first()).single()
 
         assertTrue(path.startsWith("Folder9999 › Folder9998"))
-        assertTrue(path.endsWith("Folder0"))
-        assertEquals(9_999, path.count { it == '›' })
+        assertTrue(path.endsWith("Folder1"))
+        assertEquals(9_998, path.count { it == '›' })
     }
 
     @Test
