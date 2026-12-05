@@ -130,6 +130,26 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
     // are left alone instead of being torn down on every state emission.
     private val renderedPages = mutableMapOf<Int, String>()
 
+    private data class PageSignatureEntry(
+        val items: List<LauncherItem>,
+        val folderMembers: Map<String, List<LauncherItem>>,
+        val prefsKey: String,
+        val iconGeneration: Int,
+        val pausedWorkProfiles: Set<Long>,
+        val landscape: Boolean,
+        val signature: String
+    )
+
+    private val pageSignatures = mutableMapOf<Int, PageSignatureEntry>()
+    private var pageItemsModel: com.supernova.launcher.data.LauncherModel? = null
+    private var pageItemsCols = 0
+    private var pageItemsRows = 0
+    private var pageItemsByPage: Map<Int, List<LauncherItem>> = emptyMap()
+    private var folderMembersById: Map<String, List<LauncherItem>> = emptyMap()
+    private var signaturePrefs: LauncherPrefs? = null
+    private var signaturePrefsLandscape = false
+    private var signaturePrefsKey = ""
+
     val realPageCount: Int get() = pageCount
 
     // Positions per copy: the real pages plus the slot while it is up.
@@ -225,6 +245,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                 slotRemovalPending = false
             }
             renderedPages.clear()
+            pageSignatures.clear()
             notifyDataSetChanged()
             return
         }
@@ -343,9 +364,84 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             pageSignatureMeasured(state, page)
         }
 
+    private fun preparePageItems(state: LauncherUiState) {
+        val model = state.model
+        val cols = state.prefs.gridCols
+        val rows = state.prefs.gridRows
+        if (pageItemsModel === model && pageItemsCols == cols && pageItemsRows == rows) return
+
+        val fitted = WorkspaceGeometry.fitted(model, cols, rows)
+        pageItemsByPage = fitted.items
+            .asSequence()
+            .filter { it.container == ContainerType.WORKSPACE }
+            .groupBy { it.page }
+        folderMembersById = model.items
+            .asSequence()
+            .filter { it.container == ContainerType.FOLDER && it.folderId != null }
+            .groupBy { it.folderId!! }
+            .mapValues { (_, members) -> members.sortedBy { it.rank } }
+
+        pageItemsModel = model
+        pageItemsCols = cols
+        pageItemsRows = rows
+    }
+
+    private fun pageItemsFor(state: LauncherUiState, page: Int): List<LauncherItem> {
+        preparePageItems(state)
+        return pageItemsByPage[page].orEmpty()
+    }
+
+    private fun sameItemReferences(first: List<LauncherItem>, second: List<LauncherItem>): Boolean =
+        first.size == second.size && first.indices.all { first[it] === second[it] }
+
     private fun pageSignatureMeasured(state: LauncherUiState, page: Int): String {
-        val pageItems = WorkspaceGeometry.fitted(state.model, state.prefs.gridCols, state.prefs.gridRows).items
-            .filter { it.container == ContainerType.WORKSPACE && it.page == page }
+        val pageItems = pageItemsFor(state, page)
+        val landscape = host.landscape()
+        val prefs = state.prefs
+        if (signaturePrefs !== prefs || signaturePrefsLandscape != landscape) {
+            signaturePrefs = prefs
+            signaturePrefsLandscape = landscape
+            signaturePrefsKey =
+                "${prefs.gridRows}x${prefs.gridCols}|${prefs.iconScale}|" +
+                    "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
+                    "${prefs.widgetPadding},${prefs.widgetCornerRadius}|" +
+                    "${prefs.labelSize},${prefs.desktopLabelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
+                    "${prefs.iconSwipeIndicator}|$landscape|" +
+                    "${prefs.folderPreviewStyle}|${prefs.badgeColor},${prefs.badgePosition},${prefs.badgeScale}|" +
+                    "${prefs.folderIconShape},${prefs.folderIconOutline}," +
+                    "${prefs.folderMatchWindowColor},${prefs.folderPlateColor}," +
+                    "${prefs.folderPrioritizeFirst},${prefs.folderBgColor}," +
+                    "${prefs.folderColumns},${prefs.folderMode}," +
+                    "${prefs.folderIconScale},${prefs.folderMatchDesktop}|" +
+                    "${prefs.styleConfig}|" +
+                    "${prefs.badgeTextColor},${prefs.badgeCornerRadius},${prefs.badgeOutline},${prefs.badgeOnCorner}|" +
+                    "${prefs.badges},${BadgeStyle.effective(prefs)},${prefs.folderBadges}|" +
+                    "${prefs.badgeApps.sorted().joinToString(",")}"
+        }
+
+        val folderIds = pageItems.asSequence()
+            .filter { it.itemType == ItemType.FOLDER }
+            .map { it.id }
+            .toSet()
+        val folderMembers = folderIds.associateWith { folderMembersById[it].orEmpty() }
+        val previous = pageSignatures[page]
+        val sameFolders = previous?.folderMembers?.let { old ->
+            old.size == folderMembers.size && folderMembers.all { (id, members) ->
+                val oldMembers = old[id] ?: return@all false
+                sameItemReferences(oldMembers, members)
+            }
+        } == true
+        if (previous != null &&
+            sameItemReferences(previous.items, pageItems) &&
+            sameFolders &&
+            previous.prefsKey == signaturePrefsKey &&
+            previous.iconGeneration == state.iconGeneration &&
+            previous.pausedWorkProfiles == state.pausedWorkProfiles &&
+            previous.landscape == landscape
+        ) {
+            return previous.signature
+        }
+
         // The page adds its items in list order, which is their stacking where
         // they overlap, so a Bring to front or Send to back rebinds it.
         val stack = pageItems.joinToString(",") { it.id }
@@ -355,61 +451,31 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                 "${it.id}:${it.cellX},${it.cellY},${it.spanX},${it.spanY},${it.halfCells}," +
                     "${it.workspaceX},${it.workspaceY},${it.label}," +
                     "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
-                    // A restored widget's new id swaps its placeholder for the real view.
                     "${it.appWidgetId}" +
-                    // Pausing work apps greys their icons.
                     PausedIcon.mark(state, it.userSerial) +
                     FolderIconDrawable.customIconKey(it) +
-                    // A folder's icon is drawn from its members, which live
-                    // in the FOLDER container: an app dropped in from the
-                    // dock or the drawer changes nothing else on this page,
-                    // and the icon stayed a member short without this.
-                    if (it.itemType == ItemType.FOLDER) {
-                        folderSignature(state, it.id)
-                    } else {
-                        ""
-                    }
+                    if (it.itemType == ItemType.FOLDER) folderSignature(state, folderMembers[it.id].orEmpty()) else ""
             }
-        val prefs = state.prefs
-        return "$items|$stack|${prefs.gridRows}x${prefs.gridCols}|${prefs.iconScale}|" +
-            "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
-            "${prefs.widgetPadding},${prefs.widgetCornerRadius}|" +
-            "${prefs.labelSize},${prefs.desktopLabelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
-            "${prefs.iconSwipeIndicator}|" +
-            // A rotation changes the padding and the cell arithmetic below,
-            // and nothing in the prefs announces it.
-            "${host.landscape()}|" +
-            "${prefs.folderPreviewStyle}|${prefs.badgeColor},${prefs.badgePosition},${prefs.badgeScale}|" +
-            // Folder icon appearance: the dock's signature takes every pref,
-            // and without these a page kept its old plates until a restart.
-            "${prefs.folderIconShape},${prefs.folderIconOutline}," +
-            "${prefs.folderMatchWindowColor},${prefs.folderPlateColor}," +
-            "${prefs.folderPrioritizeFirst},${prefs.folderBgColor}," +
-            // The window's order and columns pick the preview's members.
-            "${prefs.folderColumns},${prefs.folderMode}," +
-            "${prefs.folderIconScale},${prefs.folderMatchDesktop}," +
-            "${prefs.styleConfig}|" +
-            "${prefs.badgeTextColor},${prefs.badgeCornerRadius},${prefs.badgeOutline},${prefs.badgeOnCorner}|" +
-            // The rest of the badge settings belong here too. They were
-            // missing, and the only thing that applied them was the badge
-            // collector rebuilding the world on every return to home - so
-            // once that collector started diffing, a toggle flipped in
-            // Settings stopped showing up at all.
-            "${prefs.badges},${BadgeStyle.effective(prefs)},${prefs.folderBadges}|" +
-            "${prefs.badgeApps.sorted().joinToString(",")}|" +
-            "${state.iconGeneration}"
+        val signature = "$items|$stack|$signaturePrefsKey|${state.iconGeneration}"
+        pageSignatures[page] = PageSignatureEntry(
+            items = pageItems,
+            folderMembers = folderMembers,
+            prefsKey = signaturePrefsKey,
+            iconGeneration = state.iconGeneration,
+            pausedWorkProfiles = state.pausedWorkProfiles,
+            landscape = landscape,
+            signature = signature
+        )
+        return signature
     }
 
-    private fun folderSignature(state: LauncherUiState, folderId: String): String =
-        state.model.items
-            .filter { it.container == ContainerType.FOLDER && it.folderId == folderId }
-            .sortedBy { it.rank }
-            .joinToString(",", prefix = "[", postfix = "]") {
-                // A shortcut member's Edit changes its tile in the preview.
-                "${it.id}:${it.packageName}/${it.className}/${it.shortcutEdit?.hashCode()}" +
-                    "/${it.appEdit?.hashCode()}" +
-                    PausedIcon.mark(state, it.userSerial)
-            }
+    private fun folderSignature(state: LauncherUiState, members: List<LauncherItem>): String =
+        members.joinToString(",", prefix = "[", postfix = "]") {
+            // A shortcut member's Edit changes its tile in the preview.
+            "${it.id}:${it.packageName}/${it.className}/${it.shortcutEdit?.hashCode()}" +
+                "/${it.appEdit?.hashCode()}" +
+                PausedIcon.mark(state, it.userSerial)
+        }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
@@ -523,8 +589,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             }
             val boundWidgets = mutableListOf<Pair<LauncherItem, View>>()
             val pageItems = com.supernova.launcher.PerformanceLogger.measure("workspace.page.collect_items") {
-                WorkspaceGeometry.fitted(state.model, cols, rows).items
-                    .filter { it.container == ContainerType.WORKSPACE && it.page == page }
+                pageItemsFor(state, page)
             }
             val widgetCount = pageItems.count { it.itemType == ItemType.WIDGET }
             com.supernova.launcher.PerformanceLogger.mark("workspace.page.item_counts", "page=$page; items=${pageItems.size}; widgets=$widgetCount; icons=${pageItems.size - widgetCount}")
