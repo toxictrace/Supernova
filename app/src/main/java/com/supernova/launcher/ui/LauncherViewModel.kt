@@ -1431,7 +1431,8 @@ class LauncherViewModel(
     // The drawer folders a drawer folder holds that have something to show.
     fun drawerFolderFolders(group: DrawerGroup): List<DrawerGroup> {
         val folders = drawerFolderGroups()
-        return TabFolders.heldBy(group, folders).filter { hasFolderContent(it, folders) }
+        val appsByFolder = drawerFolderAppsById(folders)
+        return TabFolders.heldBy(group, folders).filter { hasFolderContent(it, folders, appsByFolder) }
     }
 
     // Whether a drawer folder shows: an app of its own, or a folder inside
@@ -1439,11 +1440,22 @@ class LauncherViewModel(
     fun drawerFolderHasContent(group: DrawerGroup): Boolean =
         drawerFolderHasContent(group, drawerFolderGroups())
 
-    fun drawerFolderHasContent(group: DrawerGroup, folders: List<DrawerGroup>): Boolean =
-        hasFolderContent(group, folders)
+    fun drawerFolderHasContent(group: DrawerGroup, folders: List<DrawerGroup>): Boolean {
+        val appsByFolder = drawerFolderAppsById(folders)
+        return hasFolderContent(group, folders, appsByFolder)
+    }
 
-    private fun hasFolderContent(group: DrawerGroup, folders: List<DrawerGroup>): Boolean =
-        TabFolders.hasContent(group, folders) { drawerFolderApps(it).isNotEmpty() }
+    fun drawerFolderHasContent(
+        group: DrawerGroup,
+        folders: List<DrawerGroup>,
+        appsByFolder: Map<String, List<LaunchableApp>>
+    ): Boolean = hasFolderContent(group, folders, appsByFolder)
+
+    private fun hasFolderContent(
+        group: DrawerGroup,
+        folders: List<DrawerGroup>,
+        appsByFolder: Map<String, List<LaunchableApp>>
+    ): Boolean = TabFolders.hasContent(group, folders) { appsByFolder[it.id]?.isNotEmpty() == true }
 
     // A drawer folder's card and preview: its folders and apps, in A-Z
     // together as the drawer lists them, or its folders first where the
@@ -1583,9 +1595,10 @@ class LauncherViewModel(
     // (#229), but never itself or one it sits inside.
     fun groupPicks(group: DrawerGroup, apps: List<LaunchableApp>): List<GroupPick> {
         val all = drawerFolderGroups()
+        val appsByFolder = drawerFolderAppsById(all)
         val folders = all.filter { folder ->
             val fits = group.type == DrawerGroupType.TAB || TabFolders.canHold(group, folder, all)
-            fits && (hasFolderContent(folder, all) || isPicked(GroupPick.Folder(folder), group))
+            fits && (hasFolderContent(folder, all, appsByFolder) || isPicked(GroupPick.Folder(folder), group))
         }
         return folders.map(GroupPick::Folder) + apps.map(GroupPick::App)
     }
@@ -1605,6 +1618,27 @@ class LauncherViewModel(
     // Hidden, the bar leaves the drawer one list of every app: no tab, the
     // Work tab included, can take apps out of it where nobody can reach them.
     fun drawerTabBarShown(): Boolean = state.value.prefs.drawerTabBar != DrawerTabBar.NONE
+
+    // Build every folder's app list in one pass over the visible apps.
+    // Folder membership is indexed first, so each app is visited only once.
+    fun drawerFolderAppsById(folders: List<DrawerGroup>): Map<String, List<LaunchableApp>> {
+        val (visible, keys) = visibleAppKeys()
+        val excludeWork = workTabActive()
+        val foldersByMember = HashMap<String, MutableList<String>>()
+        folders.forEach { folder ->
+            folder.members.forEach { key ->
+                foldersByMember.getOrPut(key) { mutableListOf() }.add(folder.id)
+            }
+        }
+        val appsByFolder = folders.associate { it.id to ArrayList<LaunchableApp>() }
+        visible.forEachIndexed { index, app ->
+            if (excludeWork && app.work) return@forEachIndexed
+            foldersByMember[keys[index]]?.forEach { folderId ->
+                appsByFolder[folderId]?.add(app)
+            }
+        }
+        return appsByFolder.mapValues { (_, apps) -> apps.toList() }
+    }
 
     // A drawer folder's apps as the All list shows them: with the Work tab
     // on, a work app stays in that tab, out of the personal folders.
