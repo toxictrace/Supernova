@@ -732,9 +732,9 @@ class AppCatalog(
 
     // A pack drawable pushed through the normal pipeline so it matches the
     // global shape; used for custom folder icons.
-    fun renderPackDrawable(packPackage: String, drawableName: String): Drawable? {
-        val source = packDrawable(packPackage, drawableName) ?: return null
-        return if (AppIconSource.isAppIcon(packPackage)) {
+    fun renderPackDrawable(packPackage: String, drawableName: String): Drawable? = synchronized(renderLock) {
+        val source = packDrawable(packPackage, drawableName) ?: return@synchronized null
+        if (AppIconSource.isAppIcon(packPackage)) {
             renderPickedAppIcon(source)
         } else {
             runLogged("render pack drawable") {
