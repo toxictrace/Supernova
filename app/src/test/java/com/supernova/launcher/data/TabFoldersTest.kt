@@ -211,6 +211,20 @@ class TabFoldersTest {
     }
 
     @Test
+    fun pathsHandleDeepFolderChainsWithoutRecursion() {
+        val folders = (0 until 10_000).map { index ->
+            if (index == 0) folder("Folder" + index)
+            else folder("Folder" + index, TabFolders.keyOf("Folder" + (index - 1)))
+        }
+
+        val path = FolderPlaces.Index(folders).paths(folders.first()).single()
+
+        assertTrue(path.startsWith("Folder9999 › Folder9998"))
+        assertTrue(path.endsWith("Folder0"))
+        assertEquals(9_999, path.count { it == '›' })
+    }
+
+    @Test
     fun pathsStopAtALoop() {
         val a = DrawerGroup("A", setOf(TabFolders.keyOf("b")), id = "a", type = DrawerGroupType.FOLDER)
         val b = DrawerGroup("B", setOf(TabFolders.keyOf("a")), id = "b", type = DrawerGroupType.FOLDER)
