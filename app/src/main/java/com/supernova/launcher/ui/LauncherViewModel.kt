@@ -1215,7 +1215,19 @@ class LauncherViewModel(
             inputs.size == now.size && inputs.indices.all { inputs[it] === now[it] }
     }
 
+    private class RecentAppsMemo(
+        val apps: List<LaunchableApp>,
+        val counts: Map<String, Int>,
+        val recent: List<String>,
+        val limit: Int,
+        val value: List<LaunchableApp>
+    ) {
+        fun matches(nowApps: List<LaunchableApp>, nowLimit: Int, nowCounts: Map<String, Int>, nowRecent: List<String>): Boolean =
+            apps === nowApps && counts === nowCounts && recent === nowRecent && limit == nowLimit
+    }
+
     @Volatile private var visibleAppsMemo: Memo<Pair<List<LaunchableApp>, List<String>>>? = null
+    @Volatile private var recentAppsMemo: RecentAppsMemo? = null
     @Volatile private var drawerGroupsMemo: Memo<List<DrawerGroup>>? = null
 
     // Listed only while the space is unlocked (AppCatalog).
@@ -1337,7 +1349,15 @@ class LauncherViewModel(
     // The apps opened most recently (search's row of them, and the drawer's
     // top row). Until there is any recency to go on, the most-launched stand
     // in.
-    fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
+    fun recentApps(limit: Int): List<LaunchableApp> {
+        val apps = visibleApps()
+        val counts = launchCounts
+        val recent = recentLaunches
+        recentAppsMemo?.takeIf { it.matches(apps, limit, counts, recent) }?.let { return it.value }
+        val result = DrawerOrder.recentRow(apps, AppUsage(counts, recent, ::hiddenKey), limit)
+        recentAppsMemo = RecentAppsMemo(apps, counts, recent, limit, result)
+        return result
+    }
 
     fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
 
