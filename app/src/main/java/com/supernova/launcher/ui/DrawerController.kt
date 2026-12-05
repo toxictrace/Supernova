@@ -2160,7 +2160,6 @@ class DrawerController(
             // The app list is unchanged when only an override moved, so DiffUtil
             // won't rebind; force it so the re-rendered icons show immediately.
             if (iconsChanged) adapter.notifyDataSetChanged()
-            syncPages()
         } else {
             needsRefresh = true
             if (state.apps.isNotEmpty()) populateWhenIdle()
