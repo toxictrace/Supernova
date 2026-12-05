@@ -1404,7 +1404,11 @@ class LauncherViewModel(
 
     // Whether a drawer folder shows: an app of its own, or a folder inside
     // it that has one.
-    fun drawerFolderHasContent(group: DrawerGroup): Boolean = hasFolderContent(group, drawerFolderGroups())
+    fun drawerFolderHasContent(group: DrawerGroup): Boolean =
+        drawerFolderHasContent(group, drawerFolderGroups())
+
+    fun drawerFolderHasContent(group: DrawerGroup, folders: List<DrawerGroup>): Boolean =
+        hasFolderContent(group, folders)
 
     private fun hasFolderContent(group: DrawerGroup, folders: List<DrawerGroup>): Boolean =
         TabFolders.hasContent(group, folders) { drawerFolderApps(it).isNotEmpty() }
