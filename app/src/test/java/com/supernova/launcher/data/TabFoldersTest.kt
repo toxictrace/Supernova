@@ -203,6 +203,14 @@ class TabFoldersTest {
     }
 
     @Test
+    fun pathsIgnoreSelfParentBeforeTraversal() {
+        val self = folder("Self", TabFolders.keyOf("Self"))
+        val holder = folder("Holder", TabFolders.keyOf("Self"))
+
+        assertEquals(listOf("Holder"), FolderPlaces.Index(listOf(self, holder)).paths(self))
+    }
+
+    @Test
     fun pathsStopAtALoop() {
         val a = DrawerGroup("A", setOf(TabFolders.keyOf("b")), id = "a", type = DrawerGroupType.FOLDER)
         val b = DrawerGroup("B", setOf(TabFolders.keyOf("a")), id = "b", type = DrawerGroupType.FOLDER)

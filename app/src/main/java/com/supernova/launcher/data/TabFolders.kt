@@ -194,8 +194,12 @@ object FolderPlaces {
                     }
                 }
             }
-            indexed.mapValues { (_, parents) ->
-                parents.sortedBy { it.type != DrawerGroupType.TAB }
+            indexed.mapValues { (member, parents) ->
+                val childId = TabFolders.idOf(member)
+                parents.asSequence()
+                    .filter { it.id != childId }
+                    .sortedBy { it.type != DrawerGroupType.TAB }
+                    .toList()
             }
         }
 
