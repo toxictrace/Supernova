@@ -212,12 +212,20 @@ object FolderPlaces {
             parentsByChild[TabFolders.keyOf(folder.id)].orEmpty()
 
         private fun pathTo(group: DrawerGroup, seen: MutableSet<String>): String {
-            val outer = if (group.type == DrawerGroupType.TAB || !seen.add(group.id)) {
-                null
-            } else {
-                parents(group).firstOrNull { it.id !in seen }
+            val names = mutableListOf<String>()
+            var current = group
+            while (true) {
+                names.add(current.name)
+                if (current.type == DrawerGroupType.TAB || !seen.add(current.id)) break
+                val outer = parents(current).firstOrNull { it.id !in seen } ?: break
+                current = outer
             }
-            return if (outer == null) group.name else pathTo(outer, seen) + STEP + group.name
+            return buildString {
+                for (index in names.lastIndex downTo 0) {
+                    if (index != names.lastIndex) append(STEP)
+                    append(names[index])
+                }
+            }
         }
     }
 
