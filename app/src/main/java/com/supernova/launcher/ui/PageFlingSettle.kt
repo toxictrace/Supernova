@@ -6,6 +6,7 @@ import android.view.animation.Interpolator
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SnapHelper
+import com.supernova.launcher.data.LauncherPrefs
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -16,19 +17,29 @@ import kotlin.math.sin
 // behind; a slow release keeps that 300ms ceiling. The snap helper still
 // picks the target page and the distance; only the settle's timing changes.
 internal object PageFlingSettle {
-    fun attach(recycler: RecyclerView) {
+    fun attach(recycler: RecyclerView, prefs: () -> LauncherPrefs) {
         val snap = recycler.onFlingListener as? SnapHelper ?: return
         recycler.onFlingListener = object : RecyclerView.OnFlingListener() {
             override fun onFling(velocityX: Int, velocityY: Int): Boolean =
-                settle(recycler, snap, velocityX, velocityY)
+                settle(recycler, snap, velocityX, velocityY, prefs())
         }
     }
 
     // RecyclerView only calls this past its minimum fling speed.
-    private fun settle(recycler: RecyclerView, snap: SnapHelper, velocityX: Int, velocityY: Int): Boolean {
+    private fun settle(
+        recycler: RecyclerView,
+        snap: SnapHelper,
+        velocityX: Int,
+        velocityY: Int,
+        prefs: LauncherPrefs
+    ): Boolean {
         val layout = recycler.layoutManager
         val target = layout?.let { snap.findTargetSnapPosition(it, velocityX, velocityY) } ?: RecyclerView.NO_POSITION
         if (layout == null || target == RecyclerView.NO_POSITION) return false
+        if (!Animations.enabled(prefs)) {
+            recycler.scrollToPosition(target)
+            return true
+        }
         val horizontal = layout.canScrollHorizontally()
         val velocity = abs(if (horizontal) velocityX else velocityY).toFloat()
         val pageSize = if (horizontal) recycler.width else recycler.height
@@ -37,7 +48,8 @@ internal object PageFlingSettle {
             override fun onTargetFound(targetView: View, state: RecyclerView.State, action: Action) {
                 val distance = snap.calculateDistanceToFinalSnap(layout, targetView) ?: return
                 val (dx, dy) = distance[0] to distance[1]
-                val duration = durationMs(abs(if (horizontal) dx else dy), pageSize, velocity, density)
+                val baseDuration = durationMs(abs(if (horizontal) dx else dy), pageSize, velocity, density)
+                val duration = Animations.duration(prefs, baseDuration.toLong()).coerceAtLeast(1L).toInt()
                 if (duration > 0) action.update(dx, dy, duration, QuinticOut)
             }
 
