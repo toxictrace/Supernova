@@ -320,11 +320,12 @@ class AppDrawerAdapter(
 
     // submit() already reapplies the current query to its new entries.
     // Tab changes use this guard to avoid filtering that same list twice.
-    fun filterIfChanged(query: String) {
+    fun filterIfChanged(query: String): Boolean {
         val normalized = query.trim().lowercase()
-        if (this.query == normalized) return
+        if (this.query == normalized) return false
         this.query = normalized
         applyFilter()
+        return true
     }
 
     private fun applyFilter(replace: Boolean = false) {
