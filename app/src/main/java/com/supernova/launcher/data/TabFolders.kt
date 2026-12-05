@@ -56,6 +56,7 @@ object TabFolders {
     // Build once per operation so nested traversal does not rescan every folder.
     class Index(private val folders: List<DrawerGroup>) {
         private val childrenByParent: Map<String, List<DrawerGroup>>
+        private val parentsByChild: Map<String, List<String>>
 
         init {
             val parentsByMember = HashMap<String, MutableList<String>>()
@@ -67,12 +68,15 @@ object TabFolders {
                 }
             }
             val children = HashMap<String, MutableList<DrawerGroup>>()
+            val parents = HashMap<String, MutableList<String>>()
             folders.forEach { child ->
                 parentsByMember[keyOf(child.id)]?.forEach { parentId ->
                     children.getOrPut(parentId) { mutableListOf() }.add(child)
+                    parents.getOrPut(child.id) { mutableListOf() }.add(parentId)
                 }
             }
             childrenByParent = children
+            parentsByChild = parents
         }
 
         fun heldBy(folder: DrawerGroup): List<DrawerGroup> =
@@ -103,6 +107,22 @@ object TabFolders {
                 pending.addAll(heldBy(next))
             }
             return false
+        }
+
+        // All folders that can reach apps through nested folders, computed in one reverse traversal.
+        fun contentFolderIds(hasApps: (DrawerGroup) -> Boolean): Set<String> {
+            val content = mutableSetOf<String>()
+            val pending = ArrayDeque<String>()
+            folders.forEach { folder ->
+                if (hasApps(folder) && content.add(folder.id)) pending.addLast(folder.id)
+            }
+            while (pending.isNotEmpty()) {
+                val childId = pending.removeFirst()
+                parentsByChild[childId].orEmpty().forEach { parentId ->
+                    if (content.add(parentId)) pending.addLast(parentId)
+                }
+            }
+            return content
         }
 
         fun nestedKeys(leavesMainList: (DrawerGroup) -> Boolean): Set<String> =
