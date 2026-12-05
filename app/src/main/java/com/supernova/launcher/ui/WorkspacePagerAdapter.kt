@@ -150,6 +150,16 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
     private var signaturePrefsLandscape = false
     private var signaturePrefsKey = ""
 
+    // Inputs that can change workspace page contents or their rendering.
+    // Unrelated state emissions do not need a page-by-page signature pass.
+    private var lastRefreshItems: List<LauncherItem>? = null
+    private var lastRefreshPrefs: LauncherPrefs? = null
+    private var lastRefreshPageCount = 0
+    private var lastRefreshLooping = false
+    private var lastRefreshIconGeneration = Int.MIN_VALUE
+    private var lastRefreshPausedWorkProfiles: Set<Long> = emptySet()
+    private var lastRefreshLandscape = false
+
     val realPageCount: Int get() = pageCount
 
     // Positions per copy: the real pages plus the slot while it is up.
@@ -231,6 +241,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             .maxOfOrNull { it.page + 1 } ?: 1
         val newCount = max(1, max(model.pageCount, itemMax))
         val newLooping = state.prefs.infiniteScroll && newCount > 1
+        val landscape = host.landscape()
 
         // First bindable refresh: the item count goes 0 -> N, so this needs
         // the wholesale notify below rather than the per-page diff.
@@ -247,12 +258,38 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             renderedPages.clear()
             pageSignatures.clear()
             notifyDataSetChanged()
+            rememberRefreshInputs(state, newCount, newLooping, landscape)
             return
         }
+
+        if (lastRefreshItems === model.items &&
+            lastRefreshPrefs === state.prefs &&
+            lastRefreshPageCount == newCount &&
+            lastRefreshLooping == newLooping &&
+            lastRefreshIconGeneration == state.iconGeneration &&
+            lastRefreshPausedWorkProfiles == state.pausedWorkProfiles &&
+            lastRefreshLandscape == landscape
+        ) return
 
         (0 until pageCount).forEach { page ->
             if (renderedPages[page] != pageSignature(state, page)) notifyRealPageChanged(page)
         }
+        rememberRefreshInputs(state, newCount, newLooping, landscape)
+    }
+
+    private fun rememberRefreshInputs(
+        state: LauncherUiState,
+        pageCount: Int,
+        looping: Boolean,
+        landscape: Boolean
+    ) {
+        lastRefreshItems = state.model.items
+        lastRefreshPrefs = state.prefs
+        lastRefreshPageCount = pageCount
+        lastRefreshLooping = looping
+        lastRefreshIconGeneration = state.iconGeneration
+        lastRefreshPausedWorkProfiles = state.pausedWorkProfiles
+        lastRefreshLandscape = landscape
     }
 
     // A real page renders at up to three positions while looping, a copy
