@@ -209,7 +209,7 @@ object FolderPlaces {
             parents(folder).map { pathTo(it, mutableSetOf(folder.id)) }
 
         private fun parents(folder: DrawerGroup): List<DrawerGroup> =
-            parentsByChild[TabFolders.keyOf(folder.id)].orEmpty().filter { it.id != folder.id }
+            parentsByChild[TabFolders.keyOf(folder.id)].orEmpty()
 
         private fun pathTo(group: DrawerGroup, seen: MutableSet<String>): String {
             val outer = if (group.type == DrawerGroupType.TAB || !seen.add(group.id)) {
