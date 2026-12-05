@@ -177,7 +177,7 @@ object FolderPlaces {
     fun of(folder: DrawerGroup, groups: List<DrawerGroup>): List<DrawerGroup> {
         val folders = groups.filter { it.type == DrawerGroupType.FOLDER }
         val index = TabFolders.Index(folders)
-        val blockedFolders = index.ancestorIds(folder) + folder.id
+        val blockedFolders = index.nestedIds(folder) + folder.id
         return groups.filter {
             it.type == DrawerGroupType.TAB || it.id !in blockedFolders
         }.sortedBy { it.type != DrawerGroupType.TAB }
