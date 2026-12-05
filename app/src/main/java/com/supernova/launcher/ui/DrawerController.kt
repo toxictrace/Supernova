@@ -412,8 +412,12 @@ class DrawerController(
             com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.submit_incoming") { submit(replace = true) }
             val query = binding.drawerSearch.text?.toString().orEmpty()
             if (query.isNotEmpty()) {
-                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.filter_incoming") { adapter.filterIfChanged(query) }
-                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.sync_incoming") { syncPages() }
+                val filtered = com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.filter_incoming") {
+                    adapter.filterIfChanged(query)
+                }
+                if (filtered) {
+                    com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.sync_incoming") { syncPages() }
+                }
             }
             recycler.scrollToPosition(0)
             recycler.itemAnimator?.endAnimations()
@@ -428,8 +432,12 @@ class DrawerController(
             com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.submit_restore") { submit(replace = true) }
             val restoreQuery = binding.drawerSearch.text?.toString().orEmpty()
             if (restoreQuery.isNotEmpty()) {
-                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.filter_restore") { adapter.filterIfChanged(restoreQuery) }
-                com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.sync_restore") { syncPages() }
+                val filtered = com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.filter_restore") {
+                    adapter.filterIfChanged(restoreQuery)
+                }
+                if (filtered) {
+                    com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.sync_restore") { syncPages() }
+                }
             }
             recycler.layoutManager?.onRestoreInstanceState(previousState)
             recycler.itemAnimator?.endAnimations()
