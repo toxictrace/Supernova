@@ -37,10 +37,11 @@ class GroupPlacePick(
         val saved = places.map { viewModel.isPicked(pick, it) }.toBooleanArray()
         val ticks = saved.copyOf()
         val groups = viewModel.drawerGroups()
+        val paths = FolderPlaces.Index(groups)
         val labels = places.map { place ->
             val where = when {
                 place.type == DrawerGroupType.TAB -> context.getString(R.string.group_type_tab)
-                else -> FolderPlaces.paths(place, groups).takeIf { it.isNotEmpty() }
+                else -> paths.paths(place).takeIf { it.isNotEmpty() }
                     ?.let { context.getString(R.string.group_folder_in, it.joinToString(", ")) }
                     ?: context.getString(R.string.folder)
             }

@@ -147,28 +147,42 @@ object FolderPlaces {
             .sortedBy { it.type != DrawerGroupType.TAB }
     }
 
-    // Where a folder sits (#285), so folders with the same name can be told
-    // apart: one path per tab or folder holding it, outermost first ("Other",
-    // "Other › Google"). A parent folder held in several places shows its
-    // first; empty for a folder no tab or folder holds.
-    fun paths(folder: DrawerGroup, groups: List<DrawerGroup>): List<String> =
-        parents(folder, groups).map { pathTo(it, groups, mutableSetOf(folder.id)) }
-
-    private fun parents(folder: DrawerGroup, groups: List<DrawerGroup>): List<DrawerGroup> {
-        val key = TabFolders.keyOf(folder.id)
-        return groups.filter { it.id != folder.id && key in it.members }
-            .sortedBy { it.type != DrawerGroupType.TAB }
-    }
-
-    // A loop a backup brought in stops at a folder already on the path.
-    private fun pathTo(group: DrawerGroup, groups: List<DrawerGroup>, seen: MutableSet<String>): String {
-        val outer = if (group.type == DrawerGroupType.TAB || !seen.add(group.id)) {
-            null
-        } else {
-            parents(group, groups).firstOrNull { it.id !in seen }
+    // One index serves every path label in a place-picker dialog.
+    class Index(groups: List<DrawerGroup>) {
+        private val parentsByChild: Map<String, List<DrawerGroup>> = run {
+            val indexed = HashMap<String, MutableList<DrawerGroup>>()
+            groups.forEach { parent ->
+                parent.members.forEach { member ->
+                    if (TabFolders.idOf(member) != null) {
+                        indexed.getOrPut(member) { mutableListOf() }.add(parent)
+                    }
+                }
+            }
+            indexed.mapValues { (_, parents) ->
+                parents.sortedBy { it.type != DrawerGroupType.TAB }
+            }
         }
-        return if (outer == null) group.name else pathTo(outer, groups, seen) + STEP + group.name
+
+        // Where a folder sits (#285), outermost first. A parent held in
+        // several places shows its first; loops stop at an already seen folder.
+        fun paths(folder: DrawerGroup): List<String> =
+            parents(folder).map { pathTo(it, mutableSetOf(folder.id)) }
+
+        private fun parents(folder: DrawerGroup): List<DrawerGroup> =
+            parentsByChild[TabFolders.keyOf(folder.id)].orEmpty().filter { it.id != folder.id }
+
+        private fun pathTo(group: DrawerGroup, seen: MutableSet<String>): String {
+            val outer = if (group.type == DrawerGroupType.TAB || !seen.add(group.id)) {
+                null
+            } else {
+                parents(group).firstOrNull { it.id !in seen }
+            }
+            return if (outer == null) group.name else pathTo(outer, seen) + STEP + group.name
+        }
     }
+
+    fun paths(folder: DrawerGroup, groups: List<DrawerGroup>): List<String> =
+        Index(groups).paths(folder)
 }
 
 // A row in a drawer group's Select apps: an app, or a drawer folder a tab
