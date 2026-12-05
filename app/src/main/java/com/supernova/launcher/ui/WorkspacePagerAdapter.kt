@@ -314,11 +314,9 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
     // are on, and a folder's icon is drawn from its members.
     fun invalidatePagesWith(matches: (LauncherItem) -> Boolean) {
         if (!bindable) return
-        val items = host.state().model.items
+        val state = host.state()
         (0 until pageCount).forEach { page ->
-            val hit = items.any {
-                it.container == ContainerType.WORKSPACE && it.page == page && matches(it)
-            }
+            val hit = pageItemsFor(state, page).any(matches)
             if (hit) {
                 renderedPages.remove(page)
                 notifyRealPageChanged(page)
