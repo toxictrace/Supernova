@@ -46,7 +46,7 @@ object PageTransformers {
     // supplies the page's layout offset itself; a single drawer body does not,
     // so its caller adds that horizontal offset after this effect is applied.
     fun applyEffect(page: View, effect: ScrollEffect, position: Float) {
-        val transform = transformFor(effect) ?: run {
+        if (effect == ScrollEffect.NONE) {
             resetTransforms(page)
             return
         }
@@ -56,32 +56,31 @@ object PageTransformers {
         if (abs(position) >= 1f) {
             resetTransforms(page)
             page.alpha = 0f
-        } else {
-            resetTransforms(page)
-            page.alpha = 1f
-            transform(page, position)
+            return
+        }
+        resetTransforms(page)
+        page.alpha = 1f
+        // Dispatch directly: this runs on every pager frame, so avoid
+        // allocating a function reference for the selected effect each time.
+        when (effect) {
+            ScrollEffect.NONE -> Unit
+            ScrollEffect.SIMPLE -> simple(page, position)
+            ScrollEffect.ZOOM -> zoom(page, position)
+            ScrollEffect.ACCORDION -> accordion(page, position)
+            ScrollEffect.FLIP -> flip(page, position)
+            ScrollEffect.DEPTH -> depth(page, position)
+            ScrollEffect.CUBE -> cube(page, position)
+            ScrollEffect.CARD_STACK -> cardStack(page, position)
+            ScrollEffect.TABLET -> tablet(page, position)
+            ScrollEffect.REVOLVING_DOOR -> revolvingDoor(page, position)
+            ScrollEffect.FLIP_VERTICAL -> flipVertical(page, position)
+            ScrollEffect.IN_AND_OUT -> inAndOut(page, position)
+            ScrollEffect.GLASS -> glass(page, position)
+            ScrollEffect.WIPE -> wipe(page, position)
+            ScrollEffect.ZOOM_FADE -> zoomFade(page, position)
+            ScrollEffect.THROW -> throwAway(page, position)
         }
     }
-
-    private fun transformFor(effect: ScrollEffect): ((View, Float) -> Unit)? =
-        when (effect) {
-            ScrollEffect.NONE -> null
-            ScrollEffect.SIMPLE -> ::simple
-            ScrollEffect.ZOOM -> ::zoom
-            ScrollEffect.ACCORDION -> ::accordion
-            ScrollEffect.FLIP -> ::flip
-            ScrollEffect.DEPTH -> ::depth
-            ScrollEffect.CUBE -> ::cube
-            ScrollEffect.CARD_STACK -> ::cardStack
-            ScrollEffect.TABLET -> ::tablet
-            ScrollEffect.REVOLVING_DOOR -> ::revolvingDoor
-            ScrollEffect.FLIP_VERTICAL -> ::flipVertical
-            ScrollEffect.IN_AND_OUT -> ::inAndOut
-            ScrollEffect.GLASS -> ::glass
-            ScrollEffect.WIPE -> ::wipe
-            ScrollEffect.ZOOM_FADE -> ::zoomFade
-            ScrollEffect.THROW -> ::throwAway
-        }
 
     // Transformers only restore what they themselves mutate; call this on the
     // live pages when the effect pref changes so nothing stale survives the
