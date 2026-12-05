@@ -77,8 +77,18 @@ object TabFolders {
 
     // Whether a folder has something to show: an app (hasApps), or a folder
     // inside it that has one.
-    fun hasContent(folder: DrawerGroup, folders: List<DrawerGroup>, hasApps: (DrawerGroup) -> Boolean): Boolean =
-        hasApps(folder) || nestedIds(folder, folders).any { id -> folders.any { it.id == id && hasApps(it) } }
+    fun hasContent(folder: DrawerGroup, folders: List<DrawerGroup>, hasApps: (DrawerGroup) -> Boolean): Boolean {
+        if (hasApps(folder)) return true
+        val seen = mutableSetOf(folder.id)
+        val pending = ArrayDeque(heldBy(folder, folders))
+        while (pending.isNotEmpty()) {
+            val next = pending.removeFirst()
+            if (!seen.add(next.id)) continue
+            if (hasApps(next)) return true
+            pending.addAll(heldBy(next, folders))
+        }
+        return false
+    }
 
     // The keys of the folders that folders taking their contents out of the
     // main list hold: those folders show inside them, not on the list.
