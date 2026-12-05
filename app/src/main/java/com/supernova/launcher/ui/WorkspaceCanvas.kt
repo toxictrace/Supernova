@@ -133,6 +133,15 @@ class WorkspaceCanvas @JvmOverloads constructor(
         // The scale the icon was last shrunk to, and its icon's size then.
         var fitScale = 1f
         var fitIconPx = -1
+        var fitWidth = -1
+        var fitHeight = -1
+        var fitCols = -1
+        var fitRows = -1
+        var fitSpan = -1
+        var fitNeedW = -1
+        var fitNeedH = -1
+        var fitBoxPx = -1
+        var fitPadPx = -1
     }
 
     // `spanX` x `spanY` cells of the `cols` x `rows` grid from (`cellX`,
@@ -205,6 +214,23 @@ class WorkspaceCanvas @JvmOverloads constructor(
             val params = getChildAt(i).layoutParams as? IconParams ?: continue
             val fit = params.fit ?: continue
             if (params.cols <= 0 || params.rows <= 0) continue
+            if (params.fitWidth == width && params.fitHeight == height &&
+                params.fitCols == params.cols && params.fitRows == params.rows &&
+                params.fitSpan == params.span && params.fitNeedW == fit.needW &&
+                params.fitNeedH == fit.needH && params.fitBoxPx == fit.boxPx &&
+                params.fitPadPx == fit.padPx
+            ) {
+                continue
+            }
+            params.fitWidth = width
+            params.fitHeight = height
+            params.fitCols = params.cols
+            params.fitRows = params.rows
+            params.fitSpan = params.span
+            params.fitNeedW = fit.needW
+            params.fitNeedH = fit.needH
+            params.fitBoxPx = fit.boxPx
+            params.fitPadPx = fit.padPx
             val cellW = cellSize(width, params.cols)
             val cellH = cellSize(height, params.rows)
             val scale = iconFitScale(cellW, cellH, fit.needW, fit.needH)
