@@ -141,7 +141,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
     )
 
     private val pageSignatures = mutableMapOf<Int, PageSignatureEntry>()
-    private var pageItemsModel: com.supernova.launcher.data.LauncherModel? = null
+    private var pageItemsSourceItems: List<LauncherItem>? = null
     private var pageItemsCols = 0
     private var pageItemsRows = 0
     private var pageItemsByPage: Map<Int, List<LauncherItem>> = emptyMap()
@@ -364,22 +364,23 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
 
     private fun preparePageItems(state: LauncherUiState) {
         val model = state.model
+        val sourceItems = model.items
         val cols = state.prefs.gridCols
         val rows = state.prefs.gridRows
-        if (pageItemsModel === model && pageItemsCols == cols && pageItemsRows == rows) return
+        if (pageItemsSourceItems === sourceItems && pageItemsCols == cols && pageItemsRows == rows) return
 
         val fitted = WorkspaceGeometry.fitted(model, cols, rows)
         pageItemsByPage = fitted.items
             .asSequence()
             .filter { it.container == ContainerType.WORKSPACE }
             .groupBy { it.page }
-        folderMembersById = model.items
+        folderMembersById = sourceItems
             .asSequence()
             .filter { it.container == ContainerType.FOLDER && it.folderId != null }
             .groupBy { it.folderId!! }
             .mapValues { (_, members) -> members.sortedBy { it.rank } }
 
-        pageItemsModel = model
+        pageItemsSourceItems = sourceItems
         pageItemsCols = cols
         pageItemsRows = rows
     }
