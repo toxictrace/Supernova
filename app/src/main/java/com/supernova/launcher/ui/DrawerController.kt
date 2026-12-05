@@ -3267,7 +3267,8 @@ class DrawerController(
         // empty state has somewhere to render (applyListVisibility). Set
         // first: a pager hidden since the start has no height to wait for.
         applyListVisibility()
-        if (pager.height == 0 && adapter.items().isNotEmpty()) {
+        val items = adapter.items()
+        if (pager.height == 0 && items.isNotEmpty()) {
             pager.doOnLayout { syncPages() }
             return
         }
@@ -3276,7 +3277,7 @@ class DrawerController(
         val rows = pageRows(prefs)
         cutRows = rows
         val perPage = (rows * columns).coerceAtLeast(1)
-        val pages = adapter.items().chunked(perPage)
+        val pages = items.chunked(perPage)
         val wasEmpty = pagerAdapter.pages.isEmpty()
         pagerAdapter.columns = columns
         pagerAdapter.infinite = prefs.drawerInfiniteScroll
