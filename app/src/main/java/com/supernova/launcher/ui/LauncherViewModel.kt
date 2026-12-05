@@ -1229,6 +1229,8 @@ class LauncherViewModel(
     @Volatile private var visibleAppsMemo: Memo<Pair<List<LaunchableApp>, List<String>>>? = null
     @Volatile private var recentAppsMemo: RecentAppsMemo? = null
     @Volatile private var drawerGroupsMemo: Memo<List<DrawerGroup>>? = null
+    @Volatile private var drawerTabGroupsMemo: Pair<List<DrawerGroup>, List<DrawerGroup>>? = null
+    @Volatile private var drawerFolderGroupsMemo: Pair<List<DrawerGroup>, List<DrawerGroup>>? = null
 
     // Listed only while the space is unlocked (AppCatalog).
     fun privateApps(): List<LaunchableApp> {
@@ -1379,11 +1381,21 @@ class LauncherViewModel(
     }
 
     // TAB groups drive the tab bar; FOLDER groups render as drawer folders.
-    fun drawerTabGroups(): List<DrawerGroup> =
-        drawerGroups().filter { it.type == DrawerGroupType.TAB }
+    fun drawerTabGroups(): List<DrawerGroup> {
+        val groups = drawerGroups()
+        drawerTabGroupsMemo?.takeIf { it.first === groups }?.let { return it.second }
+        return groups.filter { it.type == DrawerGroupType.TAB }.also {
+            drawerTabGroupsMemo = groups to it
+        }
+    }
 
-    fun drawerFolderGroups(): List<DrawerGroup> =
-        drawerGroups().filter { it.type == DrawerGroupType.FOLDER }
+    fun drawerFolderGroups(): List<DrawerGroup> {
+        val groups = drawerGroups()
+        drawerFolderGroupsMemo?.takeIf { it.first === groups }?.let { return it.second }
+        return groups.filter { it.type == DrawerGroupType.FOLDER }.also {
+            drawerFolderGroupsMemo = groups to it
+        }
+    }
 
     // Whether a group's apps leave the All/Personal list: the group's own
     // Keep apps in main app tab choice, else the old rule - a folder's apps
