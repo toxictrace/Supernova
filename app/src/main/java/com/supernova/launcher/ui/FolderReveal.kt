@@ -8,7 +8,6 @@ import android.graphics.Outline
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import androidx.core.view.children
 import com.supernova.launcher.R
 import kotlin.math.min
 
@@ -101,7 +100,11 @@ class FolderReveal(private val card: ViewGroup, anchor: View, private val corner
         card.translationX = mix(iconX - card.left - card.width / 2f, restX, value)
         card.translationY = mix(iconY - card.top - card.height / 2f, restY, value)
         val contents = ((value - CONTENTS_FROM) / (CONTENTS_TO - CONTENTS_FROM)).coerceIn(0f, 1f)
-        card.children.forEach { it.alpha = contents }
+        var childIndex = 0
+        while (childIndex < card.childCount) {
+            card.getChildAt(childIndex).alpha = contents
+            childIndex++
+        }
         card.invalidateOutline()
     }
 
