@@ -96,6 +96,25 @@ class TabFoldersTest {
     }
 
     @Test
+    fun indexedFolderTraversalPreservesOrderAndStopsAtCycles() {
+        val first = folder("First")
+        val second = folder("Second", TabFolders.keyOf("First"))
+        val third = folder("Third", TabFolders.keyOf("Second"))
+        val loop = first.copy(members = setOf(TabFolders.keyOf("Third")))
+        val all = listOf(first, second, third)
+        val index = TabFolders.Index(all)
+
+        assertEquals(listOf(first), index.heldBy(second))
+        assertEquals(setOf("Second", "First"), index.nestedIds(third))
+        assertFalse(index.hasContent(third) { false })
+        assertFalse(index.canHold(first, third))
+        assertEquals(
+            listOf(third),
+            TabFolders.Index(listOf(loop, second, third)).heldBy(loop)
+        )
+    }
+
+    @Test
     fun aLoopEndsWhereItComesRound() {
         val a = folder("A", TabFolders.keyOf("B"))
         val b = folder("B", TabFolders.keyOf("A"))

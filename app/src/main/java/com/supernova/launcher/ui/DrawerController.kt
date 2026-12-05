@@ -2394,9 +2394,13 @@ class DrawerController(
         val folders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_build") {
             val allFolderGroups = viewModel.drawerFolderGroups()
             val appsByFolder = viewModel.drawerFolderAppsById(allFolderGroups)
+            val folderIndex = com.supernova.launcher.data.TabFolders.Index(allFolderGroups)
             shownFolders.mapNotNull { group ->
                 val members = appsByFolder[group.id].orEmpty()
-                if (members.isEmpty() && !viewModel.drawerFolderHasContent(group, allFolderGroups, appsByFolder)) null else {
+                if (members.isEmpty() && !viewModel.drawerFolderHasContent(
+                        group, allFolderGroups, appsByFolder, folderIndex
+                    )
+                ) null else {
                     AppDrawerAdapter.FolderEntry(
                         group, buildFolderIcon(group, members, ::onLateIcons.takeUnless { lateRebuild }), members
                     )

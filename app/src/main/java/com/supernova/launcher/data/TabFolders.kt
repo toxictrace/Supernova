@@ -52,50 +52,79 @@ object TabFolders {
     fun onMainList(folders: List<DrawerGroup>, isolated: Set<String>): List<DrawerGroup> =
         if (isolated.isEmpty()) folders else folders.filterNot { keyOf(it.id) in isolated }
 
-    // The drawer folders a drawer folder holds (#229), in the order given;
-    // never the folder itself.
+    // An index of folder membership. Children retain the source folder order.
+    // Build once per operation so nested traversal does not rescan every folder.
+    class Index(private val folders: List<DrawerGroup>) {
+        private val childrenByParent: Map<String, List<DrawerGroup>>
+
+        init {
+            val parentsByMember = HashMap<String, MutableList<String>>()
+            folders.forEach { parent ->
+                parent.members.forEach { member ->
+                    if (idOf(member) != null) {
+                        parentsByMember.getOrPut(member) { mutableListOf() }.add(parent.id)
+                    }
+                }
+            }
+            val children = HashMap<String, MutableList<DrawerGroup>>()
+            folders.forEach { child ->
+                parentsByMember[keyOf(child.id)]?.forEach { parentId ->
+                    children.getOrPut(parentId) { mutableListOf() }.add(child)
+                }
+            }
+            childrenByParent = children
+        }
+
+        fun heldBy(folder: DrawerGroup): List<DrawerGroup> =
+            childrenByParent[folder.id].orEmpty().filter { it.id != folder.id }
+
+        fun nestedIds(folder: DrawerGroup): Set<String> {
+            val seen = mutableSetOf<String>()
+            val pending = ArrayDeque(heldBy(folder))
+            while (pending.isNotEmpty()) {
+                val next = pending.removeFirst()
+                if (next.id == folder.id || !seen.add(next.id)) continue
+                pending.addAll(heldBy(next))
+            }
+            return seen
+        }
+
+        fun canHold(parent: DrawerGroup, child: DrawerGroup): Boolean =
+            parent.id != child.id && parent.id !in nestedIds(child)
+
+        fun hasContent(folder: DrawerGroup, hasApps: (DrawerGroup) -> Boolean): Boolean {
+            if (hasApps(folder)) return true
+            val seen = mutableSetOf(folder.id)
+            val pending = ArrayDeque(heldBy(folder))
+            while (pending.isNotEmpty()) {
+                val next = pending.removeFirst()
+                if (!seen.add(next.id)) continue
+                if (hasApps(next)) return true
+                pending.addAll(heldBy(next))
+            }
+            return false
+        }
+
+        fun nestedKeys(leavesMainList: (DrawerGroup) -> Boolean): Set<String> =
+            folders.filter(leavesMainList).flatMapTo(mutableSetOf()) { parent ->
+                heldBy(parent).map { keyOf(it.id) }
+            }
+    }
+
     fun heldBy(folder: DrawerGroup, folders: List<DrawerGroup>): List<DrawerGroup> =
-        folders.filter { it.id != folder.id && keyOf(it.id) in folder.members }
+        Index(folders).heldBy(folder)
 
-    // Every folder id inside a folder, however deep. Stops at one already
-    // seen, so a loop a backup brought in can't run forever.
-    fun nestedIds(folder: DrawerGroup, folders: List<DrawerGroup>): Set<String> {
-        val seen = mutableSetOf<String>()
-        val pending = ArrayDeque(heldBy(folder, folders))
-        while (pending.isNotEmpty()) {
-            val next = pending.removeFirst()
-            if (next.id == folder.id || !seen.add(next.id)) continue
-            pending.addAll(heldBy(next, folders))
-        }
-        return seen
-    }
+    fun nestedIds(folder: DrawerGroup, folders: List<DrawerGroup>): Set<String> =
+        Index(folders).nestedIds(folder)
 
-    // Whether a folder can go inside another: not into itself, and not into
-    // one it already holds somewhere down, which would make a loop.
     fun canHold(parent: DrawerGroup, child: DrawerGroup, folders: List<DrawerGroup>): Boolean =
-        parent.id != child.id && parent.id !in nestedIds(child, folders)
+        Index(folders).canHold(parent, child)
 
-    // Whether a folder has something to show: an app (hasApps), or a folder
-    // inside it that has one.
-    fun hasContent(folder: DrawerGroup, folders: List<DrawerGroup>, hasApps: (DrawerGroup) -> Boolean): Boolean {
-        if (hasApps(folder)) return true
-        val seen = mutableSetOf(folder.id)
-        val pending = ArrayDeque(heldBy(folder, folders))
-        while (pending.isNotEmpty()) {
-            val next = pending.removeFirst()
-            if (!seen.add(next.id)) continue
-            if (hasApps(next)) return true
-            pending.addAll(heldBy(next, folders))
-        }
-        return false
-    }
+    fun hasContent(folder: DrawerGroup, folders: List<DrawerGroup>, hasApps: (DrawerGroup) -> Boolean): Boolean =
+        Index(folders).hasContent(folder, hasApps)
 
-    // The keys of the folders that folders taking their contents out of the
-    // main list hold: those folders show inside them, not on the list.
     fun nestedKeys(folders: List<DrawerGroup>, leavesMainList: (DrawerGroup) -> Boolean): Set<String> =
-        folders.filter(leavesMainList).flatMapTo(mutableSetOf()) { parent ->
-            heldBy(parent, folders).map { keyOf(it.id) }
-        }
+        Index(folders).nestedKeys(leavesMainList)
 
     // A group deleted: no tab holds it any more, so a later folder with the
     // same id (a group from before ids, put back) doesn't turn up in its tabs.
@@ -113,7 +142,8 @@ object FolderPlaces {
 
     fun of(folder: DrawerGroup, groups: List<DrawerGroup>): List<DrawerGroup> {
         val folders = groups.filter { it.type == DrawerGroupType.FOLDER }
-        return groups.filter { it.type == DrawerGroupType.TAB || TabFolders.canHold(it, folder, folders) }
+        val index = TabFolders.Index(folders)
+        return groups.filter { it.type == DrawerGroupType.TAB || index.canHold(it, folder) }
             .sortedBy { it.type != DrawerGroupType.TAB }
     }
 

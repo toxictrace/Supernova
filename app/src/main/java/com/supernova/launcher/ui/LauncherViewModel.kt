@@ -1432,7 +1432,10 @@ class LauncherViewModel(
     fun drawerFolderFolders(group: DrawerGroup): List<DrawerGroup> {
         val folders = drawerFolderGroups()
         val appsByFolder = drawerFolderAppsById(folders)
-        return TabFolders.heldBy(group, folders).filter { hasFolderContent(it, folders, appsByFolder) }
+        val folderIndex = TabFolders.Index(folders)
+        return folderIndex.heldBy(group).filter {
+            hasFolderContent(it, folders, appsByFolder, folderIndex)
+        }
     }
 
     // Whether a drawer folder shows: an app of its own, or a folder inside
@@ -1442,20 +1445,29 @@ class LauncherViewModel(
 
     fun drawerFolderHasContent(group: DrawerGroup, folders: List<DrawerGroup>): Boolean {
         val appsByFolder = drawerFolderAppsById(folders)
-        return hasFolderContent(group, folders, appsByFolder)
+        val folderIndex = TabFolders.Index(folders)
+        return hasFolderContent(group, folders, appsByFolder, folderIndex)
     }
 
     fun drawerFolderHasContent(
         group: DrawerGroup,
         folders: List<DrawerGroup>,
         appsByFolder: Map<String, List<LaunchableApp>>
-    ): Boolean = hasFolderContent(group, folders, appsByFolder)
+    ): Boolean = drawerFolderHasContent(group, folders, appsByFolder, TabFolders.Index(folders))
+
+    fun drawerFolderHasContent(
+        group: DrawerGroup,
+        folders: List<DrawerGroup>,
+        appsByFolder: Map<String, List<LaunchableApp>>,
+        folderIndex: TabFolders.Index
+    ): Boolean = hasFolderContent(group, folders, appsByFolder, folderIndex)
 
     private fun hasFolderContent(
         group: DrawerGroup,
         folders: List<DrawerGroup>,
-        appsByFolder: Map<String, List<LaunchableApp>>
-    ): Boolean = TabFolders.hasContent(group, folders) { appsByFolder[it.id]?.isNotEmpty() == true }
+        appsByFolder: Map<String, List<LaunchableApp>>,
+        folderIndex: TabFolders.Index
+    ): Boolean = folderIndex.hasContent(group) { appsByFolder[it.id]?.isNotEmpty() == true }
 
     // A drawer folder's card and preview: its folders and apps, in A-Z
     // together as the drawer lists them, or its folders first where the
@@ -1596,9 +1608,13 @@ class LauncherViewModel(
     fun groupPicks(group: DrawerGroup, apps: List<LaunchableApp>): List<GroupPick> {
         val all = drawerFolderGroups()
         val appsByFolder = drawerFolderAppsById(all)
+        val folderIndex = TabFolders.Index(all)
         val folders = all.filter { folder ->
-            val fits = group.type == DrawerGroupType.TAB || TabFolders.canHold(group, folder, all)
-            fits && (hasFolderContent(folder, all, appsByFolder) || isPicked(GroupPick.Folder(folder), group))
+            val fits = group.type == DrawerGroupType.TAB || folderIndex.canHold(group, folder)
+            fits && (
+                hasFolderContent(folder, all, appsByFolder, folderIndex) ||
+                    isPicked(GroupPick.Folder(folder), group)
+            )
         }
         return folders.map(GroupPick::Folder) + apps.map(GroupPick::App)
     }
