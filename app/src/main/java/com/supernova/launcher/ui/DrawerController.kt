@@ -1365,8 +1365,8 @@ class DrawerController(
                 // submit() has cut the pages; only a query filters again.
                 val query = binding.drawerSearch.text?.toString().orEmpty()
                 if (query.isNotEmpty()) {
-                    adapter.filterIfChanged(query)
-                    syncPages()
+                    val filtered = adapter.filterIfChanged(query)
+                    if (filtered) syncPages()
                 }
                 if (slide && !swipePreviewCommit) slideInTab(direction)
                 if (!swipePreviewCommit) binding.drawerListContainer.postOnAnimation {
