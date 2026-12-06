@@ -281,6 +281,7 @@ class DrawerController(
 
     private fun transitionPages(): List<View> = listOf(
         binding.drawerRecycler,
+        binding.drawerTabPager,
         binding.drawerPager,
         binding.drawerWorkPaused,
         binding.drawerSearchResults
@@ -1925,7 +1926,7 @@ class DrawerController(
         if (binding.drawerSearch.text.isNullOrEmpty()) return false
         binding.drawerSearch.text?.clear()
         // From the top, as the drawer opened: the results' scroll carried over.
-        binding.drawerRecycler.scrollToPosition(0)
+        drawerRecycler.scrollToPosition(0)
         return true
     }
 
@@ -3084,14 +3085,15 @@ class DrawerController(
 
         currentStyle = prefs.drawerStyle
         val recycler = binding.drawerRecycler
+        val styleAdapter = fallbackAdapter
 
         when (currentStyle) {
             DrawerStyle.VERTICAL_GRID -> {
-                adapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
+                styleAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
                 val columns = columnCount(prefs)
-                adapter.tileWidthPx = gridWidthPx() / columns
-                adapter.sizePool(recycler.recycledViewPool, columns)
-                adapter.prefillPool(recycler, columns)
+                styleAdapter.tileWidthPx = gridWidthPx() / columns
+                styleAdapter.sizePool(recycler.recycledViewPool, columns)
+                styleAdapter.prefillPool(recycler, columns)
                 refreshGridRows(prefs)
                 // Before the first layout there is no height to share out.
                 if (prefs.drawerRows > 0 && recycler.height == 0) {
@@ -3100,19 +3102,19 @@ class DrawerController(
                 recycler.layoutManager = DrawerLayoutManager(context, columns).apply {
                     spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                         override fun getSpanSize(position: Int): Int =
-                            adapter.spanSizeAt(position, columns)
+                            styleAdapter.spanSizeAt(position, columns)
                     }
                 }
             }
             DrawerStyle.VERTICAL_LIST -> {
-                adapter.tileHeightPx = 0
-                adapter.displayMode = AppDrawerAdapter.DisplayMode.ROW
+                styleAdapter.tileHeightPx = 0
+                styleAdapter.displayMode = AppDrawerAdapter.DisplayMode.ROW
                 // One column: a list, with the grid's scrollbar arithmetic.
                 recycler.layoutManager = DrawerLayoutManager(context, 1)
             }
             DrawerStyle.PAGED_GRID -> {
-                adapter.tileHeightPx = 0
-                adapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
+                styleAdapter.tileHeightPx = 0
+                styleAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
                 // The flat list only shows here when there is nothing to
                 // page: the empty state or the search rows, all full-width.
                 recycler.layoutManager = DrawerLayoutManager(context, 1)
