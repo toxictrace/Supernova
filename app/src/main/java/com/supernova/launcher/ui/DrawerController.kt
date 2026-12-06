@@ -218,9 +218,7 @@ class DrawerController(
             !viewModel.state.value.prefs.drawerTabsNoSwipe &&
             binding.drawerTabs.visibility == View.VISIBLE && binding.drawerTabs.tabCount >= 2
 
-    // A sideways swipe on the list moves to the neighbouring group tab (not
-    // for the paged grid, which uses horizontal scroll for its pages).
-    private fun attachTabSwipe() = Unit
+    // The outer ViewPager2 owns horizontal input for tab content.
 
     // Tab changes are rendered by the dedicated ViewPager2. No bitmap
     // snapshots or temporary adapter swaps are needed.
@@ -643,7 +641,6 @@ class DrawerController(
                 }
             }
         )
-        attachTabSwipe()
         attachPullToSearch()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.drawerSearchRow) { row, insets ->
             val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
