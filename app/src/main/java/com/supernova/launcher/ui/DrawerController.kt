@@ -80,12 +80,18 @@ class DrawerController(
     private val fallbackAdapter = newCellAdapter()
     private val tabPageAdapters = mutableMapOf<Int, AppDrawerAdapter>()
     private val tabPageRecyclers = mutableMapOf<Int, RecyclerView>()
+    private fun currentTabPagePosition(): Int {
+        val count = binding.drawerTabs.tabCount
+        if (count == 0) return 0
+        return binding.drawerTabPager.currentItem % count
+    }
+
     private val adapter: AppDrawerAdapter
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) fallbackAdapter
-        else tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
+        else tabPageAdapters[currentTabPagePosition()] ?: fallbackAdapter
     private val drawerRecycler: RecyclerView
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) binding.drawerRecycler
-        else tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
+        else tabPageRecyclers[currentTabPagePosition()] ?: binding.drawerRecycler
     private var syncingTabPager = false
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
@@ -2497,6 +2503,31 @@ class DrawerController(
         )
         com.supernova.launcher.PerformanceLogger.measure("drawer.submit.adapter") {
             adapter.submit(apps, folders, prefs.drawerFoldersFirst, listOrder(prefs), replace)
+            if (currentStyle != DrawerStyle.PAGED_GRID) {
+                // Keep every attached tab page current. ViewPager2 retains its
+                // neighbouring pages, so updating only the selected adapter
+                // leaves stale app lists when the user swipes to them.
+                tabPageAdapters.toMap().forEach { (position, pageAdapter) ->
+                    if (position == currentTabPagePosition()) return@forEach
+                    val pageTab = binding.drawerTabs.getTabAt(position)?.tag
+                    val pageItems = buildTabItems(pageTab)
+                    pageAdapter.emptyState = (pageTab as? DrawerGroup)?.let { group ->
+                        AppDrawerAdapter.EmptyState(
+                            binding.root.context.getString(R.string.drawer_tab_empty),
+                            binding.root.context.getString(R.string.select_apps),
+                            withAlpha(
+                                Styles.resolve(binding.root.context, prefs).of(SurfaceId.DRAWER).text,
+                                TAB_TEXT_ALPHA
+                            )
+                        ) { onSelectTabApps(storedTab(group)) }
+                    }
+                    pageAdapter.setPrivateSection(null, emptyList())
+                    pageAdapter.submit(
+                        pageItems.apps, pageItems.folders,
+                        prefs.drawerFoldersFirst, listOrder(prefs), replace
+                    )
+                }
+            }
         }
         revealPrivateSectionIfDue()
         if (adapter.tileHeightPx == 0) refreshGridRows(prefs)
