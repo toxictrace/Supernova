@@ -2672,6 +2672,7 @@ class DrawerController(
             val count = binding.drawerTabs.tabCount
             if (count == 0) return
             val tabPosition = position % count
+            PageTransformers.resetTransforms(holder.itemView)
             holder.pagePosition = tabPosition
             holder.pageKey = tabScrollKey(tabPosition)
             tabPageAdapters[tabPosition] = holder.pageAdapter
