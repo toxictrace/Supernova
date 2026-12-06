@@ -2863,10 +2863,8 @@ class DrawerController(
             placeListHeader()
             applyInsetPadding()
             shownTabIndex = -1
-            if (selectedTab != null) {
-                selectedTab = null
-                if (populated) submit()
-            }
+            selectedTab = null
+            if (populated) submit()
             applyListVisibility()
             return
         }
