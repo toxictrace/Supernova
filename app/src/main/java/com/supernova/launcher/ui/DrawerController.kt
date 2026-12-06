@@ -2249,6 +2249,7 @@ class DrawerController(
         val nothingToTab = tabsOff || (groups.isEmpty() && !workTab)
         if (nothingToTab && !privateTab) {
             tabs.visibility = View.GONE
+            binding.drawerTabPager.isUserInputEnabled = false
             drawerTabsPagerAdapter.notifyDataSetChanged()
             binding.drawerTabPager.setCurrentItem(0, false)
             headerVisible = sortBars.listBar.visibility == View.VISIBLE || binding.drawerFrequentRow.visibility == View.VISIBLE
@@ -2306,6 +2307,7 @@ class DrawerController(
         }
         shownTabIndex = target
         selectedTab = tabs.getTabAt(target)?.tag
+        binding.drawerTabPager.isUserInputEnabled = tabSwipeable()
         updatePrivateBar()
         updateWorkViews()
         updateFrequentRow()
