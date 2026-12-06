@@ -147,31 +147,64 @@ class AppCatalog(
                 launcherApps.getActivityList(null, user)
             }
             activityCount += activityList.size
+            var componentMetadataNs = 0L
+            var labelLoadNs = 0L
+            var appModelNs = 0L
             val mapped = PerformanceLogger.measure("apps.enumerate.map_activities") {
                 activityList.map { info ->
+                    var stageStarted = android.os.SystemClock.elapsedRealtimeNanos()
                     val component = info.componentName
-                    infoCache["$serial/${component.packageName}/${component.className}"] = info
-                    LaunchableApp(
-                        packageName = component.packageName,
-                        className = component.className,
-                        label = info.label?.toString().orEmpty(),
+                    val packageName = component.packageName
+                    val className = component.className
+                    infoCache["$serial/$packageName/$className"] = info
+                    componentMetadataNs += android.os.SystemClock.elapsedRealtimeNanos() - stageStarted
+
+                    stageStarted = android.os.SystemClock.elapsedRealtimeNanos()
+                    val label = info.label?.toString().orEmpty()
+                    labelLoadNs += android.os.SystemClock.elapsedRealtimeNanos() - stageStarted
+
+                    stageStarted = android.os.SystemClock.elapsedRealtimeNanos()
+                    val installTime = info.firstInstallTime
+                    val updateTime = updateTimes.getOrPut(packageName) {
+                        packageLookupCount++
+                        val lookupStarted = android.os.SystemClock.elapsedRealtimeNanos()
+                        try {
+                            runCatching { pm.getPackageInfo(packageName, 0).lastUpdateTime }
+                                .getOrDefault(installTime)
+                        } finally {
+                            packageLookupNs += android.os.SystemClock.elapsedRealtimeNanos() - lookupStarted
+                        }
+                    }
+                    val app = LaunchableApp(
+                        packageName = packageName,
+                        className = className,
+                        label = label,
                         userSerial = serial,
-                        installTime = info.firstInstallTime,
-                        updateTime = updateTimes.getOrPut(component.packageName) {
-                            packageLookupCount++
-                            val lookupStarted = android.os.SystemClock.elapsedRealtimeNanos()
-                            try {
-                                runCatching { pm.getPackageInfo(component.packageName, 0).lastUpdateTime }
-                                    .getOrDefault(info.firstInstallTime)
-                            } finally {
-                                packageLookupNs += android.os.SystemClock.elapsedRealtimeNanos() - lookupStarted
-                            }
-                        },
+                        installTime = installTime,
+                        updateTime = updateTime,
                         privateSpace = isPrivate,
                         work = isWork
                     )
+                    appModelNs += android.os.SystemClock.elapsedRealtimeNanos() - stageStarted
+                    app
                 }
             }
+            val activityDetail = "activities=${activityList.size}"
+            PerformanceLogger.recordDuration(
+                "apps.enumerate.component_metadata",
+                componentMetadataNs,
+                activityDetail
+            )
+            PerformanceLogger.recordDuration(
+                "apps.enumerate.label_load",
+                labelLoadNs,
+                activityDetail
+            )
+            PerformanceLogger.recordDuration(
+                "apps.enumerate.create_models",
+                appModelNs,
+                activityDetail
+            )
             PerformanceLogger.recordDuration(
                 "apps.enumerate.profile",
                 android.os.SystemClock.elapsedRealtimeNanos() - profileStarted,
