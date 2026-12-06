@@ -23,12 +23,19 @@ object PausedIcon {
         state: LauncherUiState,
         userSerial: Long,
         packageName: String? = null
-    ): Drawable? = of(icon, state.pausedApps.isPaused(userSerial, packageName))
+    ): Drawable? = of(
+        icon,
+        state.pausedApps.isPaused(userSerial, packageName) || userSerial in state.pausedWorkProfiles
+    )
 
     // An item's part of a bind signature (home pages, the dock): pausing or
     // turning work apps back on changes only how their icons look.
     fun mark(state: LauncherUiState, userSerial: Long, packageName: String? = null): String =
-        if (state.pausedApps.isPaused(userSerial, packageName)) ":paused" else ""
+        if (state.pausedApps.isPaused(userSerial, packageName) || userSerial in state.pausedWorkProfiles) {
+            ":paused"
+        } else {
+            ""
+        }
 
     // Grey first, then each channel halfway to white, then the alpha.
     internal fun matrix(): ColorMatrix {
