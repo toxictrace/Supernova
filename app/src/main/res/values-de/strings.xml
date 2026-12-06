@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings">Einstellungen</string>
-    <string name="default_launcher">Standard-Launcher</string>
     <string name="add_page">Seite hinzufügen</string>
     <string name="remove_page">Diese Seite entfernen</string>
     <string name="page_removed">Seite entfernt</string>
@@ -14,7 +13,6 @@
     <string name="add_to_home">Zum Startbildschirm</string>
     <string name="app_info">App-Info</string>
     <string name="uninstall">Deinstallieren</string>
-    <string name="uninstall_system_app">System-Apps können nicht deinstalliert werden</string>
     <string name="remove">Entfernen</string>
     <string name="save">Speichern</string>
     <string name="cancel">Abbrechen</string>
@@ -67,10 +65,6 @@
         <item quantity="one">%1$d Element wiederhergestellt.</item>
         <item quantity="other">%1$d Elemente wiederhergestellt.</item>
     </plurals>
-    <plurals name="backup_preview_count">
-        <item quantity="one">%1$d Element wird wiederhergestellt.</item>
-        <item quantity="other">%1$d Elemente werden wiederhergestellt.</item>
-    </plurals>
     <plurals name="backup_dropped_apps">
         <item quantity="one">%1$d fehlende App übersprungen.</item>
         <item quantity="other">%1$d fehlende Apps übersprungen.</item>
@@ -85,19 +79,7 @@
     </plurals>
     <string name="backup_export_failed">Export fehlgeschlagen: %1$s</string>
     <string name="backup_import_failed">Import fehlgeschlagen: %1$s</string>
-    <string name="import_not_a_backup">keine Launcher-Sicherung</string>
-    <string name="import_nothing_to_bring">die Sicherung enthält nichts, was übernommen werden kann</string>
-    <string name="import_cant_open">die Datei lässt sich nicht öffnen; vielleicht klappt es mit einer Kopie unter „Downloads“</string>
-    <string name="import_no_layout">die Datei enthält kein Startbildschirm-Layout</string>
-    <string name="import_too_many_files">zu viele Dateien in der Sicherung</string>
-    <string name="import_too_big">die Datei ist zu groß für eine Sicherung</string>
-    <string name="failure_unknown">Ursache unbekannt</string>
-    <string name="import_tab_contacts">Kontakte</string>
-    <string name="import_tab_internet">Internet</string>
-    <string name="import_tab_media">Medien</string>
-    <string name="import_tab_utilities">Tools</string>
     <string name="shortcut_failed">Die Verknüpfung konnte nicht geöffnet werden</string>
-    <string name="shortcut_gone">Diese Verknüpfung gibt es nicht mehr. Füge sie in %1$s noch einmal hinzu.</string>
     <string name="unable_to_launch">%1$s konnte nicht geöffnet werden</string>
     <string name="grid_rows">Zeilen</string>
     <string name="grid_cols">Spalten</string>
@@ -139,8 +121,6 @@
     <string name="reset_custom_icons_shortcuts">Verknüpfungen und Kontakte</string>
     <string name="reset_hidden_labels">Ausgeblendete Beschriftungen zurücksetzen</string>
     <string name="reset_hidden_labels_none">Keine ausgeblendet</string>
-    <string name="reset_hidden_labels_empty">Für Apps, Ordner und Verknüpfungen sind keine Beschriftungen ausgeblendet</string>
-    <string name="reset_hidden_labels_confirm">Alle Apps, Ordner und Verknüpfungen, deren Beschriftung du ausgeblendet hast, zeigen sie wieder an. Namen, Icons und Wischaktionen bleiben erhalten.</string>
     <plurals name="custom_icon_apps">
         <item quantity="one">%d App</item>
         <item quantity="other">%d Apps</item>
@@ -407,7 +387,6 @@
     <string name="action_assistant">Assistent</string>
     <string name="action_launch_app">App öffnen</string>
     <string name="action_launch_shortcut">Verknüpfung öffnen</string>
-    <string name="action_first_item_in_folder">Erstes Element im Ordner</string>
     <string name="assistant_unavailable">Keine Assistenten-App verfügbar</string>
     <string name="shape_system">Systemstandard</string>
     <string name="shape_circle">Kreis</string>
@@ -788,7 +767,6 @@
     <string name="settings_section_search">Suche</string>
     <string name="search_hint">Suchen</string>
     <string name="search_web_provider">Web-Suchmaschine</string>
-    <string name="search_web_custom">Eigene</string>
     <string name="search_web_custom_url">Such-URL</string>
     <string name="search_web_custom_title">Eigene Suchmaschine</string>
     <string name="search_web_custom_message" formatted="false">Die Adresse einer Suche mit %s an der Stelle, an der dein Suchbegriff stehen soll. Beispiel: https://example.org/search?q=%s</string>
@@ -829,7 +807,6 @@
     <string name="search_demo_folder">Ordner</string>
     <string name="copied_to_clipboard">In die Zwischenablage kopiert</string>
     <string name="contacts_permission_needed">Lass den Zugriff auf Kontakte zu, um sie zu durchsuchen</string>
-    <string name="search_bar_chip_store">App-Store</string>
     <string name="chip_maps">Maps</string>
     <string name="chip_wikipedia">Wikipedia</string>
     <string name="search_with">Suchen mit</string>
@@ -977,11 +954,7 @@
     <string name="card_reorder">Zum Anordnen ziehen</string>
     <string name="card_add_action">Aktion hinzufügen</string>
     <string name="card_menu_edit">Bearbeiten</string>
-    <string name="card_fullscreen_note">Füllt den ganzen Bildschirm. Name, Verknüpfungen und Hintergrund der Karte werden nicht angezeigt.</string>
-    <string name="card_menu_add">Karte hinzufügen</string>
     <string name="card_menu_resize">Größe ändern</string>
-    <string name="card_menu_fullscreen">Vollbild</string>
-    <string name="card_menu_fullscreen_off">Vollbild beenden</string>
     <string name="card_untitled">Karte</string>
     <string name="card_widget_unavailable">Widget nicht verfügbar</string>
     <string name="search_cards">Karten durchsuchen</string>
@@ -1045,7 +1018,6 @@
     <string name="quick_start">Schnellstart</string>
     <string name="quick_start_subtitle">Startet die Ersteinrichtung noch einmal</string>
     <string name="restart_supernova">Supernova neu starten</string>
-    <string name="restart_link">Neu starten</string>
     <string name="restart_supernova_subtitle">Schließt den Launcher und öffnet ihn wieder</string>
     <string name="app_language">Sprache</string>
     <string name="app_language_system">Systemstandard</string>
