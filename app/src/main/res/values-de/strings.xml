@@ -165,6 +165,10 @@
     <string name="drawer_grid">Drawer-Raster</string>
     <string name="drawer_grid_value">%1$s × %2$s</string>
     <string name="drawer_grid_rows_note">Die Zeilen teilen sich die Höhe des Drawers; mit „Auto“ bleiben sie dicht beieinander</string>
+    <string name="drawer_grid_value_land">%1$s, Querformat %2$s</string>
+    <string name="drawer_grid_land_note">Im Querformat verwendet Auto das Hochformat-Raster, angepasst an die Breite</string>
+    <string name="grid_portrait">Hochformat</string>
+    <string name="grid_landscape">Querformat</string>
     <string name="drawer_auto_keyboard">Tastatur beim Öffnen anzeigen</string>
     <string name="drawer_swipe_indicator">Wischhinweis</string>
     <string name="drawer_swipe_indicator_summary">Zeigt einen kleinen Pfeil über dem Dock</string>

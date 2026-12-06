@@ -167,6 +167,10 @@
     <string name="drawer_grid">Сетка меню приложений</string>
     <string name="drawer_grid_value">%1$s × %2$s</string>
     <string name="drawer_grid_rows_note">Строки равномерно распределяются по высоте меню. В режиме «Авто» строки расположены компактно.</string>
+    <string name="drawer_grid_value_land">%1$s, альбомная %2$s</string>
+    <string name="drawer_grid_land_note">В альбомной ориентации «Авто» использует портретную сетку с учётом ширины</string>
+    <string name="grid_portrait">Книжная</string>
+    <string name="grid_landscape">Альбомная</string>
     <string name="drawer_auto_keyboard">Показывать клавиатуру при открытии</string>
     <string name="drawer_swipe_indicator">Индикатор свайпа</string>
     <string name="drawer_swipe_indicator_summary">Показывать небольшую стрелку над панелью</string>
