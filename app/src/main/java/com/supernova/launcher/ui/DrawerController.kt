@@ -89,6 +89,13 @@ class DrawerController(
     private var syncingTabPager = false
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
+    private fun allDrawerAdapters(): List<AppDrawerAdapter> =
+        (listOf(fallbackAdapter) + tabPageAdapters.values).distinct()
+
+    private fun notifyAllDrawerAdapters() {
+        allDrawerAdapters().forEach { it.notifyDataSetChanged() }
+    }
+
     // A group tab held and moved along the bar: the group tabs in a new order.
     // The selected tab's indicator colour, which a tab drag hides meanwhile.
     private var tabIndicatorColor = 0
@@ -2209,7 +2216,13 @@ class DrawerController(
         val drawerScale = iconScale(state.prefs)
         lastDisplay = Triple(drawerScale, state.prefs.drawerLabels, state.prefs)
         // A tile's content height follows the icon size and the labels.
-        if (adapter.setDisplay(drawerScale, state.prefs.drawerLabels, state.prefs)) refreshGridRows(state.prefs)
+        val displayChanged = allDrawerAdapters().map {
+            it.setDisplay(drawerScale, state.prefs.drawerLabels, state.prefs)
+        }.any { it }
+        if (displayChanged) {
+            refreshGridRows(state.prefs)
+            tabPageAdapters.values.forEach { it.notifyDataSetChanged() }
+        }
         rebuildTabs(state.prefs)
         val tabIconShapeConfig = if (state.prefs.drawerTabsRepeatIconShape) {
             "${state.prefs.iconShape.name}|${state.prefs.iconShapeCustom}"
@@ -2239,7 +2252,7 @@ class DrawerController(
             submit()
             // The app list is unchanged when only an override moved, so DiffUtil
             // won't rebind; force it so the re-rendered icons show immediately.
-            if (iconsChanged) adapter.notifyDataSetChanged()
+            if (iconsChanged) notifyAllDrawerAdapters()
         } else {
             needsRefresh = true
             if (state.apps.isNotEmpty()) populateWhenIdle()
@@ -2325,7 +2338,7 @@ class DrawerController(
     }
 
     fun notifyContentChanged() {
-        adapter.notifyDataSetChanged()
+        notifyAllDrawerAdapters()
         syncPages()
         // The recents row's icons carry badges too, and its key can't see a
         // count move.
