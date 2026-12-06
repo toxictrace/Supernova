@@ -2674,10 +2674,10 @@ class DrawerController(
             if (count == 0) return
             val tabPosition = position % count
             PageTransformers.resetTransforms(holder.itemView)
-            holder.pagePosition = tabPosition
+            holder.pagePosition = position
             holder.pageKey = tabScrollKey(tabPosition)
-            tabPageAdapters[tabPosition] = holder.pageAdapter
-            tabPageRecyclers[tabPosition] = holder.recycler
+            tabPageAdapters[position] = holder.pageAdapter
+            tabPageRecyclers[position] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
             val tab = binding.drawerTabs.getTabAt(tabPosition)?.tag
             val items = buildTabItems(tab)
@@ -2696,12 +2696,12 @@ class DrawerController(
         }
 
         override fun onViewRecycled(holder: DrawerTabHolder) {
-            val index = holder.pagePosition
-            if (index != RecyclerView.NO_POSITION) {
+            val pagePosition = holder.pagePosition
+            if (pagePosition != RecyclerView.NO_POSITION) {
                 holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[holder.pageKey] = it }
-                if (tabPageRecyclers[index] === holder.recycler) {
-                    tabPageRecyclers.remove(index)
-                    tabPageAdapters.remove(index)
+                if (tabPageRecyclers[pagePosition] === holder.recycler) {
+                    tabPageRecyclers.remove(pagePosition)
+                    tabPageAdapters.remove(pagePosition)
                 }
             }
         }
