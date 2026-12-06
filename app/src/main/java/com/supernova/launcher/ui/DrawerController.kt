@@ -2938,7 +2938,7 @@ class DrawerController(
             prefs.drawerFastScroller, prefs.drawerBgColor,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.drawerTabBar, prefs.drawerTabStyle, prefs.drawerTabAlign,
-            prefs.drawerScrubberColor,
+            prefs.drawerTabsNoSwipe, prefs.drawerScrubberColor,
             prefs.drawerActionButtons, prefs.drawerTransition,
             prefs.drawerInfiniteScroll, prefs.drawerPageEffect,
             // The scrubber's visibility and direction follow the sort.
