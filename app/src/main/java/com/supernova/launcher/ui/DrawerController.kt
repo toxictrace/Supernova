@@ -88,10 +88,10 @@ class DrawerController(
 
     private val adapter: AppDrawerAdapter
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) fallbackAdapter
-        else tabPageAdapters[currentTabPagePosition()] ?: fallbackAdapter
+        else tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
     private val drawerRecycler: RecyclerView
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) binding.drawerRecycler
-        else tabPageRecyclers[currentTabPagePosition()] ?: binding.drawerRecycler
+        else tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
     private fun allDrawerAdapters(): List<AppDrawerAdapter> =
@@ -1844,9 +1844,10 @@ class DrawerController(
                 // Keep every attached tab page current. ViewPager2 retains its
                 // neighbouring pages, so updating only the selected adapter
                 // leaves stale app lists when the user swipes to them.
-                tabPageAdapters.toMap().forEach { (position, pageAdapter) ->
-                    if (position == currentTabPagePosition()) return@forEach
-                    val pageTab = binding.drawerTabs.getTabAt(position)?.tag
+                tabPageAdapters.toMap().forEach { (pagePosition, pageAdapter) ->
+                    if (pagePosition == binding.drawerTabPager.currentItem) return@forEach
+                    val tabPosition = currentTabPagePositionFor(pagePosition)
+                    val pageTab = binding.drawerTabs.getTabAt(tabPosition)?.tag
                     val pageItems = buildTabItems(pageTab)
                     pageAdapter.emptyState = (pageTab as? DrawerGroup)?.let { group ->
                         AppDrawerAdapter.EmptyState(
@@ -2724,6 +2725,11 @@ class DrawerController(
             is DrawerGroup -> "group:" + tag.id
             else -> "tab:" + position
         }
+
+    private fun currentTabPagePositionFor(pagePosition: Int): Int {
+        val count = binding.drawerTabs.tabCount
+        return if (count == 0) 0 else pagePosition % count
+    }
 
     private fun tabPagerPosition(tabPosition: Int): Int {
         val count = binding.drawerTabs.tabCount
