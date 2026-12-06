@@ -3003,22 +3003,28 @@ class DrawerController(
     private fun refreshGridRows(prefs: LauncherPrefs) {
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
         val recycler = drawerRecycler
+        val activeAdapter = adapter
         val rows = prefs.drawerRows
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
-        val measured = if (rows > 0 && height > 0) adapter.measureTile(recycler) else null
+        val measured = if (rows > 0 && height > 0) activeAdapter.measureTile(recycler) else null
         val content = measured?.get(0) ?: 0
         val compact = measured?.get(1) ?: 0
         val rowHeight = if (measured == null) 0 else DrawerTileFit.rowHeight(height, rows, compact, isLandscape())
-        if (rowHeight == adapter.tileHeightPx && content == adapter.tileContentPx &&
-            compact == adapter.tileCompactPx
-        ) {
-            return
+        val targets = if (binding.drawerTabs.tabCount > 0) {
+            (tabPageAdapters.values + fallbackAdapter).distinct()
+        } else {
+            listOf(fallbackAdapter)
         }
-        adapter.tileHeightPx = rowHeight
-        adapter.tileContentPx = content
-        adapter.tileCompactPx = compact
-        adapter.notifyItemRangeChanged(0, adapter.itemCount)
+        if (targets.all {
+            it.tileHeightPx == rowHeight && it.tileContentPx == content && it.tileCompactPx == compact
+        }) return
+        targets.forEach { pageAdapter ->
+            pageAdapter.tileHeightPx = rowHeight
+            pageAdapter.tileContentPx = content
+            pageAdapter.tileCompactPx = compact
+            pageAdapter.notifyItemRangeChanged(0, pageAdapter.itemCount)
+        }
         // The top row takes the tiles' fit (updateFrequentRow).
         frequentRowKey = null
         updateFrequentRow()
