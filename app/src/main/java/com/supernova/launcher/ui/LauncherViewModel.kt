@@ -549,6 +549,7 @@ class LauncherViewModel(
     fun setPrivateSpaceLocked(locked: Boolean) = viewModelScope.launch(Dispatchers.Default) {
         catalog.setPrivateSpaceLocked(locked)
         // The broadcast follows; this covers a refused request too.
+        catalog.invalidateAppList()
         requestRefresh(immediate = true)
     }
 
@@ -561,6 +562,7 @@ class LauncherViewModel(
     fun setWorkPaused(paused: Boolean) = viewModelScope.launch(Dispatchers.Default) {
         catalog.setWorkPaused(paused)
         // The broadcast follows; this covers a refused request too.
+        catalog.invalidateAppList()
         requestRefresh(immediate = true)
     }
 
