@@ -81,9 +81,11 @@ class DrawerController(
     private val tabPageAdapters = mutableMapOf<Int, AppDrawerAdapter>()
     private val tabPageRecyclers = mutableMapOf<Int, RecyclerView>()
     private val adapter: AppDrawerAdapter
-        get() = tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
+        get() = if (currentStyle == DrawerStyle.PAGED_GRID) fallbackAdapter
+        else tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
     private val drawerRecycler: RecyclerView
-        get() = tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
+        get() = if (currentStyle == DrawerStyle.PAGED_GRID) binding.drawerRecycler
+        else tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
     private var syncingTabPager = false
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
