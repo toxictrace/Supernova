@@ -18,6 +18,7 @@ import android.os.UserManager
 import android.provider.Settings
 import android.util.LruCache
 import androidx.core.graphics.drawable.toDrawable
+import com.supernova.launcher.PerformanceLogger
 import com.supernova.launcher.runLogged
 
 sealed interface AppChange {
@@ -94,34 +95,73 @@ class AppCatalog(
         // Several launchable activities can belong to one package. Its update
         // time is package-scoped, so avoid repeating the PackageManager call.
         val updateTimes = mutableMapOf<String, Long>()
-        val privateUser = privateSpaceUser()
+        var packageLookupNs = 0L
+        var packageLookupCount = 0
+        var activityCount = 0
+        val privateUser = PerformanceLogger.measure("apps.enumerate.private_space_profile") {
+            privateSpaceUser()
+        }
         val self = android.os.Process.myUserHandle()
-        val apps = launcherApps.profiles.flatMap { user ->
+        val userProfiles = PerformanceLogger.measure("apps.enumerate.profiles") {
+            launcherApps.profiles
+        }
+        val apps = userProfiles.flatMap { user ->
+            val profileStarted = android.os.SystemClock.elapsedRealtimeNanos()
             val serial = serialFor(user)
             val isPrivate = user == privateUser
             val isWork = user != self && !isPrivate && profiles.isWorkUser(user)
             // A locked private space shows nothing anywhere, search included.
             if (isPrivate && userManager.isQuietModeEnabled(user)) return@flatMap emptyList()
-            launcherApps.getActivityList(null, user).map { info ->
-                val component = info.componentName
-                infoCache["$serial/${component.packageName}/${component.className}"] = info
-                LaunchableApp(
-                    packageName = component.packageName,
-                    className = component.className,
-                    label = info.label?.toString().orEmpty(),
-                    userSerial = serial,
-                    installTime = info.firstInstallTime,
-                    updateTime = updateTimes.getOrPut(component.packageName) {
-                        runCatching { pm.getPackageInfo(component.packageName, 0).lastUpdateTime }
-                            .getOrDefault(info.firstInstallTime)
-                    },
-                    privateSpace = isPrivate,
-                    work = isWork
-                )
+            val activityList = PerformanceLogger.measure("apps.enumerate.activity_list") {
+                launcherApps.getActivityList(null, user)
             }
-        }.let { apps -> LabelOrder.sorted(apps) { it.label } }
+            activityCount += activityList.size
+            val mapped = PerformanceLogger.measure("apps.enumerate.map_activities") {
+                activityList.map { info ->
+                    val component = info.componentName
+                    infoCache["$serial/${component.packageName}/${component.className}"] = info
+                    LaunchableApp(
+                        packageName = component.packageName,
+                        className = component.className,
+                        label = info.label?.toString().orEmpty(),
+                        userSerial = serial,
+                        installTime = info.firstInstallTime,
+                        updateTime = updateTimes.getOrPut(component.packageName) {
+                            packageLookupCount++
+                            val lookupStarted = android.os.SystemClock.elapsedRealtimeNanos()
+                            try {
+                                runCatching { pm.getPackageInfo(component.packageName, 0).lastUpdateTime }
+                                    .getOrDefault(info.firstInstallTime)
+                            } finally {
+                                packageLookupNs += android.os.SystemClock.elapsedRealtimeNanos() - lookupStarted
+                            }
+                        },
+                        privateSpace = isPrivate,
+                        work = isWork
+                    )
+                }
+            }
+            PerformanceLogger.recordDuration(
+                "apps.enumerate.profile",
+                android.os.SystemClock.elapsedRealtimeNanos() - profileStarted,
+                "user_serial=$serial; activities=${activityList.size}; work=$isWork; private=$isPrivate"
+            )
+            mapped
+        }
+        PerformanceLogger.recordDuration(
+            "apps.enumerate.package_update_lookups",
+            packageLookupNs,
+            "unique_packages=$packageLookupCount"
+        )
+        val sorted = PerformanceLogger.measure("apps.enumerate.sort") {
+            LabelOrder.sorted(apps) { it.label }
+        }
+        PerformanceLogger.mark(
+            "apps.enumerate.summary",
+            "profiles=${userProfiles.size}; activities=$activityCount; unique_packages=$packageLookupCount"
+        )
         activityInfoByKey = infoCache
-        return apps
+        return sorted
     }
 
     // Per-app overrides pushed from the model; cache keys stay pure identity
