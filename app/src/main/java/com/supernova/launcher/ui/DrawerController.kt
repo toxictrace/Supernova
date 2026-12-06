@@ -220,12 +220,10 @@ class DrawerController(
                         refreshSwipePreviewHiddenViews()
                         settleSwipePreview(delta, remaining, velocity)
                     } else {
+                        // The tab listener owns the settled snapshot transition.
+                        // Keep the drag distance and velocity until it starts.
                         dragSettle = remaining to velocity
                         selectAdjacentTab(delta)
-                        if (dragSettle != null) {
-                            dragSettle = null
-                            slideInTab(0)
-                        }
                     }
                 },
                 animate = { Animations.enabled(viewModel.state.value.prefs) },
@@ -617,7 +615,6 @@ class DrawerController(
         outgoing.buildLayer()
 
         val nextIndex = adjacentTab(delta) ?: return
-        val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
         // Never render a neighbouring tab from the finger-move callback.
         // A cache miss falls back to the settled tab transition instead.
         val incomingBitmap = takePrewarmedTabSnapshot(delta)
