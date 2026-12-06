@@ -2867,6 +2867,7 @@ class DrawerController(
                 selectedTab = null
                 if (populated) submit()
             }
+            applyListVisibility()
             return
         }
 
@@ -3271,6 +3272,15 @@ class DrawerController(
                 overScrollMode = View.OVER_SCROLL_NEVER
                 addOnItemTouchListener(newPullToSearchListener())
                 addOnScrollListener(newScrollKeyboardHider())
+                addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    val inner = height - paddingTop - paddingBottom
+                    if (inner > 0 && inner != gridInnerHeightPx &&
+                        drawerRecycler === this && currentStyle == DrawerStyle.VERTICAL_GRID
+                    ) {
+                        gridInnerHeightPx = inner
+                        post { refreshGridRows(viewModel.state.value.prefs) }
+                    }
+                }
             }
             val pageAdapter = newCellAdapter()
             recycler.adapter = pageAdapter
