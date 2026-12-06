@@ -3335,6 +3335,7 @@ class DrawerController(
             if (count == 0) return
             val tabPosition = position % count
             holder.pagePosition = tabPosition
+            holder.pageKey = tabScrollKey(tabPosition)
             tabPageAdapters[tabPosition] = holder.pageAdapter
             tabPageRecyclers[tabPosition] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
@@ -3351,13 +3352,13 @@ class DrawerController(
             holder.pageAdapter.setPrivateSection(null, emptyList())
             holder.pageAdapter.setDisplay(iconScale(prefs), prefs.drawerLabels, prefs)
             holder.pageAdapter.submit(items.apps, items.folders, prefs.drawerFoldersFirst, listOrder(prefs), true)
-            tabPageScrollStates.remove(tabPosition)?.let { holder.recycler.layoutManager?.onRestoreInstanceState(it) }
+            tabPageScrollStates.remove(holder.pageKey)?.let { holder.recycler.layoutManager?.onRestoreInstanceState(it) }
         }
 
         override fun onViewRecycled(holder: DrawerTabHolder) {
             val index = holder.pagePosition
             if (index != RecyclerView.NO_POSITION) {
-                holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[index] = it }
+                holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[holder.pageKey] = it }
                 if (tabPageRecyclers[index] === holder.recycler) {
                     tabPageRecyclers.remove(index)
                     tabPageAdapters.remove(index)
@@ -3371,9 +3372,19 @@ class DrawerController(
         val pageAdapter: AppDrawerAdapter
     ) : RecyclerView.ViewHolder(recycler) {
         var pagePosition: Int = RecyclerView.NO_POSITION
+        var pageKey: String = ""
     }
 
-    private val tabPageScrollStates = mutableMapOf<Int, android.os.Parcelable>()
+    private val tabPageScrollStates = mutableMapOf<String, android.os.Parcelable>()
+
+    private fun tabScrollKey(position: Int): String =
+        when (val tag = binding.drawerTabs.getTabAt(position)?.tag) {
+            null -> "all"
+            WorkTab -> "work"
+            PrivateTab -> "private"
+            is DrawerGroup -> "group:" + tag.id
+            else -> "tab:" + position
+        }
 
     private fun tabPagerPosition(tabPosition: Int): Int {
         val count = binding.drawerTabs.tabCount
