@@ -220,10 +220,12 @@ class DrawerController(
                         refreshSwipePreviewHiddenViews()
                         settleSwipePreview(delta, remaining, velocity)
                     } else {
-                        // The tab listener owns the settled snapshot transition.
-                        // Keep the drag distance and velocity until it starts.
                         dragSettle = remaining to velocity
                         selectAdjacentTab(delta)
+                        if (dragSettle != null) {
+                            dragSettle = null
+                            slideInTab(0)
+                        }
                     }
                 },
                 animate = { Animations.enabled(viewModel.state.value.prefs) },
