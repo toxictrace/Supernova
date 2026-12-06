@@ -220,25 +220,6 @@ class DrawerController(
 
     // The outer ViewPager2 owns horizontal input for tab content.
 
-    // Tab changes are rendered by the dedicated ViewPager2. No bitmap
-    // snapshots or temporary adapter swaps are needed.
-    private fun invalidateTabSnapshotCache() = Unit
-
-    private fun scheduleTabSnapshotPrewarm() = Unit
-
-    // The fast scrollbar rides in the list's container, so a tab's slide
-    // would carry it sideways: gone while the list moves, back once it is
-    // in place.
-    private fun showFastScroller(show: Boolean) {
-        val scroller = binding.drawerFastScroller
-        scroller.animate().cancel()
-        if (show) {
-            scroller.animate().alpha(1f).setDuration(FAST_SCROLLER_FADE_MS).start()
-        } else {
-            scroller.alpha = 0f
-        }
-    }
-
     // drawerPullToSearch pref: dragging on past the end of the list opens the
     // global search overlay. Observe-only like the tab swipe: the anchor is
     // taken the moment the list stops being able to scroll further, so only
@@ -660,7 +641,6 @@ class DrawerController(
         binding.drawerSearchResults.addOnScrollListener(newScrollKeyboardHider())
         binding.drawerSearch.doAfterTextChanged { text ->
             if (suppressFilterEvents) return@doAfterTextChanged
-            invalidateTabSnapshotCache()
             val query = text?.toString().orEmpty()
             val external = externalSearch
             if (external != null) {
@@ -758,7 +738,6 @@ class DrawerController(
                         onOpenStateChanged?.invoke(true)
                     }
                     BottomSheetBehavior.STATE_HIDDEN -> {
-                        invalidateTabSnapshotCache()
                         imeSuspended = false
                         // Also the drag-dismiss reset. Deferred to the settled
                         // state because the filter rebinds the whole list, and
@@ -890,7 +869,6 @@ class DrawerController(
             // the IME coming up mid-slide stalls the sheet's last pixels.
             val settled = {
                 focusOnOpen(prefs, forSearch)
-                scheduleTabSnapshotPrewarm()
             }
             when (transition) {
                 DrawerTransition.SLIDE_UP -> slideIn(prefs, settled)
@@ -1576,7 +1554,6 @@ class DrawerController(
 
     // Called on every state emission from the activity's collector.
     fun onState(state: LauncherUiState) {
-        invalidateTabSnapshotCache()
         applyStyle(state.prefs)
         applyImeOptions(state.prefs)
         pullToSearch = state.prefs.drawerPullToSearch
@@ -1626,7 +1603,7 @@ class DrawerController(
         }
         // State emissions invalidate the snapshot cache. Rebuild it only
         // after the visible list has received its latest adapter contents.
-        if (isVisible) scheduleTabSnapshotPrewarm()
+        if (isVisible)
     }
 
     private var populateQueued = false
@@ -1842,7 +1819,6 @@ class DrawerController(
     }
 
     private fun submitMeasured(replace: Boolean) {
-        invalidateTabSnapshotCache()
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
         val tabItems = buildTabItems(tab)
@@ -2649,7 +2625,6 @@ class DrawerController(
     // page cuts and inset padding are all measured against it, and none of
     // them are announced by a prefs emission.
     fun onWindowResized() {
-        invalidateTabSnapshotCache()
         appliedStyle = null
         applyStyle(viewModel.state.value.prefs)
         applyInsetPadding()
@@ -3116,11 +3091,7 @@ class DrawerController(
         const val MAX_COLUMNS = 12
         // A switched-to tab's list starts a quarter of its width aside and
         // settles in this long (before the animation speed pref).
-        const val TAB_SLIDE_FRACTION = 0.25f
-        const val TAB_SLIDE_MS = 420L
         // A swiped-to tab's list fades up from here as it settles.
-        const val TAB_DRAG_START_ALPHA = 0.5f
-        const val FAST_SCROLLER_FADE_MS = 150L
         // The Bubble tab type's pill: fully round, 6dp inside the bar's
         // height at top and bottom.
         const val TAB_BUBBLE_RADIUS_DP = 100f
