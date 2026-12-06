@@ -82,10 +82,10 @@ class DrawerController(
     private val tabPageRecyclers = mutableMapOf<Int, EdgeFadeRecyclerView>()
     private val adapter: AppDrawerAdapter
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) fallbackAdapter
-        else tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
+        else tabPageAdapters[currentTabPagePositionFor(binding.drawerTabPager.currentItem)] ?: fallbackAdapter
     private val drawerRecycler: RecyclerView
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) binding.drawerRecycler
-        else tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
+        else tabPageRecyclers[currentTabPagePositionFor(binding.drawerTabPager.currentItem)] ?: binding.drawerRecycler
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
     private fun allDrawerAdapters(): List<AppDrawerAdapter> =
@@ -1838,9 +1838,10 @@ class DrawerController(
                 // Keep every attached tab page current. ViewPager2 retains its
                 // neighbouring pages, so updating only the selected adapter
                 // leaves stale app lists when the user swipes to them.
+                val activeTabPosition = currentTabPagePositionFor(binding.drawerTabPager.currentItem)
                 tabPageAdapters.toMap().forEach { (pagePosition, pageAdapter) ->
-                    if (pagePosition == binding.drawerTabPager.currentItem) return@forEach
-                    val tabPosition = currentTabPagePositionFor(pagePosition)
+                    if (pagePosition == activeTabPosition) return@forEach
+                    val tabPosition = pagePosition
                     val pageTab = binding.drawerTabs.getTabAt(tabPosition)?.tag
                     val pageItems = buildTabItems(pageTab)
                     pageAdapter.emptyState = (pageTab as? DrawerGroup)?.let { group ->
