@@ -42,11 +42,17 @@ internal class RootClockController(
         scope.launch {
             var previousMode: RootClockMode? = null
             preferences.flow.map { it.rootClockMode }.distinctUntilChanged().collect { mode ->
+                // The initial value is restored state, not a user action.
+                // Never request root during install, update, launch or reboot.
+                if (previousMode == null) {
+                    previousMode = mode
+                    return@collect
+                }
                 if (mode != previousMode) {
                     blockedMode.set(null)
                     previousMode = mode
+                    requests.trySend(Unit)
                 }
-                requests.trySend(Unit)
             }
         }
 
@@ -94,12 +100,10 @@ internal class RootClockController(
     }
 
     fun updateLauncherState(active: Boolean, homeSurface: Boolean) {
-        val next = LauncherState(active, homeSurface)
-        if (launcherState.getAndSet(next) != next) requests.trySend(Unit)
+        launcherState.set(LauncherState(active, homeSurface))
     }
 
-    /** Reapply the saved mode after SystemUI or another window changes focus. */
-    fun reapply() {
-        requests.trySend(Unit)
-    }
+    // Root access is requested only by an explicit clock-mode change.
+    // Lifecycle and focus callbacks must never invoke su.
+    fun reapply() = Unit
 }
