@@ -1201,7 +1201,15 @@ class DrawerController(
             override fun onPageSelected(position: Int) {
                 if (syncingTabPager) return
                 val tab = binding.drawerTabs.getTabAt(position) ?: return
-                if (!tab.isSelected) tab.select()
+                if (!tab.isSelected) {
+                    tab.select()
+                    return
+                }
+                selectedTab = tab.tag
+                submit(replace = true)
+                drawerRecycler.scrollToPosition(0)
+                val query = binding.drawerSearch.text?.toString().orEmpty()
+                if (query.isNotEmpty()) adapter.filterIfChanged(query)
                 binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
                 binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
             }
@@ -1415,12 +1423,11 @@ class DrawerController(
                 if (!syncingTabPager && currentStyle != DrawerStyle.PAGED_GRID &&
                     binding.drawerTabPager.currentItem != tab.position
                 ) {
-                    syncingTabPager = true
                     binding.drawerTabPager.setCurrentItem(
                         tab.position,
                         !rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)
                     )
-                    syncingTabPager = false
+                    return
                 }
                 // Tab content is an independent pager page; no bitmap transition.
                 submit(replace = true)
@@ -1549,7 +1556,7 @@ class DrawerController(
         val prefs = viewModel.state.value.prefs
         if (prefs.drawerRememberPosition) return
         showDefaultTab(prefs)
-        binding.drawerRecycler.scrollToPosition(0)
+        drawerRecycler.scrollToPosition(0)
     }
 
     // Selects the default tab (else the first) with no slide; a no-op when
@@ -2371,8 +2378,8 @@ class DrawerController(
         revealPrivateSection = false
         val position = adapter.privateSectionPosition()
         if (shown && position >= 0) {
-            binding.drawerRecycler.post {
-                (binding.drawerRecycler.layoutManager as? GridLayoutManager)?.scrollToPositionWithOffset(position, 0)
+            drawerRecycler.post {
+                (drawerRecycler.layoutManager as? GridLayoutManager)?.scrollToPositionWithOffset(position, 0)
             }
         }
     }
@@ -3094,6 +3101,7 @@ class DrawerController(
         binding.drawerTabPager.setPageTransformer(
             if (!paged) PageTransformers.forEffect(prefs.drawerPageEffect) else null
         )
+        drawerTabsPagerAdapter.notifyDataSetChanged()
         syncPages()
         adapter.notifyDataSetChanged()
 
@@ -3497,7 +3505,7 @@ class DrawerController(
     // tiles at their own height.
     private fun refreshGridRows(prefs: LauncherPrefs) {
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
-        val recycler = binding.drawerRecycler
+        val recycler = drawerRecycler
         val rows = prefs.drawerRows
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
@@ -3524,7 +3532,7 @@ class DrawerController(
     // every row while it showed, and they stayed shrunk once it went
     // (#268): the rows take the height the list has without it.
     private fun gridRowsHeight(): Int {
-        val recycler = binding.drawerRecycler
+        val recycler = drawerRecycler
         val laidOut = recycler.height - recycler.paddingTop - recycler.paddingBottom
         gridInnerHeightPx = laidOut
         val keyboardUp = imeVisible || keyboardHeight > 0 || searchRowLifted
@@ -3542,7 +3550,7 @@ class DrawerController(
     // change before, so a height taken mid-change stayed until the next
     // one, a sort change for instance (#268).
     private fun watchGridHeight() {
-        val recycler = binding.drawerRecycler
+        val recycler = drawerRecycler
         recycler.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val inner = recycler.height - recycler.paddingTop - recycler.paddingBottom
             if (inner > 0 && inner != gridInnerHeightPx && currentStyle == DrawerStyle.VERTICAL_GRID) {
