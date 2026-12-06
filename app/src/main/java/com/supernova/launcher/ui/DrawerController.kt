@@ -1350,7 +1350,19 @@ class DrawerController(
                 // A swipe captured its page before the finger started moving.
                 // A tab tap captures it here, before replacing the adapter data.
                 if (slide && !swipePreviewCommit && dragSettle == null) {
-                    captureTabSnapshot()
+                    // slideInTab() discards the snapshot when page effects are
+                    // disabled or the drawer is filtering. Avoid drawing a full
+                    // bitmap in those cases; the transition is still immediate.
+                    val prefs = viewModel.state.value.prefs
+                    val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
+                    val body = binding.drawerListContainer
+                    if (Animations.pageEffects(prefs) && isVisible && !filtering &&
+                        body.width > 0 && body.height > 0
+                    ) {
+                        captureTabSnapshot()
+                    } else {
+                        discardTabSnapshot()
+                    }
                 } else if (!slide) {
                     discardTabSnapshot()
                 } else if (slide && !swipePreviewCommit) {
