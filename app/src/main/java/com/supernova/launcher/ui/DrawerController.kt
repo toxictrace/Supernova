@@ -3136,7 +3136,7 @@ class DrawerController(
         )
         binding.drawerTabPager.isUserInputEnabled = !paged && tabSwipeable()
         binding.drawerTabPager.setPageTransformer(
-            if (!paged) PageTransformers.forEffect(prefs.drawerPageEffect) else null
+            if (!paged && Animations.pageEffects(prefs)) PageTransformers.forEffect(prefs.drawerPageEffect) else null
         )
         drawerTabsPagerAdapter.notifyDataSetChanged()
         syncPages()
