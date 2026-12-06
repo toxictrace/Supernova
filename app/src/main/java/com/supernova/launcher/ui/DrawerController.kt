@@ -82,10 +82,10 @@ class DrawerController(
     private val tabPageRecyclers = mutableMapOf<Int, EdgeFadeRecyclerView>()
     private val adapter: AppDrawerAdapter
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) fallbackAdapter
-        else tabPageAdapters[currentTabPagePositionFor(binding.drawerTabPager.currentItem)] ?: fallbackAdapter
+        else tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
     private val drawerRecycler: RecyclerView
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) binding.drawerRecycler
-        else tabPageRecyclers[currentTabPagePositionFor(binding.drawerTabPager.currentItem)] ?: binding.drawerRecycler
+        else tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
     private fun allDrawerAdapters(): List<AppDrawerAdapter> =
