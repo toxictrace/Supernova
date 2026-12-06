@@ -92,7 +92,6 @@ class DrawerController(
     private val drawerRecycler: RecyclerView
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) binding.drawerRecycler
         else tabPageRecyclers[currentTabPagePosition()] ?: binding.drawerRecycler
-    private var syncingTabPager = false
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
     private fun allDrawerAdapters(): List<AppDrawerAdapter> =
@@ -615,7 +614,6 @@ class DrawerController(
         binding.drawerTabPager.offscreenPageLimit = 1
         binding.drawerTabPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                if (syncingTabPager) return
                 val count = binding.drawerTabs.tabCount
                 if (count == 0) return
                 val tab = binding.drawerTabs.getTabAt(position % count) ?: return
