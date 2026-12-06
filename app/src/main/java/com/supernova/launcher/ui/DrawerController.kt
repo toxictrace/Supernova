@@ -2687,7 +2687,7 @@ class DrawerController(
         header.setPadding(side, 0, side, 0)
         // Keep Recent, tabs and sort controls outside the scrolling body.
         // This pins the header for every drawer style, not only paged grids.
-        adapter.setHeader(null)
+        allDrawerAdapters().forEach { it.setHeader(null) }
         if (header.parent !== sheet) {
             (header.parent as? ViewGroup)?.removeView(header)
             sheet.addView(header, sheet.indexOfChild(binding.drawerListContainer))
@@ -2914,6 +2914,12 @@ class DrawerController(
         selectedTab = tabs.getTabAt(target)?.tag
         drawerTabsPagerAdapter.notifyDataSetChanged()
         binding.drawerTabPager.setCurrentItem(target, false)
+        binding.drawerTabPager.post {
+            if (tabs.tabCount > 0 && currentStyle != DrawerStyle.PAGED_GRID) {
+                binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
+                binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
+            }
+        }
         applyListVisibility()
     }
 
@@ -3294,8 +3300,8 @@ class DrawerController(
 
         override fun onViewRecycled(holder: DrawerTabHolder) {
             val index = holder.pagePosition
-            holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[index] = it }
-            if (index != null) {
+            if (index != RecyclerView.NO_POSITION) {
+                holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[index] = it }
                 tabPageRecyclers.remove(index)
                 tabPageAdapters.remove(index)
             }
@@ -3317,8 +3323,10 @@ class DrawerController(
         when (prefs.drawerStyle) {
             DrawerStyle.VERTICAL_GRID -> {
                 pageAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
+                pageAdapter.tileHeightPx = 0
                 pageAdapter.tileWidthPx = gridWidthPx() / columns
                 pageAdapter.sizePool(recycler.recycledViewPool, columns)
+                pageAdapter.prefillPool(recycler, columns)
                 recycler.layoutManager = DrawerLayoutManager(context, columns).apply {
                     spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                         override fun getSpanSize(position: Int) = pageAdapter.spanSizeAt(position, columns)
@@ -3338,6 +3346,11 @@ class DrawerController(
         )
         recycler.fadeTop = context.dp(LIST_FADE_DP)
         recycler.fadeBottom = context.dp(LIST_FADE_DP) + barInsets.bottom
+        if (prefs.drawerStyle == DrawerStyle.VERTICAL_GRID) {
+            recycler.doOnLayout {
+                if (drawerRecycler === recycler) refreshGridRows(viewModel.state.value.prefs)
+            }
+        }
     }
 
     // Paged style: the flat list, cut into fixed rows x columns pages. Real
