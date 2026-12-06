@@ -77,7 +77,15 @@ class DrawerController(
     // drawer, and its bar locks, unlocks and opens its settings.
     private object PrivateTab
 
-    val adapter = newCellAdapter()
+    private val fallbackAdapter = newCellAdapter()
+    private val tabPageAdapters = mutableMapOf<Int, AppDrawerAdapter>()
+    private val tabPageRecyclers = mutableMapOf<Int, RecyclerView>()
+    private val adapter: AppDrawerAdapter
+        get() = tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
+    private val drawerRecycler: RecyclerView
+        get() = tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
+    private var syncingTabPager = false
+    private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
 
     // A group tab held and moved along the bar: the group tabs in a new order.
     // The selected tab's indicator colour, which a tab drag hides meanwhile.
@@ -203,41 +211,7 @@ class DrawerController(
 
     // A sideways swipe on the list moves to the neighbouring group tab (not
     // for the paged grid, which uses horizontal scroll for its pages).
-    private fun attachTabSwipe() {
-        binding.drawerRecycler.addOnItemTouchListener(
-            TabSwipeDrag(
-                binding.drawerListContainer,
-                swipeable = ::tabSwipeable,
-                hasTab = { delta -> adjacentTab(delta) != null },
-                onCommit = { delta, remaining, velocity ->
-                    // Capture only after the gesture commits. Drawing a full-size
-                    // bitmap at drag start blocks input for the entire slow swipe.
-                    binding.drawerListContainer.removeCallbacks(tabSnapshotPrewarm)
-                    captureTabSnapshot()
-                    dragSettle = remaining to velocity
-                    selectAdjacentTab(delta)
-                },
-                animate = { Animations.enabled(viewModel.state.value.prefs) },
-                // Keep the live RecyclerView untouched while the finger moves.
-                // The transition starts after release, using the captured outgoing page.
-                onDrag = { },
-                onMoving = { moving ->
-                    val body = binding.drawerListContainer
-                    if (moving) {
-                        // Never render or replace drawer content from gesture start.
-                        body.removeCallbacks(tabSnapshotPrewarm)
-                        showFastScroller(false)
-                    } else {
-                        discardTabSnapshot()
-                        PageTransformers.resetTransforms(body)
-                        body.translationX = 0f
-                        body.setLayerType(View.LAYER_TYPE_NONE, null)
-                        showFastScroller(true)
-                    }
-                }
-            )
-        )
-    }
+    private fun attachTabSwipe() = Unit
 
     // The tab that way from the selected one, or null at an end with Loop
     // tabs off.
@@ -890,7 +864,7 @@ class DrawerController(
     private var pullToSearch = false
 
     private fun attachPullToSearch() {
-        binding.drawerRecycler.addOnItemTouchListener(newPullToSearchListener())
+        drawerRecycler.addOnItemTouchListener(newPullToSearchListener())
     }
 
     // The paged style's swipe down to close. The sheet behavior closes the
@@ -1075,7 +1049,9 @@ class DrawerController(
         // shows the flat list, where the empty state and the search rows live.
         val pagedEmpty = paged && adapter.items().isEmpty()
         binding.drawerRecycler.visibility =
-            if (searchingExternally || (paged && !pagedEmpty)) View.GONE else View.VISIBLE
+            if (searchingExternally || !paged || (paged && !pagedEmpty)) View.GONE else View.VISIBLE
+        binding.drawerTabPager.visibility =
+            if (!searchingExternally && !paged) View.VISIBLE else View.GONE
         binding.drawerPager.visibility =
             if (!searchingExternally && paged && !pagedEmpty) View.VISIBLE else View.GONE
     }
@@ -1218,7 +1194,18 @@ class DrawerController(
             }
             insets
         }
-        binding.drawerRecycler.adapter = adapter
+        binding.drawerRecycler.adapter = fallbackAdapter
+        binding.drawerTabPager.adapter = drawerTabsPagerAdapter
+        binding.drawerTabPager.offscreenPageLimit = 1
+        binding.drawerTabPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                if (syncingTabPager) return
+                val tab = binding.drawerTabs.getTabAt(position) ?: return
+                if (!tab.isSelected) tab.select()
+                binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
+                binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
+            }
+        })
         // Full-list rebinds shouldn't cross-fade every tile. The view cache
         // stays at its default: a cached tile serves only its own position
         // again, so a deep one (24) held the tiles a fling scrolled away
@@ -1422,46 +1409,28 @@ class DrawerController(
             override fun onTabSelected(tab: TabLayout.Tab) {
                 val direction = swipeDirection.takeIf { it != 0 }
                     ?: Integer.signum(tab.position - shownTabIndex)
-                val slide = !rebuildingTabs && shownTabIndex >= 0 && direction != 0
                 swipeDirection = 0
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
-                // A swipe captured its page before the finger started moving.
-                // A tab tap captures it here, before replacing the adapter data.
-                if (slide && !swipePreviewCommit && dragSettle == null) {
-                    // slideInTab() discards the snapshot when page effects are
-                    // disabled or the drawer is filtering. Avoid drawing a full
-                    // bitmap in those cases; the transition is still immediate.
-                    val prefs = viewModel.state.value.prefs
-                    val filtering = searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true
-                    val body = binding.drawerListContainer
-                    if (Animations.pageEffects(prefs) && isVisible && !filtering &&
-                        body.width > 0 && body.height > 0
-                    ) {
-                        captureTabSnapshot()
-                    } else {
-                        discardTabSnapshot()
-                    }
-                } else if (!slide) {
-                    discardTabSnapshot()
-                } else if (slide && !swipePreviewCommit) {
-                    val width = binding.drawerListContainer.width.toFloat()
-                    val remaining = dragSettle?.first ?: width
-                    pendingTabSnapshot = pendingTabSnapshot?.first?.let { bitmap ->
-                        bitmap to (-direction * (1f - remaining / width.coerceAtLeast(1f)))
-                    }
+                if (!syncingTabPager && currentStyle != DrawerStyle.PAGED_GRID &&
+                    binding.drawerTabPager.currentItem != tab.position
+                ) {
+                    syncingTabPager = true
+                    binding.drawerTabPager.setCurrentItem(
+                        tab.position,
+                        !rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)
+                    )
+                    syncingTabPager = false
                 }
+                // Tab content is an independent pager page; no bitmap transition.
                 submit(replace = true)
-                binding.drawerRecycler.scrollToPosition(0)
-                // submit() has cut the pages; only a query filters again.
+                drawerRecycler.scrollToPosition(0)
                 val query = binding.drawerSearch.text?.toString().orEmpty()
                 if (query.isNotEmpty()) {
                     val filtered = adapter.filterIfChanged(query)
                     if (filtered) syncPages()
                 }
-                if (slide && !swipePreviewCommit) slideInTab(direction)
-                if (!swipePreviewCommit) binding.drawerListContainer.postOnAnimation {
-                }
+
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
@@ -1495,7 +1464,7 @@ class DrawerController(
         }
         binding.drawerWorkTurnOff.setOnClickListener { viewModel.setWorkPaused(true) }
         binding.drawerWorkTurnOn.setOnClickListener { viewModel.setWorkPaused(false) }
-        binding.drawerFastScroller.attach(binding.drawerRecycler, binding.drawerFastScrollBubble)
+        binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
         binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
         // The thumb drags the list as a finger would, and drops the keyboard too.
         binding.drawerFastScroller.onDragStart = { if (binding.drawerSearch.hasFocus()) hideKeyboard() }
@@ -1569,7 +1538,7 @@ class DrawerController(
         // The tab too: without remember the drawer opens on the default tab.
         if (!prefs.drawerRememberPosition) {
             showDefaultTab(prefs)
-            binding.drawerRecycler.scrollToPosition(0)
+            drawerRecycler.scrollToPosition(0)
         }
     }
 
@@ -3121,6 +3090,10 @@ class DrawerController(
         binding.drawerPager.setPageTransformer(
             if (paged) PageTransformers.forEffect(prefs.drawerPageEffect) else null
         )
+        binding.drawerTabPager.isUserInputEnabled = !paged && tabSwipeable()
+        binding.drawerTabPager.setPageTransformer(
+            if (!paged) PageTransformers.forEffect(prefs.drawerPageEffect) else null
+        )
         syncPages()
         adapter.notifyDataSetChanged()
 
@@ -3237,6 +3210,86 @@ class DrawerController(
             appliedStyle = null
             applyStyle(viewModel.state.value.prefs)
         }
+    }
+
+    // Each tab has its own list and adapter. The pager moves only this content.
+    // Tabs, search and the drawer header remain fixed outside this container.
+    private inner class DrawerTabsPagerAdapter : RecyclerView.Adapter<DrawerTabHolder>() {
+        override fun getItemCount(): Int = binding.drawerTabs.tabCount
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DrawerTabHolder {
+            val recycler = com.supernova.launcher.ui.EdgeFadeRecyclerView(parent.context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                itemAnimator = null
+                clipToPadding = false
+                isNestedScrollingEnabled = true
+                overScrollMode = View.OVER_SCROLL_NEVER
+                addOnItemTouchListener(newPullToSearchListener())
+                addOnScrollListener(newScrollKeyboardHider())
+            }
+            val pageAdapter = newCellAdapter()
+            recycler.adapter = pageAdapter
+            return DrawerTabHolder(recycler, pageAdapter)
+        }
+
+        override fun onBindViewHolder(holder: DrawerTabHolder, position: Int) {
+            tabPageAdapters[position] = holder.pageAdapter
+            tabPageRecyclers[position] = holder.recycler
+            configureTabRecycler(holder.recycler, holder.pageAdapter)
+            val tab = binding.drawerTabs.getTabAt(position)?.tag
+            val items = buildTabItems(tab)
+            val prefs = viewModel.state.value.prefs
+            holder.pageAdapter.emptyState = (tab as? DrawerGroup)?.let { group ->
+                AppDrawerAdapter.EmptyState(
+                    context.getString(R.string.drawer_tab_empty),
+                    context.getString(R.string.select_apps),
+                    withAlpha(Styles.resolve(context, prefs).of(SurfaceId.DRAWER).text, TAB_TEXT_ALPHA)
+                ) { onSelectTabApps(storedTab(group)) }
+            }
+            holder.pageAdapter.setPrivateSection(null, emptyList())
+            holder.pageAdapter.setDisplay(iconScale(prefs), prefs.drawerLabels, prefs)
+            holder.pageAdapter.submit(items.apps, items.folders, prefs.drawerFoldersFirst, listOrder(prefs), true)
+        }
+
+        override fun onViewRecycled(holder: DrawerTabHolder) {
+            val index = tabPageRecyclers.entries.firstOrNull { it.value === holder.recycler }?.key
+            if (index != null) {
+                tabPageRecyclers.remove(index)
+                tabPageAdapters.remove(index)
+            }
+        }
+    }
+
+    private inner class DrawerTabHolder(
+        val recycler: RecyclerView,
+        val pageAdapter: AppDrawerAdapter
+    ) : RecyclerView.ViewHolder(recycler)
+
+    private fun configureTabRecycler(recycler: RecyclerView, pageAdapter: AppDrawerAdapter) {
+        val prefs = viewModel.state.value.prefs
+        val columns = columnCount(prefs)
+        when (prefs.drawerStyle) {
+            DrawerStyle.VERTICAL_GRID -> {
+                pageAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
+                pageAdapter.tileWidthPx = gridWidthPx() / columns
+                pageAdapter.sizePool(recycler.recycledViewPool, columns)
+                recycler.layoutManager = DrawerLayoutManager(context, columns).apply {
+                    spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                        override fun getSpanSize(position: Int) = pageAdapter.spanSizeAt(position, columns)
+                    }
+                }
+            }
+            DrawerStyle.VERTICAL_LIST -> {
+                pageAdapter.tileHeightPx = 0
+                pageAdapter.displayMode = AppDrawerAdapter.DisplayMode.ROW
+                recycler.layoutManager = DrawerLayoutManager(context, 1)
+            }
+            DrawerStyle.PAGED_GRID -> Unit
+        }
+        val side = context.dp(prefs.drawerPaddingH)
+        recycler.setPadding(side, recycler.paddingTop, side, recycler.paddingBottom)
     }
 
     // Paged style: the flat list, cut into fixed rows x columns pages. Real
@@ -3383,7 +3436,13 @@ class DrawerController(
     // Re-cuts the pages from the flat list. Cheap enough to call after every
     // change to that list; a no-op unless the paged style is showing.
     private fun syncPages() {
-        if (currentStyle != DrawerStyle.PAGED_GRID) return
+        if (currentStyle != DrawerStyle.PAGED_GRID) {
+            if (binding.drawerTabPager.adapter !== drawerTabsPagerAdapter) {
+                binding.drawerTabPager.adapter = drawerTabsPagerAdapter
+            }
+            drawerTabsPagerAdapter.notifyDataSetChanged()
+            return
+        }
         val pager = binding.drawerPager
         // No matches means no pages: the flat list shows instead, so the
         // empty state has somewhere to render (applyListVisibility). Set
