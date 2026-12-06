@@ -2865,6 +2865,9 @@ class DrawerController(
             shownTabIndex = -1
             selectedTab = null
             if (populated) submit()
+            updatePrivateBar()
+            updateWorkViews()
+            updateFrequentRow()
             applyListVisibility()
             return
         }
@@ -2911,6 +2914,9 @@ class DrawerController(
         }
         shownTabIndex = target
         selectedTab = tabs.getTabAt(target)?.tag
+        updatePrivateBar()
+        updateWorkViews()
+        updateFrequentRow()
         drawerTabsPagerAdapter.notifyDataSetChanged()
         val initialPagerPosition = if (prefs.drawerTabsLoop && tabs.tabCount > 1) {
             tabs.tabCount * (INFINITE_LOOPS / 2) + target
