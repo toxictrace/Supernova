@@ -455,28 +455,30 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     "${prefs.badgeApps.sorted().joinToString(",")}"
         }
 
-        val folderIds = pageItems.asSequence()
-            .filter { it.itemType == ItemType.FOLDER }
-            .map { it.id }
-            .toSet()
-        val folderMembers = folderIds.associateWith { folderMembersById[it].orEmpty() }
         val previous = pageSignatures[page]
-        val sameFolders = previous?.folderMembers?.let { old ->
-            old.size == folderMembers.size && folderMembers.all { (id, members) ->
-                val oldMembers = old[id] ?: return@all false
-                sameItemReferences(oldMembers, members)
-            }
-        } == true
         if (previous != null &&
             sameItemReferences(previous.items, pageItems) &&
-            sameFolders &&
             previous.prefsKey == signaturePrefsKey &&
             previous.iconGeneration == state.iconGeneration &&
             previous.pausedWorkProfiles == state.pausedWorkProfiles &&
             previous.landscape == landscape
         ) {
-            return previous.signature
+            // Folder contents can change independently of the page's item
+            // references. Check them before allocating a new folder map.
+            val folderCount = pageItems.count { it.itemType == ItemType.FOLDER }
+            val sameFolders = previous.folderMembers.size == folderCount &&
+                pageItems.asSequence()
+                    .filter { it.itemType == ItemType.FOLDER }
+                    .all { folder ->
+                        val oldMembers = previous.folderMembers[folder.id] ?: return@all false
+                        sameItemReferences(oldMembers, folderMembersById[folder.id].orEmpty())
+                    }
+            if (sameFolders) return previous.signature
         }
+
+        val folderMembers = pageItems.asSequence()
+            .filter { it.itemType == ItemType.FOLDER }
+            .associate { it.id to folderMembersById[it.id].orEmpty() }
 
         // The page adds its items in list order, which is their stacking where
         // they overlap, so a Bring to front or Send to back rebinds it.
