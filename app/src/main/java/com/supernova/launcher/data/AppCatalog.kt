@@ -122,7 +122,6 @@ class AppCatalog(
             val selection = synchronized(enumerationLock) {
                 val cached = completedEnumeration
                     ?.takeIf { it.generation == enumerationGeneration }
-                    ?.apps
                 if (cached != null) {
                     cached to null
                 } else {
@@ -156,7 +155,13 @@ class AppCatalog(
                     null to flight
                 }
             }
-            selection.first?.let { return it }
+            selection.first?.let { cached ->
+                PerformanceLogger.mark(
+                    "apps.enumerate.cache_hit",
+                    "generation=${cached.generation}; apps=${cached.apps.size}"
+                )
+                return cached.apps
+            }
             val flight = requireNotNull(selection.second)
             // A caller's cancellation must not cancel the shared process scan.
             val apps = flight.result.await()
