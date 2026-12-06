@@ -585,12 +585,13 @@ class LauncherViewModel(
         val stale = iconsStale
         iconsStale = false
         val apps = catalog.listLaunchableApps()
+        val appsChanged = apps != appsFlow.value
         privateSpaceFlow.value = catalog.privateSpace()
         pausedWorkFlow.value = catalog.pausedWorkProfiles()
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
-        if (state.value.prefs.smartFolders) regenerateSmartFolders(apps)
+        if (appsChanged && state.value.prefs.smartFolders) regenerateSmartFolders(apps)
         // Pre-warm off the main thread so binds become cache hits; the
         // render lock keeps this safe alongside main-thread misses. The home
         // screen's icons first, after a redraw (#288); all hits otherwise.
