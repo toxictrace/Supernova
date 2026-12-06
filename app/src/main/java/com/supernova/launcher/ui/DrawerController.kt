@@ -2480,47 +2480,9 @@ class DrawerController(
         if (!renderingTabSnapshot) invalidateTabSnapshotCache()
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
-        // FOLDER-type groups render on the All (or Personal) list and in the
-        // tabs that hold them (TabFolders); a tab that takes its apps out of
-        // the main list takes its folders too.
-        val shownFolders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_lookup") {
-            when (tab) {
-                null -> viewModel.drawerFoldersFor(null)
-                is DrawerGroup -> viewModel.drawerFoldersFor(storedTab(tab))
-                else -> emptyList()
-            }
-        }
-        val folders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_build") {
-            val allFolderGroups = viewModel.drawerFolderGroups()
-            val appsByFolder = viewModel.drawerFolderAppsById(allFolderGroups)
-            val folderIndex = com.supernova.launcher.data.TabFolders.Index(allFolderGroups)
-            val contentFolders = folderIndex.contentFolderIds { appsByFolder[it.id]?.isNotEmpty() == true }
-            shownFolders.mapNotNull { group ->
-                val members = appsByFolder[group.id].orEmpty()
-                if (members.isEmpty() && group.id !in contentFolders) null else {
-                    AppDrawerAdapter.FolderEntry(
-                        group, buildFolderIcon(group, members, ::onLateIcons.takeUnless { lateRebuild }), members
-                    )
-                }
-            }
-        }
-        com.supernova.launcher.PerformanceLogger.mark("drawer.submit.folder_count", "count=${folders.size}")
-        // On the main list a folder's apps leave the flat list and live inside
-        // it, unless it keeps its apps in the main list too - also while a tab
-        // holds the folder. A tab lists exactly the apps it holds.
-        val excluded = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.excluded_apps") {
-            if (tab == null) {
-                viewModel.drawerFolderGroups().filter { viewModel.leavesMainList(it) }
-                    .flatMapTo(mutableSetOf()) { it.members } - peekedHiddenKeys()
-            } else emptySet()
-        }
-        val apps = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.app_selection") {
-            val tabApps = appsForTab(tab)
-            if (excluded.isEmpty()) tabApps else tabApps.filterNot {
-                "${it.userSerial}/${it.packageName}/${it.className}" in excluded
-            }
-        }
-        com.supernova.launcher.PerformanceLogger.mark("drawer.submit.app_count", "count=${apps.size}; excluded=${excluded.size}")
+        val tabItems = buildTabItems(tab)
+        val folders = tabItems.folders
+        val apps = tabItems.apps
         adapter.emptyState = (tab as? DrawerGroup)?.let { group ->
             AppDrawerAdapter.EmptyState(
                 binding.root.context.getString(R.string.drawer_tab_empty),
@@ -2544,6 +2506,55 @@ class DrawerController(
         updateWorkViews()
         com.supernova.launcher.PerformanceLogger.measure("drawer.submit.sync_pages") { syncPages() }
         com.supernova.launcher.PerformanceLogger.measure("drawer.submit.frequent_row") { updateFrequentRow() }
+    }
+
+    // Immutable content prepared for one tab. Keeping selection separate from
+    // adapter submission lets the tab pager own independent page adapters.
+    private data class DrawerTabItems(
+        val apps: List<LaunchableApp>,
+        val folders: List<AppDrawerAdapter.FolderEntry>
+    )
+
+    private fun buildTabItems(tab: Any?): DrawerTabItems {
+        // FOLDER groups render on All (or Personal) and on tabs holding them.
+        val shownFolders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_lookup") {
+            when (tab) {
+                null -> viewModel.drawerFoldersFor(null)
+                is DrawerGroup -> viewModel.drawerFoldersFor(storedTab(tab))
+                else -> emptyList()
+            }
+        }
+        val folders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_build") {
+            val allFolderGroups = viewModel.drawerFolderGroups()
+            val appsByFolder = viewModel.drawerFolderAppsById(allFolderGroups)
+            val folderIndex = com.supernova.launcher.data.TabFolders.Index(allFolderGroups)
+            val contentFolders = folderIndex.contentFolderIds { appsByFolder[it.id]?.isNotEmpty() == true }
+            shownFolders.mapNotNull { group ->
+                val members = appsByFolder[group.id].orEmpty()
+                if (members.isEmpty() && group.id !in contentFolders) null else {
+                    AppDrawerAdapter.FolderEntry(
+                        group, buildFolderIcon(group, members, ::onLateIcons.takeUnless { lateRebuild }), members
+                    )
+                }
+            }
+        }
+        com.supernova.launcher.PerformanceLogger.mark("drawer.submit.folder_count", "count=${folders.size}")
+        val excluded = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.excluded_apps") {
+            if (tab == null) {
+                viewModel.drawerFolderGroups().filter { viewModel.leavesMainList(it) }
+                    .flatMapTo(mutableSetOf()) { it.members } - peekedHiddenKeys()
+            } else emptySet()
+        }
+        val apps = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.app_selection") {
+            val tabApps = appsForTab(tab)
+            if (excluded.isEmpty()) tabApps else tabApps.filterNot {
+                "${it.userSerial}/${it.packageName}/${it.className}" in excluded
+            }
+        }
+        com.supernova.launcher.PerformanceLogger.mark(
+            "drawer.submit.app_count", "count=${apps.size}; excluded=${excluded.size}"
+        )
+        return DrawerTabItems(apps, folders)
     }
 
     private fun listOrder(prefs: LauncherPrefs): AppDrawerAdapter.Order =
