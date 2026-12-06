@@ -75,19 +75,19 @@ internal class RootClockController(
                 }
 
                 val latestMode = runCatching { preferences.flow.first().rootClockMode }.getOrNull()
-                val stillCurrent = latestMode == mode && launcherState.get() == state
-                if (!stillCurrent) {
-                    requests.trySend(Unit)
-                    continue
-                }
-
-                if (!succeeded) {
+                if (!succeeded && latestMode == mode) {
                     blockedMode.compareAndSet(null, mode)
                     Log.w(
                         logTag,
                         "Root clock reconciliation failed; further attempts are paused " +
                             "until the clock mode changes (mode=$mode)"
                     )
+                }
+
+                val stillCurrent = latestMode == mode && launcherState.get() == state
+                if (!stillCurrent) {
+                    requests.trySend(Unit)
+                    continue
                 }
             }
         }
