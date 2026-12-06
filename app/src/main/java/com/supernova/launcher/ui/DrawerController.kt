@@ -2329,7 +2329,7 @@ class DrawerController(
                 submit()
                 if (iconsStale) {
                     iconsStale = false
-                    adapter.notifyDataSetChanged()
+                    notifyAllDrawerAdapters()
                 }
                 syncPages()
             }
