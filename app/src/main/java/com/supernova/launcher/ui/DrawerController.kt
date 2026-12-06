@@ -1105,7 +1105,8 @@ class DrawerController(
         // clipToPadding is false, so the list scrolls under the navigation bar
         // and comes to rest above it.
         binding.drawerRecycler.setPadding(sidePad, topPad, sidePad, context.dp(18) + listInset + bottomPad)
-        binding.drawerTabPager.setPadding(0, topPad, 0, context.dp(18) + listInset + bottomPad)
+        binding.drawerTabPager.setPadding(0, 0, 0, 0)
+        binding.drawerTabPager.clipToPadding = false
         tabPageRecyclers.values.forEach { page ->
             page.setPadding(sidePad, topPad, sidePad, context.dp(18) + listInset + bottomPad)
             page.fadeTop = context.dp(LIST_FADE_DP)
@@ -3352,7 +3353,7 @@ class DrawerController(
         }
         val side = context.dp(prefs.drawerPaddingH)
         recycler.setPadding(
-            side, binding.drawerTabPager.paddingTop, side, binding.drawerTabPager.paddingBottom
+            side, binding.drawerRecycler.paddingTop, side, binding.drawerRecycler.paddingBottom
         )
         recycler.fadeTop = context.dp(LIST_FADE_DP)
         recycler.fadeBottom = context.dp(LIST_FADE_DP) + barInsets.bottom
