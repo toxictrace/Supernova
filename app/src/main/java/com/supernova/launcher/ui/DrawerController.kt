@@ -829,9 +829,6 @@ class DrawerController(
         }
         binding.drawerTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
-                val direction = swipeDirection.takeIf { it != 0 }
-                    ?: Integer.signum(tab.position - shownTabIndex)
-                swipeDirection = 0
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
                 if (currentStyle != DrawerStyle.PAGED_GRID) {
@@ -1873,7 +1870,7 @@ class DrawerController(
     }
 
     private fun submitMeasured(replace: Boolean) {
-        if (!renderingTabSnapshot) invalidateTabSnapshotCache()
+        invalidateTabSnapshotCache()
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
         val tabItems = buildTabItems(tab)
