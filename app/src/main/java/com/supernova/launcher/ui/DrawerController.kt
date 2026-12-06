@@ -222,29 +222,6 @@ class DrawerController(
     // for the paged grid, which uses horizontal scroll for its pages).
     private fun attachTabSwipe() = Unit
 
-    // The tab that way from the selected one, or null at an end with Loop
-    // tabs off.
-    private fun adjacentTab(delta: Int): Int? {
-        val tabs = binding.drawerTabs
-        val count = tabs.tabCount
-        val current = (0 until count).firstOrNull { tabs.getTabAt(it)?.isSelected == true } ?: return null
-        // Loop tabs: past the last tab is the first, before the first the last.
-        val next = if (viewModel.state.value.prefs.drawerTabsLoop) {
-            Math.floorMod(current + delta, count)
-        } else {
-            (current + delta).coerceIn(0, count - 1)
-        }
-        return next.takeIf { it != current }
-    }
-
-    private fun selectAdjacentTab(delta: Int) {
-        val next = adjacentTab(delta) ?: return
-        // The swipe's own way, so a wrap still slides in from the side the
-        // finger came from rather than from the far end.
-        swipeDirection = delta
-        binding.drawerTabs.getTabAt(next)?.select()
-    }
-
     // Tab changes are rendered by the dedicated ViewPager2. No bitmap
     // snapshots or temporary adapter swaps are needed.
     private fun invalidateTabSnapshotCache() = Unit
