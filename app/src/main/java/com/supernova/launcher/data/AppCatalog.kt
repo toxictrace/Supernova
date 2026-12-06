@@ -98,44 +98,66 @@ class AppCatalog(
         val result: kotlinx.coroutines.CompletableDeferred<List<LaunchableApp>>
     )
 
+    private class EnumerationSnapshot(
+        val generation: Long,
+        val apps: List<LaunchableApp>
+    )
+
     private val enumerationLock = Any()
     private var enumerationGeneration = 0L
     private var enumerationInFlight: EnumerationFlight? = null
+    private var completedEnumeration: EnumerationSnapshot? = null
     private val appChangeListeners =
         java.util.concurrent.ConcurrentHashMap<(AppChange) -> Unit, (AppChange) -> Unit>()
 
-    // Package and profile events invalidate an in-flight result as well as
-    // the next request, so a scan started before an install cannot win later.
+    // Package and profile events invalidate both the completed snapshot and
+    // any in-flight result, so an older scan cannot become the current list.
     fun invalidateAppList() = synchronized(enumerationLock) {
         enumerationGeneration++
+        completedEnumeration = null
     }
 
     suspend fun listLaunchableApps(): List<LaunchableApp> {
         while (true) {
-            val flight = synchronized(enumerationLock) {
-                enumerationInFlight ?: EnumerationFlight(
-                    enumerationGeneration,
-                    kotlinx.coroutines.CompletableDeferred()
-                ).also { pending ->
-                    enumerationInFlight = pending
-                    enumerationScope.launch {
-                        try {
-                            val apps = com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") {
-                                listLaunchableAppsMeasured()
+            val selection = synchronized(enumerationLock) {
+                val cached = completedEnumeration
+                    ?.takeIf { it.generation == enumerationGeneration }
+                    ?.apps
+                if (cached != null) {
+                    cached to null
+                } else {
+                    val flight = enumerationInFlight ?: EnumerationFlight(
+                        enumerationGeneration,
+                        kotlinx.coroutines.CompletableDeferred()
+                    ).also { pending ->
+                        enumerationInFlight = pending
+                        enumerationScope.launch {
+                            try {
+                                val apps = com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") {
+                                    listLaunchableAppsMeasured()
+                                }.toList()
+                                synchronized(enumerationLock) {
+                                    if (enumerationInFlight === pending) {
+                                        if (enumerationGeneration == pending.generation) {
+                                            completedEnumeration = EnumerationSnapshot(pending.generation, apps)
+                                        }
+                                        enumerationInFlight = null
+                                    }
+                                }
+                                pending.result.complete(apps)
+                            } catch (error: Throwable) {
+                                synchronized(enumerationLock) {
+                                    if (enumerationInFlight === pending) enumerationInFlight = null
+                                }
+                                pending.result.completeExceptionally(error)
                             }
-                            synchronized(enumerationLock) {
-                                if (enumerationInFlight === pending) enumerationInFlight = null
-                            }
-                            pending.result.complete(apps)
-                        } catch (error: Throwable) {
-                            synchronized(enumerationLock) {
-                                if (enumerationInFlight === pending) enumerationInFlight = null
-                            }
-                            pending.result.completeExceptionally(error)
                         }
                     }
+                    null to flight
                 }
             }
+            selection.first?.let { return it }
+            val flight = requireNotNull(selection.second)
             // A caller's cancellation must not cancel the shared process scan.
             val apps = flight.result.await()
             val currentGeneration = synchronized(enumerationLock) { enumerationGeneration }
