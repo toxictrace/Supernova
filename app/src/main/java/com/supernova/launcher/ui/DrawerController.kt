@@ -1219,10 +1219,7 @@ class DrawerController(
             override fun onPageSelected(position: Int) {
                 if (syncingTabPager) return
                 val tab = binding.drawerTabs.getTabAt(position) ?: return
-                if (!tab.isSelected) {
-                    tab.select()
-                    return
-                }
+                if (!tab.isSelected) tab.select()
                 selectedTab = tab.tag
                 submit(replace = true)
                 drawerRecycler.scrollToPosition(0)
@@ -1438,16 +1435,15 @@ class DrawerController(
                 swipeDirection = 0
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
-                if (!syncingTabPager && currentStyle != DrawerStyle.PAGED_GRID &&
-                    binding.drawerTabPager.currentItem != tab.position
-                ) {
-                    binding.drawerTabPager.setCurrentItem(
-                        tab.position,
-                        !rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)
-                    )
+                if (currentStyle != DrawerStyle.PAGED_GRID) {
+                    if (binding.drawerTabPager.currentItem != tab.position) {
+                        binding.drawerTabPager.setCurrentItem(
+                            tab.position,
+                            !rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)
+                        )
+                    }
                     return
                 }
-                // Tab content is an independent pager page; no bitmap transition.
                 submit(replace = true)
                 drawerRecycler.scrollToPosition(0)
                 val query = binding.drawerSearch.text?.toString().orEmpty()
