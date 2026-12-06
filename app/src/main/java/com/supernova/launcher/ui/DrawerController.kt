@@ -618,7 +618,9 @@ class DrawerController(
 
         val nextIndex = adjacentTab(delta) ?: return
         val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
-        val incomingBitmap = takePrewarmedTabSnapshot(delta) ?: renderTabSnapshot(nextTab)
+        // Never render a neighbouring tab from the finger-move callback.
+        // A cache miss falls back to the settled tab transition instead.
+        val incomingBitmap = takePrewarmedTabSnapshot(delta)
         if (incomingBitmap == null) {
             body.removeView(outgoing)
             outgoing.setImageDrawable(null)
@@ -2300,6 +2302,9 @@ class DrawerController(
             needsRefresh = true
             if (state.apps.isNotEmpty()) populateWhenIdle()
         }
+        // State emissions invalidate the snapshot cache. Rebuild it only
+        // after the visible list has received its latest adapter contents.
+        if (isVisible) scheduleTabSnapshotPrewarm()
     }
 
     private var populateQueued = false
