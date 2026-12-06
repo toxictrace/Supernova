@@ -80,12 +80,6 @@ class DrawerController(
     private val fallbackAdapter = newCellAdapter()
     private val tabPageAdapters = mutableMapOf<Int, AppDrawerAdapter>()
     private val tabPageRecyclers = mutableMapOf<Int, EdgeFadeRecyclerView>()
-    private fun currentTabPagePosition(): Int {
-        val count = binding.drawerTabs.tabCount
-        if (count == 0) return 0
-        return binding.drawerTabPager.currentItem % count
-    }
-
     private val adapter: AppDrawerAdapter
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) fallbackAdapter
         else tabPageAdapters[binding.drawerTabPager.currentItem] ?: fallbackAdapter
@@ -2679,6 +2673,10 @@ class DrawerController(
             tabPageAdapters[position] = holder.pageAdapter
             tabPageRecyclers[position] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
+            if (position == binding.drawerTabPager.currentItem) {
+                binding.drawerFastScroller.attach(holder.recycler, binding.drawerFastScrollBubble)
+                binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
+            }
             val tab = binding.drawerTabs.getTabAt(tabPosition)?.tag
             val items = buildTabItems(tab)
             val prefs = viewModel.state.value.prefs
