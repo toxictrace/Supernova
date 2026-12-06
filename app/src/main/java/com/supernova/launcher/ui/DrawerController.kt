@@ -593,7 +593,13 @@ class DrawerController(
             captureTabSnapshot()
         }
         if (pendingTabSnapshot == null) captureTabSnapshot()
-        val outgoingBitmap = pendingTabSnapshot?.first ?: return
+        // A cache miss must leave the outgoing snapshot pending. The settled
+        // tab listener uses it to run the normal entrance transition.
+        val incomingBitmap = takePrewarmedTabSnapshot(delta) ?: return
+        val outgoingBitmap = pendingTabSnapshot?.first ?: run {
+            incomingBitmap.takeIf { !it.isRecycled }?.recycle()
+            return
+        }
         pendingTabSnapshot = null
         val outgoing = android.widget.ImageView(context).apply {
             setImageBitmap(outgoingBitmap)
@@ -615,19 +621,6 @@ class DrawerController(
         tabSnapshotBitmap = outgoingBitmap
         outgoing.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         outgoing.buildLayer()
-
-        val nextIndex = adjacentTab(delta) ?: return
-        // Never render a neighbouring tab from the finger-move callback.
-        // A cache miss falls back to the settled tab transition instead.
-        val incomingBitmap = takePrewarmedTabSnapshot(delta)
-        if (incomingBitmap == null) {
-            body.removeView(outgoing)
-            outgoing.setImageDrawable(null)
-            tabSnapshotView = null
-            tabSnapshotBitmap = null
-            outgoingBitmap.takeIf { !it.isRecycled }?.recycle()
-            return
-        }
 
         tabSwipePreviewDirection = delta
         val incoming = android.widget.ImageView(context).apply {
