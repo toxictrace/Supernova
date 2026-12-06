@@ -9,10 +9,21 @@ import com.supernova.launcher.runLogged
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
+// One queued render serves every visible holder waiting for the same icon.
+private data class IconRenderKey(
+    val userSerial: Long,
+    val packageName: String,
+    val className: String,
+    val edit: AppOverride?,
+    val large: Boolean
+)
+
 // Renders icons away from the main thread and records queue and render timings in performance builds.
 object IconThread {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val queued = AtomicInteger()
+    private val pendingLock = Any()
+    private val pending = mutableMapOf<IconRenderKey, MutableList<(Drawable?) -> Unit>>()
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "icon-render").apply { isDaemon = true }
     }
@@ -41,15 +52,36 @@ object IconThread {
         }
     }
 
-    fun render(catalog: AppCatalog, app: LaunchableApp, onReady: (Drawable?) -> Unit) {
+    fun render(catalog: AppCatalog, app: LaunchableApp, onReady: (Drawable?) -> Unit) =
+        render(catalog, app, null, large = false, onReady)
+
+    fun render(
+        catalog: AppCatalog,
+        app: LaunchableApp,
+        itemEdit: AppOverride?,
+        large: Boolean,
+        onReady: (Drawable?) -> Unit
+    ) {
+        val key = IconRenderKey(app.userSerial, app.packageName, app.className, itemEdit, large)
+        val shouldQueue = synchronized(pendingLock) {
+            val callbacks = pending[key]
+            if (callbacks != null) {
+                callbacks += onReady
+                false
+            } else {
+                pending[key] = mutableListOf(onReady)
+                true
+            }
+        }
+        if (!shouldQueue) return
+
         val queuedAt = SystemClock.elapsedRealtimeNanos()
         val queueSize = queued.incrementAndGet()
         executor.execute {
             val startedAt = SystemClock.elapsedRealtimeNanos()
             val queueWait = startedAt - queuedAt
-            var icon: Drawable? = null
-            try {
-                icon = runLogged("render icon") { catalog.iconFor(app) }.getOrNull()
+            val icon = try {
+                runLogged("render icon") { catalog.iconFor(app, itemEdit, large) }.getOrNull()
             } finally {
                 queued.decrementAndGet()
             }
@@ -57,7 +89,8 @@ object IconThread {
                 "icons.single", SystemClock.elapsedRealtimeNanos() - startedAt,
                 "queue_wait_ms=${queueWait / 1_000_000.0}; queue_depth=$queueSize; success=${icon != null}"
             )
-            mainHandler.post { onReady(icon) }
+            val callbacks = synchronized(pendingLock) { pending.remove(key).orEmpty() }
+            mainHandler.post { callbacks.forEach { callback -> callback(icon) } }
         }
     }
 }
