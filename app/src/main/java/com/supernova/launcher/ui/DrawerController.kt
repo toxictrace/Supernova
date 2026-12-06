@@ -1048,10 +1048,11 @@ class DrawerController(
         // A paged drawer with nothing to page (an empty tab, no matches)
         // shows the flat list, where the empty state and the search rows live.
         val pagedEmpty = paged && adapter.items().isEmpty()
+        val hasTabs = binding.drawerTabs.tabCount > 0
         binding.drawerRecycler.visibility =
-            if (searchingExternally || !paged || (paged && !pagedEmpty)) View.GONE else View.VISIBLE
+            if (searchingExternally || (paged && !pagedEmpty) || (!paged && hasTabs)) View.GONE else View.VISIBLE
         binding.drawerTabPager.visibility =
-            if (!searchingExternally && !paged) View.VISIBLE else View.GONE
+            if (!searchingExternally && !paged && hasTabs) View.VISIBLE else View.GONE
         binding.drawerPager.visibility =
             if (!searchingExternally && paged && !pagedEmpty) View.VISIBLE else View.GONE
     }
@@ -1094,6 +1095,12 @@ class DrawerController(
         // clipToPadding is false, so the list scrolls under the navigation bar
         // and comes to rest above it.
         binding.drawerRecycler.setPadding(sidePad, topPad, sidePad, context.dp(18) + listInset + bottomPad)
+        binding.drawerTabPager.setPadding(0, topPad, 0, context.dp(18) + listInset + bottomPad)
+        tabPageRecyclers.values.forEach { page ->
+            page.setPadding(sidePad, topPad, sidePad, context.dp(18) + listInset + bottomPad)
+            page.fadeTop = context.dp(LIST_FADE_DP)
+            page.fadeBottom = context.dp(LIST_FADE_DP) + listInset
+        }
         // A page doesn't scroll, so the paged style keeps its pages where the
         // list comes to rest, and cuts them to fit there (syncPages). The
         // sides pad each page instead (PageHolder), so a page effect still
@@ -2834,6 +2841,8 @@ class DrawerController(
         val nothingToTab = tabsOff || (groups.isEmpty() && !workTab)
         if (nothingToTab && !privateTab) {
             tabs.visibility = View.GONE
+            drawerTabsPagerAdapter.notifyDataSetChanged()
+            binding.drawerTabPager.setCurrentItem(0, false)
             headerVisible = sortBars.listBar.visibility == View.VISIBLE || binding.drawerFrequentRow.visibility == View.VISIBLE
             placeListHeader()
             applyInsetPadding()
@@ -2887,6 +2896,9 @@ class DrawerController(
         }
         shownTabIndex = target
         selectedTab = tabs.getTabAt(target)?.tag
+        drawerTabsPagerAdapter.notifyDataSetChanged()
+        binding.drawerTabPager.setCurrentItem(target, false)
+        applyListVisibility()
     }
 
     // Reconfigures layout manager, cell sizing, background, and scrubber when
@@ -3243,6 +3255,7 @@ class DrawerController(
         }
 
         override fun onBindViewHolder(holder: DrawerTabHolder, position: Int) {
+            holder.pagePosition = position
             tabPageAdapters[position] = holder.pageAdapter
             tabPageRecyclers[position] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
@@ -3259,10 +3272,12 @@ class DrawerController(
             holder.pageAdapter.setPrivateSection(null, emptyList())
             holder.pageAdapter.setDisplay(iconScale(prefs), prefs.drawerLabels, prefs)
             holder.pageAdapter.submit(items.apps, items.folders, prefs.drawerFoldersFirst, listOrder(prefs), true)
+            tabPageScrollStates.remove(position)?.let { holder.recycler.layoutManager?.onRestoreInstanceState(it) }
         }
 
         override fun onViewRecycled(holder: DrawerTabHolder) {
-            val index = tabPageRecyclers.entries.firstOrNull { it.value === holder.recycler }?.key
+            val index = holder.pagePosition
+            holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[index] = it }
             if (index != null) {
                 tabPageRecyclers.remove(index)
                 tabPageAdapters.remove(index)
@@ -3273,7 +3288,11 @@ class DrawerController(
     private inner class DrawerTabHolder(
         val recycler: RecyclerView,
         val pageAdapter: AppDrawerAdapter
-    ) : RecyclerView.ViewHolder(recycler)
+    ) : RecyclerView.ViewHolder(recycler) {
+        var pagePosition: Int = RecyclerView.NO_POSITION
+    }
+
+    private val tabPageScrollStates = mutableMapOf<Int, android.os.Parcelable>()
 
     private fun configureTabRecycler(recycler: RecyclerView, pageAdapter: AppDrawerAdapter) {
         val prefs = viewModel.state.value.prefs
@@ -3297,7 +3316,11 @@ class DrawerController(
             DrawerStyle.PAGED_GRID -> Unit
         }
         val side = context.dp(prefs.drawerPaddingH)
-        recycler.setPadding(side, recycler.paddingTop, side, recycler.paddingBottom)
+        recycler.setPadding(
+            side, binding.drawerTabPager.paddingTop, side, binding.drawerTabPager.paddingBottom
+        )
+        recycler.fadeTop = context.dp(LIST_FADE_DP)
+        recycler.fadeBottom = context.dp(LIST_FADE_DP) + barInsets.bottom
     }
 
     // Paged style: the flat list, cut into fixed rows x columns pages. Real
