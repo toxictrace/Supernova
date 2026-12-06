@@ -569,11 +569,18 @@ class DrawerController(
                 val tab = binding.drawerTabs.getTabAt(position % count) ?: return
                 if (!tab.isSelected) tab.select()
                 selectedTab = tab.tag
-                submit(replace = true)
-                val query = binding.drawerSearch.text?.toString().orEmpty()
-                if (query.isNotEmpty()) adapter.filterIfChanged(query)
-                binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
-                binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
+                pendingTabPageSelection = true
+                if (binding.drawerTabPager.scrollState ==
+                    androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE
+                ) {
+                    finishTabPageSelection()
+                }
+            }
+
+            override fun onPageScrollStateChanged(state: Int) {
+                if (state == androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE) {
+                    finishTabPageSelection()
+                }
             }
         })
         // Full-list rebinds shouldn't cross-fade every tile. The view cache
@@ -2709,6 +2716,29 @@ class DrawerController(
     ) : RecyclerView.ViewHolder(recycler) {
         var pagePosition: Int = RecyclerView.NO_POSITION
         var pageKey: String = ""
+    }
+
+    private var pendingTabPageSelection = false
+
+    // Page content is already bound by DrawerTabsPagerAdapter. Do not submit
+    // it again from onPageSelected: that callback runs before the transition
+    // has finished, and rebinding the pager pages there causes a visible flash
+    // and stalls the animation while every attached tab is rebuilt.
+    private fun finishTabPageSelection() {
+        if (!pendingTabPageSelection) return
+        pendingTabPageSelection = false
+
+        val query = binding.drawerSearch.text?.toString().orEmpty()
+        if (query.isNotEmpty()) adapter.filterIfChanged(query)
+
+        // Header controls can change the list viewport. Apply them only after
+        // the pager is idle, so page geometry stays fixed during the swipe.
+        updatePrivateBar()
+        updateWorkViews()
+        updateFrequentRow()
+        updateFastScrollerVisibility()
+        binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
+        binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
     }
 
     private val tabPageScrollStates = mutableMapOf<String, android.os.Parcelable>()
