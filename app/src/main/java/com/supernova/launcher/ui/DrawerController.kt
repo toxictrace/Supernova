@@ -980,8 +980,9 @@ class DrawerController(
     // drawer with nothing in it. The field stays focusable - one tap still
     // brings the keyboard up.
     private fun focusOnOpen(prefs: LauncherPrefs, forSearch: Boolean) {
-        val wanted = prefs.drawerAutoKeyboard || forSearch
-        if (searchFieldVisible && !searchGlobalOnTap && wanted && !isLandscape()) {
+        val wanted = (prefs.drawerAutoKeyboard || forSearch) &&
+            DrawerKeyboardRoom.hasRoom(isLandscape(), context.resources.configuration.screenHeightDp)
+        if (searchFieldVisible && !searchGlobalOnTap && wanted) {
             binding.drawerSearch.requestFocus()
             showKeyboard()
         }
@@ -2354,6 +2355,7 @@ class DrawerController(
     private fun applyStyle(prefs: LauncherPrefs) {
         val key = listOf(
             prefs.drawerStyle, prefs.drawerColumns, prefs.drawerRows,
+            prefs.drawerColumnsLand, prefs.drawerRowsLand,
             prefs.drawerBgOpacity,
             prefs.drawerFastScroller, prefs.drawerBgColor,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
@@ -2633,6 +2635,7 @@ class DrawerController(
     // it has in portrait. With no count set, both orientations derive from
     // the available width and land there anyway.
     private fun columnCount(prefs: LauncherPrefs): Int {
+        if (isLandscape() && prefs.drawerColumnsLand > 0) return prefs.drawerColumnsLand
         val metrics = context.resources.displayMetrics
         // The automatic cell grows with the icon it has to hold, and starts
         // wider on a tablet: ten 48dp icons across a 10" screen is a contact
@@ -2666,6 +2669,11 @@ class DrawerController(
     private fun isLandscape(): Boolean =
         context.resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    private fun landRowsSet(prefs: LauncherPrefs): Boolean = isLandscape() && prefs.drawerRowsLand > 0
+
+    private fun setRows(prefs: LauncherPrefs): Int =
+        if (landRowsSet(prefs)) prefs.drawerRowsLand else prefs.drawerRows
 
     // The window rotated or was resized under a live drawer. Column counts,
     // page cuts and inset padding are all measured against it, and none of
@@ -3142,13 +3150,14 @@ class DrawerController(
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
         val recycler = drawerRecycler
         val activeAdapter = adapter
-        val rows = prefs.drawerRows
+        val rows = setRows(prefs)
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
         val measured = if (rows > 0 && height > 0) activeAdapter.measureTile(recycler) else null
         val content = measured?.get(0) ?: 0
         val compact = measured?.get(1) ?: 0
-        val rowHeight = if (measured == null) 0 else DrawerTileFit.rowHeight(height, rows, compact, isLandscape())
+        val floored = isLandscape() && !landRowsSet(prefs)
+        val rowHeight = if (measured == null) 0 else DrawerTileFit.rowHeight(height, rows, compact, floored)
         val targets = if (binding.drawerTabs.tabCount > 0) {
             (tabPageAdapters.values + fallbackAdapter).distinct()
         } else {
@@ -3207,6 +3216,7 @@ class DrawerController(
         val rowHeight = minTileHeightPx(prefs)
         // The pager's bottom padding keeps the navigation bar's strip.
         val fits = ((pager.height - pager.paddingTop - pager.paddingBottom) / rowHeight).coerceAtLeast(2)
+        if (landRowsSet(prefs)) return minOf(prefs.drawerRowsLand, fits)
         return prefs.drawerRows.takeIf { it > 0 }
             ?.let { if (isLandscape()) minOf(it, fits) else it }
             ?: fits.coerceAtLeast(3)

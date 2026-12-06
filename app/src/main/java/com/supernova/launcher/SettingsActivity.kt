@@ -22,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -1706,36 +1707,64 @@ class SettingsActivity : AppCompatActivity() {
     private fun showDrawerGridDialog() {
         val dialogBinding = DialogDesktopGridBinding.inflate(layoutInflater)
         val prefs = viewModel.state.value.prefs
-        var rows = prefs.drawerRows
-        var cols = prefs.drawerColumns
+        val portrait = intArrayOf(prefs.drawerRows, prefs.drawerColumns)
+        val landscape = intArrayOf(prefs.drawerRowsLand, prefs.drawerColumnsLand)
+        val sidewaysNow = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        var editing = if (sidewaysNow) landscape else portrait
         dialogBinding.gridPreview.cellColor = (0x30 shl 24) or (getColor(R.color.textPrimary) and 0xFFFFFF)
         dialogBinding.subgridRow.visibility = View.GONE
+        dialogBinding.gridNote.visibility = View.VISIBLE
+        dialogBinding.gridOrientation.visibility = View.VISIBLE
         val auto = getString(R.string.drawer_columns_auto)
+        val boxSides = dialogBinding.gridPreviewBox.layoutParams.let { it.height to it.width }
 
         fun refresh() {
-            dialogBinding.rowsValue.text = rows.takeIf { it > 0 }?.toString() ?: auto
-            dialogBinding.colsValue.text = cols.takeIf { it > 0 }?.toString() ?: auto
-            // Preview the effective grid; Auto renders a representative one.
+            val sideways = editing === landscape
+            dialogBinding.rowsValue.text = editing[0].takeIf { it > 0 }?.toString() ?: auto
+            dialogBinding.colsValue.text = editing[1].takeIf { it > 0 }?.toString() ?: auto
+            dialogBinding.gridPreviewBox.updateLayoutParams {
+                width = if (sideways) boxSides.first else boxSides.second
+                height = if (sideways) boxSides.second else boxSides.first
+            }
             dialogBinding.gridPreview.set(
-                rows.takeIf { it > 0 } ?: 6,
-                cols.takeIf { it > 0 } ?: 4
+                editing[0].takeIf { it > 0 } ?: if (sideways) 3 else 6,
+                editing[1].takeIf { it > 0 } ?: if (sideways) 7 else 4
             )
+            dialogBinding.gridNote.text = getString(R.string.drawer_grid_rows_note) +
+                if (sideways) "\n\n" + getString(R.string.drawer_grid_land_note) else ""
         }
-        val mostRows = maxOf(com.supernova.launcher.data.GridLimits.drawerRows(prefs), prefs.drawerRows)
-        val mostCols = maxOf(com.supernova.launcher.data.GridLimits.drawerColumns(prefs), prefs.drawerColumns)
-        dialogBinding.rowsUp.setOnClickListener { rows = (rows + 1).coerceAtMost(mostRows); refresh() }
-        dialogBinding.rowsDown.setOnClickListener { rows = (rows - 1).coerceAtLeast(0); refresh() }
-        dialogBinding.colsUp.setOnClickListener { cols = (cols + 1).coerceAtMost(mostCols); refresh() }
-        dialogBinding.colsDown.setOnClickListener { cols = (cols - 1).coerceAtLeast(0); refresh() }
+        val mostRows = maxOf(
+            com.supernova.launcher.data.GridLimits.drawerRows(prefs), prefs.drawerRows, prefs.drawerRowsLand
+        )
+        val mostCols = maxOf(
+            com.supernova.launcher.data.GridLimits.drawerColumns(prefs), prefs.drawerColumns, prefs.drawerColumnsLand
+        )
+        fun nudge(index: Int, delta: Int, most: Int) {
+            editing[index] = (editing[index] + delta).coerceIn(0, most)
+            refresh()
+        }
+        dialogBinding.rowsUp.setOnClickListener { nudge(0, 1, mostRows) }
+        dialogBinding.rowsDown.setOnClickListener { nudge(0, -1, mostRows) }
+        dialogBinding.colsUp.setOnClickListener { nudge(1, 1, mostCols) }
+        dialogBinding.colsDown.setOnClickListener { nudge(1, -1, mostCols) }
+        dialogBinding.gridOrientation.check(if (sidewaysNow) R.id.gridLandscape else R.id.gridPortrait)
+        dialogBinding.gridOrientation.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) {
+                editing = if (id == R.id.gridLandscape) landscape else portrait
+                refresh()
+            }
+        }
         refresh()
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.drawer_grid)
-            .setMessage(R.string.drawer_grid_rows_note)
             .setView(dialogBinding.root)
             .setPositiveButton(R.string.ok) { _, _ ->
-                viewModel.set(Pref.drawerRows, rows)
-                viewModel.set(Pref.drawerColumns, cols)
+                viewModel.set(Pref.drawerRows, portrait[0])
+                viewModel.set(Pref.drawerColumns, portrait[1])
+                viewModel.set(Pref.drawerRowsLand, landscape[0])
+                viewModel.set(Pref.drawerColumnsLand, landscape[1])
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
