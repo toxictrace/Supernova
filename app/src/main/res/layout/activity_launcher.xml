@@ -311,6 +311,13 @@
                 android:paddingBottom="@dimen/space_ml"
                 android:scrollbars="none" />
 
+            <!-- Horizontal pages for drawer tabs. The header remains outside. -->
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/drawerTabPager"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
             <!-- Paged drawer style only: real page views, so the page effect
                  and the wrap-around work the way the workspace pager's do. -->
             <androidx.viewpager2.widget.ViewPager2
