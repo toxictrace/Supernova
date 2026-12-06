@@ -510,7 +510,10 @@ class LauncherViewModel(
     // back on, or either profile coming or going: their apps show or vanish
     // with it.
     private val profileReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = requestRefresh(immediate = true)
+        override fun onReceive(context: Context, intent: Intent) {
+            catalog.invalidateAppList()
+            requestRefresh(immediate = true)
+        }
     }
 
     init {
