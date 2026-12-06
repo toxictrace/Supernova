@@ -1838,9 +1838,9 @@ class DrawerController(
                 // Keep every attached tab page current. ViewPager2 retains its
                 // neighbouring pages, so updating only the selected adapter
                 // leaves stale app lists when the user swipes to them.
-                val activeTabPosition = currentTabPagePositionFor(binding.drawerTabPager.currentItem)
+                val activePagePosition = binding.drawerTabPager.currentItem
                 tabPageAdapters.toMap().forEach { (pagePosition, pageAdapter) ->
-                    if (pagePosition == activeTabPosition) return@forEach
+                    if (pagePosition == activePagePosition) return@forEach
                     val tabPosition = pagePosition
                     val pageTab = binding.drawerTabs.getTabAt(tabPosition)?.tag
                     val pageItems = buildTabItems(pageTab)
