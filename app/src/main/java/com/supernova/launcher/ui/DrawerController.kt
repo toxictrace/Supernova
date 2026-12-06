@@ -2315,7 +2315,7 @@ class DrawerController(
             prefs.searchBarConfig, prefs.drawerTabBar, prefs.drawerTabStyle, prefs.drawerTabAlign,
             prefs.drawerTabsNoSwipe, prefs.drawerScrubberColor,
             prefs.drawerActionButtons, prefs.drawerTransition,
-            prefs.drawerInfiniteScroll, prefs.drawerPageEffect,
+            prefs.drawerInfiniteScroll, prefs.drawerPageEffect, prefs.disableAnimations,
             // The scrubber's visibility and direction follow the sort.
             prefs.drawerSort,
             // The automatic column count and the page rows follow the icon
