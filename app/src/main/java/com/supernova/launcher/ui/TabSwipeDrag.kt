@@ -99,7 +99,6 @@ internal class TabSwipeDrag(
         lastX = x
         totalMotion = 0f
         currentOffset = 0f
-        list.animate().cancel()
         onMoving(true)
         // Drawer tab drags no longer transform the live list while the
         // finger moves. Promoting an unchanged RecyclerView to a hardware
