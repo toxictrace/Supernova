@@ -93,6 +93,25 @@ class DrawerController(
     // newly visited tab to inflate another screenful of identical tiles.
     private val tabPageRecycledViewPool = RecyclerView.RecycledViewPool()
     private var tabPagerStructureKey: String? = null
+    private var cubePageLayerTransition = false
+
+    // Cube rotates whole tab pages around their vertical edge. Keep each
+    // visible RecyclerView page in a hardware layer only while that transform
+    // is moving; its app tiles then remain a cached surface instead of being
+    // re-recorded for every perspective frame.
+    private fun updateCubePageLayer(recycler: RecyclerView) {
+        val prefs = viewModel.state.value.prefs
+        val useLayer = cubePageLayerTransition &&
+            currentStyle != DrawerStyle.PAGED_GRID &&
+            Animations.pageEffects(prefs) &&
+            prefs.drawerPageEffect == ScrollEffect.CUBE
+        val target = if (useLayer) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+        if (recycler.layerType != target) recycler.setLayerType(target, null)
+    }
+
+    private fun updateCubePageLayers() {
+        tabPageRecyclers.values.forEach(::updateCubePageLayer)
+    }
 
     private fun allDrawerAdapters(): List<AppDrawerAdapter> =
         (listOf(fallbackAdapter) + tabPageAdapters.values).distinct()
@@ -584,6 +603,8 @@ class DrawerController(
             }
 
             override fun onPageScrollStateChanged(state: Int) {
+                cubePageLayerTransition = state != androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE
+                updateCubePageLayers()
                 if (state == androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE) {
                     finishTabPageSelection()
                 }
@@ -2705,6 +2726,7 @@ class DrawerController(
             tabPageAdapters[position] = holder.pageAdapter
             tabPageRecyclers[position] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
+            updateCubePageLayer(holder.recycler)
             if (position == binding.drawerTabPager.currentItem) {
                 binding.drawerFastScroller.attach(holder.recycler, binding.drawerFastScrollBubble)
                 binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
@@ -2732,6 +2754,7 @@ class DrawerController(
         }
 
         override fun onViewRecycled(holder: DrawerTabHolder) {
+            holder.recycler.setLayerType(View.LAYER_TYPE_NONE, null)
             val pagePosition = holder.pagePosition
             if (pagePosition != RecyclerView.NO_POSITION) {
                 holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[holder.pageKey] = it }
