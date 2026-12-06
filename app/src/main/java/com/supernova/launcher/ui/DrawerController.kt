@@ -1222,7 +1222,6 @@ class DrawerController(
                 if (!tab.isSelected) tab.select()
                 selectedTab = tab.tag
                 submit(replace = true)
-                drawerRecycler.scrollToPosition(0)
                 val query = binding.drawerSearch.text?.toString().orEmpty()
                 if (query.isNotEmpty()) adapter.filterIfChanged(query)
                 binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
