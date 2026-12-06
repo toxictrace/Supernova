@@ -5159,9 +5159,9 @@ class LauncherActivity :
         val catalog = viewModel.appCatalog()
         val large = item.isLargeIcon
         return catalog.cachedIcon(app, item.appEdit, large) ?: run {
-            com.supernova.launcher.data.IconThread.renderAll(
-                listOf { catalog.iconFor(app, item.appEdit, large) }, onLate
-            )
+            com.supernova.launcher.data.IconThread.render(
+                catalog, app, item.appEdit, large
+            ) { icon -> if (icon != null) onLate() }
             null
         }
     }
