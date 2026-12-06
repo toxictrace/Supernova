@@ -2862,7 +2862,14 @@ class DrawerController(
         when (prefs.drawerStyle) {
             DrawerStyle.VERTICAL_GRID -> {
                 pageAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
-                pageAdapter.tileHeightPx = 0
+                // A newly created tab page must inherit the measured row
+                // geometry. Resetting it to Auto made its tiles use natural
+                // heights while existing pages used fixed grid rows.
+                val metricsSource = tabPageAdapters[binding.drawerTabPager.currentItem]
+                    ?.takeIf { it !== pageAdapter } ?: fallbackAdapter
+                pageAdapter.tileHeightPx = metricsSource.tileHeightPx
+                pageAdapter.tileContentPx = metricsSource.tileContentPx
+                pageAdapter.tileCompactPx = metricsSource.tileCompactPx
                 pageAdapter.tileWidthPx = gridWidthPx() / columns
                 pageAdapter.sizePool(recycler.recycledViewPool, columns)
                 pageAdapter.prefillPool(recycler, columns)
