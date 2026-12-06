@@ -2117,7 +2117,7 @@ class LauncherActivity :
                             last.model.appOverrides != state.model.appOverrides)
                     ) {
                         search.refresh()
-                    } else if (last != null && last.pausedWorkProfiles != state.pausedWorkProfiles) {
+                    } else if (last != null && last.pausedApps != state.pausedApps) {
                         // Work apps pausing or turning back on greys or
                         // restores their icons in the results.
                         search.refresh()
@@ -2397,7 +2397,7 @@ class LauncherActivity :
             "${item.id}:${item.rank}:${item.label}:${item.packageName}/${item.className}" +
                 // The swipes decide the icon's touch handling and its mark.
                 ":${item.swipeAction}:${item.swipeActionDown}:${item.swipeToOpen}" +
-                PausedIcon.mark(state, item.userSerial) +
+                PausedIcon.mark(state, item.userSerial, item.packageName) +
                 FolderIconDrawable.customIconKey(item) +
                 // A folder's icon is drawn from its members, which are not
                 // dock items themselves, or from its own custom icon.

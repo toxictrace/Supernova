@@ -86,7 +86,7 @@ class LauncherViewModel(
 
     private val appsFlow = MutableStateFlow(emptyList<LaunchableApp>())
     private val privateSpaceFlow = MutableStateFlow<PrivateSpace?>(null)
-    private val pausedWorkFlow = MutableStateFlow(emptySet<Long>())
+    private val pausedAppsFlow = MutableStateFlow(PausedApps())
     private val currentPageFlow = MutableStateFlow(0)
     // Launch counts for most-used sort; device-local, collected eagerly.
     private var launchCounts: Map<String, Int> = emptyMap()
@@ -121,16 +121,17 @@ class LauncherViewModel(
     val state = combine(
         repository.modelFlow,
         preferences.flow,
-        combine(appsFlow, privateSpaceFlow, pausedWorkFlow, ::Triple),
+        combine(appsFlow, privateSpaceFlow, pausedAppsFlow, ::Triple),
         currentPageFlow,
         iconGeneration
-    ) { model, prefs, (apps, privateSpace, pausedWork), page, generation ->
+    ) { model, prefs, (apps, privateSpace, pausedApps), page, generation ->
         LauncherUiState(
             model = model,
             prefs = prefs,
             apps = apps,
             privateSpace = privateSpace,
-            pausedWorkProfiles = pausedWork,
+            pausedWorkProfiles = pausedApps.workProfiles,
+            pausedApps = pausedApps,
             currentPage = page,
             iconGeneration = generation,
             loaded = true,
@@ -363,6 +364,7 @@ class LauncherViewModel(
                     // The coalesced refresh adds the app to appsFlow first.
                     // Smart folders are regenerated from that same snapshot.
                 }
+                AppChange.Suspension -> Unit
                 is AppChange.Updated -> {
                     // The screens draw an updated app's new icon once the
                     // rescan has it: nothing else about the app changed, so
@@ -470,7 +472,7 @@ class LauncherViewModel(
         // icon. The first-frame icons are cache hits here.
         val apps = catalog.listLaunchableApps()
         privateSpaceFlow.value = catalog.privateSpace()
-        pausedWorkFlow.value = catalog.pausedWorkProfiles()
+        pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
@@ -592,7 +594,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         val appsChanged = apps != appsFlow.value
         privateSpaceFlow.value = catalog.privateSpace()
-        pausedWorkFlow.value = catalog.pausedWorkProfiles()
+        pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)

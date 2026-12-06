@@ -4,6 +4,7 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherModel
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.PrivateSpace
+import com.supernova.launcher.data.PausedApps
 
 data class LauncherUiState(
     val model: LauncherModel = LauncherModel(),
@@ -12,6 +13,7 @@ data class LauncherUiState(
     val privateSpace: PrivateSpace? = null,
     // The serials of the work profiles whose apps are paused.
     val pausedWorkProfiles: Set<Long> = emptySet(),
+    val pausedApps: PausedApps = PausedApps(),
     val currentPage: Int = 0,
     val iconGeneration: Int = 0,
     // False only for the stateIn placeholder; the collector skips rendering
@@ -34,5 +36,5 @@ data class LauncherUiState(
     fun onlyPageMovedFrom(last: LauncherUiState): Boolean =
         last.model === model && last.prefs === prefs && last.apps === apps &&
             last.iconGeneration == iconGeneration && last.privateSpace == privateSpace &&
-            last.pausedWorkProfiles == pausedWorkProfiles
+            last.pausedWorkProfiles == pausedWorkProfiles && last.pausedApps == pausedApps
 }

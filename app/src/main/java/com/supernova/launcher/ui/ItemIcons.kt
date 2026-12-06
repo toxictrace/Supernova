@@ -42,7 +42,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         userSerial: Long,
         shortcutId: String? = null
     ): Drawable? {
-        val shown = PausedIcon.of(icon, viewModel.state.value, userSerial)
+        val shown = PausedIcon.of(icon, viewModel.state.value, userSerial, packageName)
         val prefs = viewModel.state.value.prefs
         val badges = SupernovaNotificationListener.badgeState.value
         val target = packageName
@@ -157,7 +157,9 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
             if (member.itemType == ItemType.FOLDER) {
                 return@mapNotNull innerFolderIcon(member, onLate, late)
             }
-            PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial)
+            PausedIcon.of(
+                previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial, member.packageName
+            )
         }
         val pending = onLate != null && late?.start(viewModel.appCatalog(), onLate) == true
         return if (pending && pendingAsNull) null else composedFolderIcon(memberIcons)
@@ -173,7 +175,9 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
                 if (member.itemType == ItemType.FOLDER) {
                     emptySlot()
                 } else {
-                    PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial)
+                    PausedIcon.of(
+                previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial, member.packageName
+            )
                 }
             }
         )

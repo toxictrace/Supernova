@@ -13,6 +13,7 @@ import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LARGE_ICON_SPAN
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.data.isLargeIcon
@@ -135,7 +136,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         val folderMembers: Map<String, List<LauncherItem>>,
         val prefsKey: String,
         val iconGeneration: Int,
-        val pausedWorkProfiles: Set<Long>,
+        val pausedApps: PausedApps,
         val landscape: Boolean,
         val signature: String
     )
@@ -157,7 +158,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
     private var lastRefreshPageCount = 0
     private var lastRefreshLooping = false
     private var lastRefreshIconGeneration = Int.MIN_VALUE
-    private var lastRefreshPausedWorkProfiles: Set<Long> = emptySet()
+    private var lastRefreshPausedApps: PausedApps = PausedApps()
     private var lastRefreshLandscape = false
 
     val realPageCount: Int get() = pageCount
@@ -270,7 +271,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             lastRefreshPageCount == newCount &&
             lastRefreshLooping == newLooping &&
             lastRefreshIconGeneration == state.iconGeneration &&
-            lastRefreshPausedWorkProfiles == state.pausedWorkProfiles &&
+            lastRefreshPausedApps == state.pausedApps &&
             lastRefreshLandscape == landscape
         ) return
 
@@ -291,7 +292,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         lastRefreshPageCount = pageCount
         lastRefreshLooping = looping
         lastRefreshIconGeneration = state.iconGeneration
-        lastRefreshPausedWorkProfiles = state.pausedWorkProfiles
+        lastRefreshPausedApps = state.pausedApps
         lastRefreshLandscape = landscape
     }
 
@@ -463,7 +464,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             sameItemReferences(previous.items, pageItems) &&
             previous.prefsKey == signaturePrefsKey &&
             previous.iconGeneration == state.iconGeneration &&
-            previous.pausedWorkProfiles == state.pausedWorkProfiles &&
+            previous.pausedWorkProfiles == state.pausedApps &&
             previous.landscape == landscape
         ) {
             // Folder contents can change independently of the page's item
@@ -493,7 +494,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     "${it.workspaceX},${it.workspaceY},${it.label}," +
                     "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
                     "${it.appWidgetId}" +
-                    PausedIcon.mark(state, it.userSerial) +
+                    PausedIcon.mark(state, it.userSerial, it.packageName) +
                     FolderIconDrawable.customIconKey(it) +
                     if (it.itemType == ItemType.FOLDER) folderSignature(state, folderMembers[it.id].orEmpty()) else ""
             }
@@ -503,7 +504,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             folderMembers = folderMembers,
             prefsKey = signaturePrefsKey,
             iconGeneration = state.iconGeneration,
-            pausedWorkProfiles = state.pausedWorkProfiles,
+            pausedWorkProfiles = state.pausedApps,
             landscape = landscape,
             signature = signature
         )
@@ -515,7 +516,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // A shortcut member's Edit changes its tile in the preview.
             "${it.id}:${it.packageName}/${it.className}/${it.shortcutEdit?.hashCode()}" +
                 "/${it.appEdit?.hashCode()}" +
-                PausedIcon.mark(state, it.userSerial)
+                PausedIcon.mark(state, it.userSerial, it.packageName)
         }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {

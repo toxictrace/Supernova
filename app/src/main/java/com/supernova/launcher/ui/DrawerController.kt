@@ -1613,8 +1613,8 @@ class DrawerController(
         }
         // Work apps pausing or turning back on greys or restores their icons
         // in the list and the recents row alike.
-        val pausedChanged = state.pausedWorkProfiles != lastPaused
-        lastPaused = state.pausedWorkProfiles
+        val pausedChanged = state.pausedApps != lastPaused
+        lastPaused = state.pausedApps
         if (pausedChanged) frequentRowKey = null
         val iconsChanged = state.iconGeneration != lastIconGeneration || pausedChanged
         lastIconGeneration = state.iconGeneration
@@ -1985,7 +1985,7 @@ class DrawerController(
     // Last icon generation the list was bound at; a change means per-app
     // icons moved even though the app list is identical (DiffUtil would skip).
     private var lastIconGeneration = -1
-    private var lastPaused: Set<Long> = emptySet()
+    private var lastPaused: com.supernova.launcher.data.PausedApps = com.supernova.launcher.data.PausedApps()
 
     private fun updateFrequentRow() {
         val prefs = viewModel.state.value.prefs

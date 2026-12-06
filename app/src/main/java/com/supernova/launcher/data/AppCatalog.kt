@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherUserInfo
@@ -26,6 +27,25 @@ sealed interface AppChange {
     data class Removed(val packageName: String, val userSerial: Long) : AppChange
     data class Added(val packageName: String, val userSerial: Long) : AppChange
     data class Updated(val userSerial: Long, val packageNames: List<String> = emptyList()) : AppChange
+    data object Suspension : AppChange
+}
+
+data class PausedApps(
+    val workProfiles: Set<Long> = emptySet(),
+    val suspended: Set<String> = emptySet()
+) {
+    fun isPaused(userSerial: Long, packageName: String?): Boolean =
+        userSerial in workProfiles || (packageName != null && "$userSerial/$packageName" in suspended)
+
+    companion object {
+        fun of(workProfiles: Set<Long>, activities: Map<String, LauncherActivityInfo>): PausedApps =
+            PausedApps(
+                workProfiles,
+                activities.filterValues {
+                    it.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0
+                }.keys.mapTo(mutableSetOf()) { it.substringBeforeLast('/') }
+            )
+    }
 }
 
 class AppCatalog(
@@ -1069,6 +1089,8 @@ class AppCatalog(
     fun setPrivateSpaceLocked(locked: Boolean): Boolean = profiles.setPrivateSpaceLocked(locked)
 
     fun pausedWorkProfiles(): Set<Long> = profiles.pausedWorkProfiles()
+
+    fun pausedApps(): PausedApps = PausedApps.of(profiles.pausedWorkProfiles(), activityInfoByKey)
 
     fun setWorkPaused(paused: Boolean) = profiles.setWorkPaused(paused)
 
