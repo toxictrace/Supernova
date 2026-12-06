@@ -1018,13 +1018,18 @@ class SettingsActivity : AppCompatActivity() {
         adapter.submit(items, viewModel.state.value.prefs, page = section?.title ?: 0, tiled = section == null)
     }
 
-    // The root list, grouped: Set as default launcher on a card of its own,
-    // then the sections in three labelled cards. A section no group names
-    // (a new one) joins the last card, so it is never lost from the list.
+    // Keep root rows while the visible section set stays the same.
+    // Fresh row objects made the whole list animate again on every resume.
+    private var rootList: Pair<List<Int>, List<SettingItem>>? = null
+
     private fun rootItems(): List<SettingItem> {
-        val shown = sections.filter {
-            it.items.isNotEmpty() && it.title !in subPageParents
-        }
+        val shown = sections.filter { it.items.isNotEmpty() && it.title !in subPageParents }
+        val key = shown.map { it.title }
+        rootList?.let { (titles, rows) -> if (titles == key) return rows }
+        return buildRootItems(shown).also { rootList = key to it }
+    }
+
+    private fun buildRootItems(shown: List<SettingsSection>): List<SettingItem> {
         val groups = listOf(
             R.string.settings_group_screens to listOf(
                 R.string.settings_section_home, R.string.settings_section_dock, R.string.settings_section_drawer,
@@ -1094,7 +1099,7 @@ class SettingsActivity : AppCompatActivity() {
             icon = sectionIcon(s.title),
             subtitle = { sectionSubtitle(s.title) },
             onClick = {
-                currentSection = s
+                currentSection = sections.firstOrNull { it.title == s.title } ?: s
                 render()
             }
         )

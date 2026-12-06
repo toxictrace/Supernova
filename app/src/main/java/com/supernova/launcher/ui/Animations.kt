@@ -176,6 +176,10 @@ enum class WallpaperScrollMode {
         fun fromPrefs(prefs: LauncherPrefs): WallpaperScrollMode =
             entries.firstOrNull { it.name.equals(prefs.wallpaperScrollMode, ignoreCase = true) }
                 ?: if (prefs.wallpaperScroll) ON else OFF
+
+        // Keep wallpaper parallax continuous while infinite scrolling wraps to the first page.
+        fun scrollPosition(realPage: Int, positionOffset: Float, pages: Int, wrapping: Boolean): Float =
+            if (wrapping) (pages - 1) * (1f - positionOffset) else realPage + positionOffset
     }
 
     // Where across the wallpaper (0..1) the screen sits at this scroll
