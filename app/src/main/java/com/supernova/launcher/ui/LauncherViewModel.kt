@@ -332,7 +332,9 @@ class LauncherViewModel(
         // this first pass only covers a store that has none yet.
         viewModelScope.launch {
             val ready = state.first { it.loaded && it.apps.isNotEmpty() }
-            if (ready.prefs.smartFolders && drawerGroups().none { it.smart }) regenerateSmartFolders()
+            if (ready.prefs.smartFolders && drawerGroups().none { it.smart }) {
+                regenerateSmartFolders(ready.apps)
+            }
         }
         viewModelScope.launch {
             repository.modelFlow.map { it.appOverrides }.distinctUntilChanged().collect { overrides ->
@@ -358,10 +360,8 @@ class LauncherViewModel(
                 }
                 is AppChange.Added -> {
                     maybeAutoAddToHome(change.packageName, change.userSerial)
-                    // New installs slot into their smart folder while enabled.
-                    if (state.value.prefs.smartFolders) {
-                        viewModelScope.launch { regenerateSmartFolders() }
-                    }
+                    // The coalesced refresh adds the app to appsFlow first.
+                    // Smart folders are regenerated from that same snapshot.
                 }
                 is AppChange.Updated -> {
                     // The screens draw an updated app's new icon once the
@@ -590,6 +590,7 @@ class LauncherViewModel(
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
+        if (state.value.prefs.smartFolders) regenerateSmartFolders(apps)
         // Pre-warm off the main thread so binds become cache hits; the
         // render lock keeps this safe alongside main-thread misses. The home
         // screen's icons first, after a redraw (#288); all hits otherwise.
@@ -1710,7 +1711,8 @@ class LauncherViewModel(
             preferences.set(Pref.smartFolders, value)
             if (value) {
                 preferences.clearDismissedSmartGroups()
-                regenerateSmartFolders()
+                val apps = appsFlow.first { it.isNotEmpty() }
+                regenerateSmartFolders(apps)
             } else {
                 preferences.removeSmartGroups()
             }
@@ -1723,11 +1725,13 @@ class LauncherViewModel(
     // no later pass brings them back. After that the folders are the user's:
     // they grow as apps install, and turning Smart Folders on again brings
     // the big ones back too.
-    private suspend fun regenerateSmartFolders(freshInstall: Boolean = false) {
+    private suspend fun regenerateSmartFolders(
+        sourceApps: List<LaunchableApp>,
+        freshInstall: Boolean = false
+    ) {
         val generated = withContext(Dispatchers.Default) {
             val hidden = state.value.prefs.hiddenApps
-            // Fresh enumeration: the install hook fires before appsFlow updates.
-            val apps = catalog.listLaunchableApps().filterNot { it.privateSpace || hiddenKey(it) in hidden }
+            val apps = sourceApps.filterNot { it.privateSpace || hiddenKey(it) in hidden }
                 // With the Work tab on, work apps live there and stay out of
                 // the folders on the personal list.
                 .filter { !state.value.prefs.drawerWorkTab || !it.work }
@@ -1829,7 +1833,10 @@ class LauncherViewModel(
         }
         repository.seedDefaultLayout(items)
         placeDefaultSearchBar()
-        if (prefs.smartFolders) regenerateSmartFolders(freshInstall = true)
+        if (prefs.smartFolders) {
+            val apps = appsFlow.first { it.isNotEmpty() }
+            regenerateSmartFolders(apps, freshInstall = true)
+        }
     }
 
     // The default home-screen bar: the pill under the dock
