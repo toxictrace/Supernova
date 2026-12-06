@@ -210,53 +210,22 @@ class DrawerController(
                 swipeable = ::tabSwipeable,
                 hasTab = { delta -> adjacentTab(delta) != null },
                 onCommit = { delta, remaining, velocity ->
-                    if (tabSwipePreviewDirection != delta) {
-                        prepareSwipePreview(delta)
-                    }
-                    if (tabIncomingSnapshotView != null && tabSwipePreviewDirection == delta) {
-                        swipePreviewCommit = true
-                        selectAdjacentTab(delta)
-                        swipePreviewCommit = false
-                        refreshSwipePreviewHiddenViews()
-                        settleSwipePreview(delta, remaining, velocity)
-                    } else {
-                        dragSettle = remaining to velocity
-                        selectAdjacentTab(delta)
-                        if (dragSettle != null) {
-                            dragSettle = null
-                            slideInTab(0)
-                        }
-                    }
+                    // Capture only after the gesture commits. Drawing a full-size
+                    // bitmap at drag start blocks input for the entire slow swipe.
+                    binding.drawerListContainer.removeCallbacks(tabSnapshotPrewarm)
+                    captureTabSnapshot()
+                    dragSettle = remaining to velocity
+                    selectAdjacentTab(delta)
                 },
                 animate = { Animations.enabled(viewModel.state.value.prefs) },
-                onDrag = { offset ->
-                    val body = binding.drawerListContainer
-                    val width = body.width.toFloat()
-                    if (width > 0f) {
-                        val delta = if (offset < 0f) 1 else -1
-                        if (tabIncomingSnapshotView != null) {
-                            applySwipePreview(offset)
-                        } else if (offset != 0f && adjacentTab(delta) != null) {
-                            prepareSwipePreview(delta)
-                            if (tabIncomingSnapshotView != null) {
-                                applySwipePreview(offset)
-                            } else {
-                                // Keep the live drawer untouched if the preview
-                                // could not be prepared. Transforming the container
-                                // exposes its background during the first drag frame.
-                                PageTransformers.resetTransforms(body)
-                                body.translationX = 0f
-                            }
-                        } else {
-                            PageTransformers.resetTransforms(body)
-                            body.translationX = 0f
-                        }
-                    }
-                },
+                // Keep the live RecyclerView untouched while the finger moves.
+                // The transition starts after release, using the captured outgoing page.
+                onDrag = { },
                 onMoving = { moving ->
                     val body = binding.drawerListContainer
                     if (moving) {
-                        captureTabSnapshot()
+                        // Never render or replace drawer content from gesture start.
+                        body.removeCallbacks(tabSnapshotPrewarm)
                         showFastScroller(false)
                     } else {
                         discardTabSnapshot()
@@ -350,13 +319,9 @@ class DrawerController(
     )
 
     private fun scheduleTabSnapshotPrewarm() {
-        val body = binding.drawerListContainer
-        if (!isVisible || body.width <= 0 || body.height <= 0 || searchingExternally ||
-            binding.drawerSearch.text?.isNotEmpty() == true || tabSwipePreviewDirection != 0 ||
-            tabTransitionAnimator != null
-        ) return
-        body.removeCallbacks(tabSnapshotPrewarm)
-        body.postOnAnimation(tabSnapshotPrewarm)
+        // Snapshot prewarming temporarily replaces the live adapter on the UI
+        // thread. Keep it disabled until it can use an isolated renderer.
+        binding.drawerListContainer.removeCallbacks(tabSnapshotPrewarm)
     }
 
     private fun prewarmNextTabSnapshot() {
