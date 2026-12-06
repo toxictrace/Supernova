@@ -20,6 +20,7 @@ import android.util.LruCache
 import androidx.core.graphics.drawable.toDrawable
 import com.supernova.launcher.PerformanceLogger
 import com.supernova.launcher.runLogged
+import kotlinx.coroutines.launch
 
 sealed interface AppChange {
     data class Removed(val packageName: String, val userSerial: Long) : AppChange
@@ -87,8 +88,38 @@ class AppCatalog(
     private val profiles = ProfileState(launcherApps, userManager, ::serialFor)
     private val diskIcons = IconDiskCache(context)
 
-    fun listLaunchableApps(): List<LaunchableApp> =
-        com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") { listLaunchableAppsMeasured() }
+    // Launcher, Settings and the wizard own separate view models, but all
+    // share this catalog. Keep one process-scoped scan for concurrent callers.
+    private val enumerationScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
+    )
+    private val enumerationLock = Any()
+    @Volatile
+    private var enumerationInFlight: kotlinx.coroutines.CompletableDeferred<List<LaunchableApp>>? = null
+
+    suspend fun listLaunchableApps(): List<LaunchableApp> {
+        val shared = synchronized(enumerationLock) {
+            enumerationInFlight ?: kotlinx.coroutines.CompletableDeferred<List<LaunchableApp>>().also { pending ->
+                enumerationInFlight = pending
+                enumerationScope.launch {
+                    try {
+                        val apps = com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") {
+                            listLaunchableAppsMeasured()
+                        }
+                        pending.complete(apps)
+                    } catch (error: Throwable) {
+                        pending.completeExceptionally(error)
+                    } finally {
+                        synchronized(enumerationLock) {
+                            if (enumerationInFlight === pending) enumerationInFlight = null
+                        }
+                    }
+                }
+            }
+        }
+        // A caller's cancellation must not cancel the shared process scan.
+        return shared.await()
+    }
 
     private fun listLaunchableAppsMeasured(): List<LaunchableApp> {
         val infoCache = mutableMapOf<String, LauncherActivityInfo>()
