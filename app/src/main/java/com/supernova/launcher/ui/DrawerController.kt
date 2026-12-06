@@ -79,7 +79,7 @@ class DrawerController(
 
     private val fallbackAdapter = newCellAdapter()
     private val tabPageAdapters = mutableMapOf<Int, AppDrawerAdapter>()
-    private val tabPageRecyclers = mutableMapOf<Int, RecyclerView>()
+    private val tabPageRecyclers = mutableMapOf<Int, EdgeFadeRecyclerView>()
     private fun currentTabPagePosition(): Int {
         val count = binding.drawerTabs.tabCount
         if (count == 0) return 0
@@ -2729,7 +2729,7 @@ class DrawerController(
     }
 
     private inner class DrawerTabHolder(
-        val recycler: RecyclerView,
+        val recycler: EdgeFadeRecyclerView,
         val pageAdapter: AppDrawerAdapter
     ) : RecyclerView.ViewHolder(recycler) {
         var pagePosition: Int = RecyclerView.NO_POSITION
@@ -2761,7 +2761,7 @@ class DrawerController(
             ?: (count * (INFINITE_LOOPS / 2) + tabPosition)
     }
 
-    private fun configureTabRecycler(recycler: RecyclerView, pageAdapter: AppDrawerAdapter) {
+    private fun configureTabRecycler(recycler: EdgeFadeRecyclerView, pageAdapter: AppDrawerAdapter) {
         val prefs = viewModel.state.value.prefs
         val columns = columnCount(prefs)
         when (prefs.drawerStyle) {
