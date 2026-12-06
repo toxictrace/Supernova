@@ -1077,6 +1077,7 @@ class SettingsActivity : AppCompatActivity() {
                         )
                     )
                 }
+                if (label == R.string.settings_group_app && AppLanguage.offered) add(languageLink())
                 members.forEach { add(sectionLink(it)) }
             }
             add(restartLink())
@@ -1092,6 +1093,24 @@ class SettingsActivity : AppCompatActivity() {
             subtitle = { getString(R.string.restart_supernova_subtitle) },
             onClick = ::confirmRestart
         )
+
+    private fun languageLink(): SettingItem.SectionLink =
+        SettingItem.SectionLink(
+            R.string.app_language,
+            icon = R.drawable.ic_settings_language,
+            subtitle = { AppLanguage.current()?.let(AppLanguage::nameOf) ?: getString(R.string.app_language_system) },
+            onClick = ::pickLanguage
+        )
+
+    private fun pickLanguage() {
+        val languages = AppLanguage.LANGUAGES
+        val current = AppLanguage.current()
+        val labels = listOf(getString(R.string.app_language_system)) + languages.map { it.name }
+        val selected = if (current == null) 0 else AppLanguage.indexOf(current).let { if (it < 0) -1 else it + 1 }
+        showChoice(getString(R.string.app_language), labels, selected) { which ->
+            AppLanguage.set(this, languages.getOrNull(which - 1)?.tag)
+        }
+    }
 
     private fun sectionLink(s: SettingsSection): SettingItem.SectionLink =
         SettingItem.SectionLink(
@@ -1215,14 +1234,28 @@ class SettingsActivity : AppCompatActivity() {
     private fun sectionSubtitle(@androidx.annotation.StringRes sectionTitle: Int): CharSequence? =
         ROOT_SECTIONS[sectionTitle]?.second?.let(::getString)
 
+    private fun languageHit(query: String): SettingItem.Row? {
+        val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
+        val title = getString(R.string.app_language)
+        val haystack = "${title.lowercase()} language"
+        if (!AppLanguage.offered || words.isEmpty() || !words.all { haystack.contains(it) }) return null
+        return SettingItem.Row(
+            R.string.app_language,
+            subtitle = { getString(R.string.settings) },
+            onClick = { navigateTo(0, R.string.app_language) },
+            titleText = title
+        )
+    }
+
     private fun searchResultItems(): List<SettingItem> {
         // The pill is the search field under the large header; a section screen
         // searches from its toolbar.
         val input = if (currentSection == null) binding.rootSearchInput else binding.settingsSearchInput
         val query = input.text?.toString().orEmpty()
         val found = searchIndex.search(query, viewModel.state.value.prefs, limit = 40)
+        val language = languageHit(query)
         // A query that finds nothing says so, rather than leave a blank list.
-        if (found.isEmpty() && query.isNotBlank()) {
+        if (found.isEmpty() && language == null && query.isNotBlank()) {
             return listOf(
                 SettingItem.Row(
                     0,
@@ -1232,7 +1265,7 @@ class SettingsActivity : AppCompatActivity() {
                 )
             )
         }
-        return found.map { hit ->
+        return listOfNotNull(language) + found.map { hit ->
             val entry = hit.entry
             // The entry's own name: a control found inside a row (the Label
             // card's size) is listed as itself and leads to that row. A row

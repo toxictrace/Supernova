@@ -1100,6 +1100,8 @@
     <string name="quick_start_subtitle">Повторить первоначальную настройку</string>
     <string name="restart_supernova">Перезапустить Supernova</string>
     <string name="restart_supernova_subtitle">Закрыть и снова открыть лаунчер</string>
+    <string name="app_language">Язык</string>
+    <string name="app_language_system">Как в системе</string>
     <string name="restart_launcher_q">Перезапустить Supernova?</string>
     <string name="restart_launcher_message">Настройки и главный экран будут закрыты и открыты снова. Данные не будут потеряны.</string>
     <string name="restart">Перезапустить</string>

@@ -79,6 +79,13 @@ android {
         viewBinding = true
     }
 
+    // Keep every shipped language available for the Android 12 app-language picker.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     // No Google-encrypted dependency report in the APK signing block: F-Droid's
     // scanner rejects it, and it breaks reproducible-build verification.
     dependenciesInfo {

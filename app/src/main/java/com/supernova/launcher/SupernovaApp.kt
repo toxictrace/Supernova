@@ -1,6 +1,7 @@
 package com.supernova.launcher
 
 import android.app.Application
+import android.content.res.Resources
 import android.util.Log
 import com.supernova.launcher.data.DeviceProfile
 import com.supernova.launcher.ui.AnimationScale
@@ -27,6 +28,21 @@ class SupernovaApp : Application() {
         com.supernova.launcher.data.StoreRecovery.install(this)
         applyStoredTheme()
         followLauncherAnimations()
+        AppLanguage.install(this)
+    }
+
+    // Android 12 and older: resources used by the Application follow the app language.
+    private var languageTags = ""
+    private var languageResources: Resources? = null
+
+    override fun getResources(): Resources = languageResources ?: super.getResources()
+
+    fun useLanguage(tags: String) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU || tags == languageTags) return
+        languageTags = tags
+        languageResources = tags.takeIf { it.isNotEmpty() }?.let {
+            createConfigurationContext(AppLanguage.overrideFor(it)).resources
+        }
     }
 
     // The launcher's animations follow its own switch, whatever the
