@@ -172,6 +172,7 @@ class AppCatalog(
             activityCount += activityList.size
             var componentMetadataNs = 0L
             var labelLoadNs = 0L
+            var appMetadataNs = 0L
             var appModelNs = 0L
             val mapped = PerformanceLogger.measure("apps.enumerate.map_activities") {
                 activityList.map { info ->
@@ -198,6 +199,9 @@ class AppCatalog(
                             packageLookupNs += android.os.SystemClock.elapsedRealtimeNanos() - lookupStarted
                         }
                     }
+                    appMetadataNs += android.os.SystemClock.elapsedRealtimeNanos() - stageStarted
+
+                    stageStarted = android.os.SystemClock.elapsedRealtimeNanos()
                     val app = LaunchableApp(
                         packageName = packageName,
                         className = className,
@@ -221,6 +225,11 @@ class AppCatalog(
             PerformanceLogger.recordDuration(
                 "apps.enumerate.label_load",
                 labelLoadNs,
+                activityDetail
+            )
+            PerformanceLogger.recordDuration(
+                "apps.enumerate.app_metadata",
+                appMetadataNs,
                 activityDetail
             )
             PerformanceLogger.recordDuration(
