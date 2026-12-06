@@ -101,8 +101,9 @@ internal class TabSwipeDrag(
         currentOffset = 0f
         list.animate().cancel()
         onMoving(true)
-        // Keep the transformed page in a hardware layer during the gesture.
-        list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Drawer tab drags no longer transform the live list while the
+        // finger moves. Promoting an unchanged RecyclerView to a hardware
+        // layer here causes an unnecessary first-frame layer allocation.
         rv.parent?.requestDisallowInterceptTouchEvent(true)
     }
 
