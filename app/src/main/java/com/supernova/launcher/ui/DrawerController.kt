@@ -453,15 +453,25 @@ class DrawerController(
     // the visible content page; the fixed-size FrameLayout and its overlays do not change.
     private fun layoutDrawerBodyNow() {
         val pages = transitionPages()
+        com.supernova.launcher.PerformanceLogger.mark(
+            "drawer.tab_snapshot.layout_pages",
+            "count=${pages.size}; types=${pages.joinToString(",") { it.javaClass.simpleName }}"
+        )
         pages.forEach { page ->
             val width = page.width
             val height = page.height
             if (width <= 0 || height <= 0) return@forEach
-            page.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-            )
-            page.layout(page.left, page.top, page.left + width, page.top + height)
+            val detail = "view=${page.javaClass.simpleName}; width=$width; height=$height"
+            com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.layout_measure") {
+                page.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                )
+            }
+            com.supernova.launcher.PerformanceLogger.measure("drawer.tab_snapshot.layout_layout") {
+                page.layout(page.left, page.top, page.left + width, page.top + height)
+            }
+            com.supernova.launcher.PerformanceLogger.mark("drawer.tab_snapshot.layout_page", detail)
         }
     }
 
