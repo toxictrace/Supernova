@@ -1595,9 +1595,6 @@ class DrawerController(
             needsRefresh = true
             if (state.apps.isNotEmpty()) populateWhenIdle()
         }
-        // State emissions invalidate the snapshot cache. Rebuild it only
-        // after the visible list has received its latest adapter contents.
-        if (isVisible)
     }
 
     private var populateQueued = false
