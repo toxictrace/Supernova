@@ -464,7 +464,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             sameItemReferences(previous.items, pageItems) &&
             previous.prefsKey == signaturePrefsKey &&
             previous.iconGeneration == state.iconGeneration &&
-            previous.pausedWorkProfiles == state.pausedApps &&
+            previous.pausedApps == state.pausedApps &&
             previous.landscape == landscape
         ) {
             // Folder contents can change independently of the page's item
@@ -504,7 +504,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             folderMembers = folderMembers,
             prefsKey = signaturePrefsKey,
             iconGeneration = state.iconGeneration,
-            pausedWorkProfiles = state.pausedApps,
+            pausedApps = state.pausedApps,
             landscape = landscape,
             signature = signature
         )
