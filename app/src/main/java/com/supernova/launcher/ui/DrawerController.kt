@@ -785,11 +785,15 @@ class DrawerController(
                 selectedTab = tab.tag
                 if (currentStyle != DrawerStyle.PAGED_GRID) {
                     val target = tabPagerPosition(tab.position)
-                    if (binding.drawerTabPager.currentItem != target) {
-                        binding.drawerTabPager.setCurrentItem(
-                            target,
-                            !rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)
-                        )
+                    if (binding.drawerTabPager.currentItem != target &&
+                        !binding.drawerTabPager.isFakeDragging
+                    ) {
+                        if (!rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)) {
+                            animateTabPagerTo(target)
+                        } else {
+                            cancelTabTapAnimation()
+                            binding.drawerTabPager.setCurrentItem(target, false)
+                        }
                     }
                     return
                 }
@@ -2716,6 +2720,56 @@ class DrawerController(
     ) : RecyclerView.ViewHolder(recycler) {
         var pagePosition: Int = RecyclerView.NO_POSITION
         var pageKey: String = ""
+    }
+
+    private var tabTapAnimator: android.animation.ValueAnimator? = null
+
+    // A tab tap should use the same page transformer as a swipe, but the
+    // default ViewPager2 programmatic scroll is noticeably shorter. Drive a
+    // fake drag so the transition has a deliberate, consistent duration.
+    private fun animateTabPagerTo(target: Int) {
+        val pager = binding.drawerTabPager
+        if (pager.scrollState != androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE ||
+            pager.width <= 0 || !pager.beginFakeDrag()
+        ) {
+            pager.setCurrentItem(target, true)
+            return
+        }
+
+        val distancePages = abs(target - pager.currentItem).coerceAtLeast(1)
+        val distancePx = pager.width.toFloat() * distancePages
+        val isRtl = androidx.core.view.ViewCompat.getLayoutDirection(pager) ==
+            View.LAYOUT_DIRECTION_RTL
+        val direction = if (target > pager.currentItem) -1f else 1f
+        val signedDistance = distancePx * direction * if (isRtl) -1f else 1f
+        var previousFraction = 0f
+        val duration = (390L + (distancePages - 1) * 85L).coerceAtMost(650L)
+
+        tabTapAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            this.duration = duration
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                val delta = (fraction - previousFraction) * signedDistance
+                previousFraction = fraction
+                if (!pager.fakeDragBy(delta)) cancel()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (pager.isFakeDragging) pager.endFakeDrag()
+                    if (tabTapAnimator === this@apply) tabTapAnimator = null
+                }
+            })
+            start()
+        }
+    }
+
+    private fun cancelTabTapAnimation() {
+        tabTapAnimator?.cancel()
+        tabTapAnimator = null
+        if (binding.drawerTabPager.isFakeDragging) {
+            binding.drawerTabPager.endFakeDrag()
+        }
     }
 
     private var pendingTabPageSelection = false
