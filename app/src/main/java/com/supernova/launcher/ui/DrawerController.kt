@@ -1218,7 +1218,9 @@ class DrawerController(
         binding.drawerTabPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 if (syncingTabPager) return
-                val tab = binding.drawerTabs.getTabAt(position) ?: return
+                val count = binding.drawerTabs.tabCount
+                if (count == 0) return
+                val tab = binding.drawerTabs.getTabAt(position % count) ?: return
                 if (!tab.isSelected) tab.select()
                 selectedTab = tab.tag
                 submit(replace = true)
@@ -1435,9 +1437,10 @@ class DrawerController(
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
                 if (currentStyle != DrawerStyle.PAGED_GRID) {
-                    if (binding.drawerTabPager.currentItem != tab.position) {
+                    val target = tabPagerPosition(tab.position)
+                    if (binding.drawerTabPager.currentItem != target) {
                         binding.drawerTabPager.setCurrentItem(
-                            tab.position,
+                            target,
                             !rebuildingTabs && Animations.enabled(viewModel.state.value.prefs)
                         )
                     }
@@ -2832,6 +2835,7 @@ class DrawerController(
         val hideAll = prefs.drawerHideAllTab && groups.isNotEmpty() && !tabsOff
         val key = "${tabBarMode.name}|${groups.joinToString { "${it.id}:${it.name}:${it.order}:${iconKey(it)}" }}|" +
             "$workTab|$privateTab|$hideAll|${prefs.drawerDefaultTab}|${prefs.drawerTabContent.name}|" +
+            "loop=${prefs.drawerTabsLoop}|" +
             "${prefs.drawerAllTabName}|${prefs.drawerAllTabIconPack}|${prefs.drawerAllTabIconName}|${prefs.drawerAllTabIconBase64.hashCode()}"
         if (key == renderedTabsKey) return
         renderedTabsKey = key
@@ -2910,7 +2914,7 @@ class DrawerController(
         shownTabIndex = target
         selectedTab = tabs.getTabAt(target)?.tag
         drawerTabsPagerAdapter.notifyDataSetChanged()
-        binding.drawerTabPager.setCurrentItem(target, false)
+        binding.drawerTabPager.setCurrentItem(tabPagerPosition(target), false)
         binding.drawerTabPager.post {
             if (tabs.tabCount > 0 && currentStyle != DrawerStyle.PAGED_GRID) {
                 binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
@@ -3255,7 +3259,10 @@ class DrawerController(
     // Each tab has its own list and adapter. The pager moves only this content.
     // Tabs, search and the drawer header remain fixed outside this container.
     private inner class DrawerTabsPagerAdapter : RecyclerView.Adapter<DrawerTabHolder>() {
-        override fun getItemCount(): Int = binding.drawerTabs.tabCount
+        override fun getItemCount(): Int {
+            val count = binding.drawerTabs.tabCount
+            return if (viewModel.state.value.prefs.drawerTabsLoop && count > 1) count * INFINITE_LOOPS else count
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DrawerTabHolder {
             val recycler = com.supernova.launcher.ui.EdgeFadeRecyclerView(parent.context).apply {
@@ -3284,11 +3291,14 @@ class DrawerController(
         }
 
         override fun onBindViewHolder(holder: DrawerTabHolder, position: Int) {
-            holder.pagePosition = position
-            tabPageAdapters[position] = holder.pageAdapter
-            tabPageRecyclers[position] = holder.recycler
+            val count = binding.drawerTabs.tabCount
+            if (count == 0) return
+            val tabPosition = position % count
+            holder.pagePosition = tabPosition
+            tabPageAdapters[tabPosition] = holder.pageAdapter
+            tabPageRecyclers[tabPosition] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
-            val tab = binding.drawerTabs.getTabAt(position)?.tag
+            val tab = binding.drawerTabs.getTabAt(tabPosition)?.tag
             val items = buildTabItems(tab)
             val prefs = viewModel.state.value.prefs
             holder.pageAdapter.emptyState = (tab as? DrawerGroup)?.let { group ->
@@ -3301,15 +3311,17 @@ class DrawerController(
             holder.pageAdapter.setPrivateSection(null, emptyList())
             holder.pageAdapter.setDisplay(iconScale(prefs), prefs.drawerLabels, prefs)
             holder.pageAdapter.submit(items.apps, items.folders, prefs.drawerFoldersFirst, listOrder(prefs), true)
-            tabPageScrollStates.remove(position)?.let { holder.recycler.layoutManager?.onRestoreInstanceState(it) }
+            tabPageScrollStates.remove(tabPosition)?.let { holder.recycler.layoutManager?.onRestoreInstanceState(it) }
         }
 
         override fun onViewRecycled(holder: DrawerTabHolder) {
             val index = holder.pagePosition
             if (index != RecyclerView.NO_POSITION) {
                 holder.recycler.layoutManager?.onSaveInstanceState()?.let { tabPageScrollStates[index] = it }
-                tabPageRecyclers.remove(index)
-                tabPageAdapters.remove(index)
+                if (tabPageRecyclers[index] === holder.recycler) {
+                    tabPageRecyclers.remove(index)
+                    tabPageAdapters.remove(index)
+                }
             }
         }
     }
@@ -3322,6 +3334,20 @@ class DrawerController(
     }
 
     private val tabPageScrollStates = mutableMapOf<Int, android.os.Parcelable>()
+
+    private fun tabPagerPosition(tabPosition: Int): Int {
+        val count = binding.drawerTabs.tabCount
+        if (count <= 1 || !viewModel.state.value.prefs.drawerTabsLoop) return tabPosition
+        val current = binding.drawerTabPager.currentItem
+        val cycle = current / count
+        val candidates = listOf(
+            (cycle - 1) * count + tabPosition,
+            cycle * count + tabPosition,
+            (cycle + 1) * count + tabPosition
+        ).filter { it in 0 until count * INFINITE_LOOPS }
+        return candidates.minByOrNull { kotlin.math.abs(it - current) }
+            ?: (count * (INFINITE_LOOPS / 2) + tabPosition)
+    }
 
     private fun configureTabRecycler(recycler: RecyclerView, pageAdapter: AppDrawerAdapter) {
         val prefs = viewModel.state.value.prefs
