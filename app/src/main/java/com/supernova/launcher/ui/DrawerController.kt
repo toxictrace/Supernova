@@ -1841,7 +1841,7 @@ class DrawerController(
                 val activePagePosition = binding.drawerTabPager.currentItem
                 tabPageAdapters.toMap().forEach { (pagePosition, pageAdapter) ->
                     if (pagePosition == activePagePosition) return@forEach
-                    val tabPosition = pagePosition
+                    val tabPosition = currentTabPagePositionFor(pagePosition)
                     val pageTab = binding.drawerTabs.getTabAt(tabPosition)?.tag
                     val pageItems = buildTabItems(pageTab)
                     pageAdapter.emptyState = (pageTab as? DrawerGroup)?.let { group ->
