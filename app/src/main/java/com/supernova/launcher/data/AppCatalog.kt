@@ -93,32 +93,55 @@ class AppCatalog(
     private val enumerationScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
     )
+    private class EnumerationFlight(
+        val generation: Long,
+        val result: kotlinx.coroutines.CompletableDeferred<List<LaunchableApp>>
+    )
+
     private val enumerationLock = Any()
-    @Volatile
-    private var enumerationInFlight: kotlinx.coroutines.CompletableDeferred<List<LaunchableApp>>? = null
+    private var enumerationGeneration = 0L
+    private var enumerationInFlight: EnumerationFlight? = null
+    private val appChangeListeners =
+        java.util.concurrent.ConcurrentHashMap<(AppChange) -> Unit, (AppChange) -> Unit>()
+
+    // Package and profile events invalidate an in-flight result as well as
+    // the next request, so a scan started before an install cannot win later.
+    fun invalidateAppList() = synchronized(enumerationLock) {
+        enumerationGeneration++
+    }
 
     suspend fun listLaunchableApps(): List<LaunchableApp> {
-        val shared = synchronized(enumerationLock) {
-            enumerationInFlight ?: kotlinx.coroutines.CompletableDeferred<List<LaunchableApp>>().also { pending ->
-                enumerationInFlight = pending
-                enumerationScope.launch {
-                    try {
-                        val apps = com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") {
-                            listLaunchableAppsMeasured()
-                        }
-                        pending.complete(apps)
-                    } catch (error: Throwable) {
-                        pending.completeExceptionally(error)
-                    } finally {
-                        synchronized(enumerationLock) {
-                            if (enumerationInFlight === pending) enumerationInFlight = null
+        while (true) {
+            val flight = synchronized(enumerationLock) {
+                enumerationInFlight ?: EnumerationFlight(
+                    enumerationGeneration,
+                    kotlinx.coroutines.CompletableDeferred()
+                ).also { pending ->
+                    enumerationInFlight = pending
+                    enumerationScope.launch {
+                        try {
+                            val apps = com.supernova.launcher.PerformanceLogger.measure("apps.enumerate") {
+                                listLaunchableAppsMeasured()
+                            }
+                            synchronized(enumerationLock) {
+                                if (enumerationInFlight === pending) enumerationInFlight = null
+                            }
+                            pending.result.complete(apps)
+                        } catch (error: Throwable) {
+                            synchronized(enumerationLock) {
+                                if (enumerationInFlight === pending) enumerationInFlight = null
+                            }
+                            pending.result.completeExceptionally(error)
                         }
                     }
                 }
             }
+            // A caller's cancellation must not cancel the shared process scan.
+            val apps = flight.result.await()
+            val currentGeneration = synchronized(enumerationLock) { enumerationGeneration }
+            if (flight.generation == currentGeneration) return apps
+            // An event arrived during the scan. Retry after its result is discarded.
         }
-        // A caller's cancellation must not cancel the shared process scan.
-        return shared.await()
     }
 
     private fun listLaunchableAppsMeasured(): List<LaunchableApp> {
@@ -1024,9 +1047,18 @@ class AppCatalog(
         return user
     }
 
-    fun registerAppChangeListener(onChange: (AppChange) -> Unit) = appChanges.register(onChange)
+    fun registerAppChangeListener(onChange: (AppChange) -> Unit) {
+        val listener: (AppChange) -> Unit = { change ->
+            invalidateAppList()
+            onChange(change)
+        }
+        appChangeListeners[onChange] = listener
+        appChanges.register(listener)
+    }
 
-    fun unregisterAppChangeListener(onChange: (AppChange) -> Unit) = appChanges.unregister(onChange)
+    fun unregisterAppChangeListener(onChange: (AppChange) -> Unit) {
+        appChangeListeners.remove(onChange)?.let(appChanges::unregister)
+    }
 
     private fun resolveActivity(packageName: String, className: String, user: UserHandle): LauncherActivityInfo? {
         activityInfoByKey["${serialFor(user)}/$packageName/$className"]?.let { return it }
