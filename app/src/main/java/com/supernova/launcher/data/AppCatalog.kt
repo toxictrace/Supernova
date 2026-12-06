@@ -91,6 +91,9 @@ class AppCatalog(
 
     private fun listLaunchableAppsMeasured(): List<LaunchableApp> {
         val infoCache = mutableMapOf<String, LauncherActivityInfo>()
+        // Several launchable activities can belong to one package. Its update
+        // time is package-scoped, so avoid repeating the PackageManager call.
+        val updateTimes = mutableMapOf<String, Long>()
         val privateUser = privateSpaceUser()
         val self = android.os.Process.myUserHandle()
         val apps = launcherApps.profiles.flatMap { user ->
@@ -108,8 +111,10 @@ class AppCatalog(
                     label = info.label?.toString().orEmpty(),
                     userSerial = serial,
                     installTime = info.firstInstallTime,
-                    updateTime = runCatching { pm.getPackageInfo(component.packageName, 0).lastUpdateTime }
-                        .getOrDefault(info.firstInstallTime),
+                    updateTime = updateTimes.getOrPut(component.packageName) {
+                        runCatching { pm.getPackageInfo(component.packageName, 0).lastUpdateTime }
+                            .getOrDefault(info.firstInstallTime)
+                    },
                     privateSpace = isPrivate,
                     work = isWork
                 )
