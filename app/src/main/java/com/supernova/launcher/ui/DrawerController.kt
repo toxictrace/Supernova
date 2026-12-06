@@ -308,12 +308,118 @@ class DrawerController(
     private var tabIncomingSnapshotBitmap: android.graphics.Bitmap? = null
     private var tabHiddenIncomingViews: List<Pair<View, Int>> = emptyList()
 
+    private data class TabSnapshotCacheKey(
+        val fromIndex: Int,
+        val toIndex: Int,
+        val width: Int,
+        val height: Int,
+        val query: String,
+        val generation: Int
+    )
+
+    private data class CachedTabSnapshot(
+        val key: TabSnapshotCacheKey,
+        val bitmap: android.graphics.Bitmap
+    )
+
+    private val tabSnapshotCache = mutableMapOf<Int, CachedTabSnapshot>()
+    private var tabSnapshotGeneration = 0
+    private var renderingTabSnapshot = false
+    private val tabSnapshotPrewarm = Runnable { prewarmNextTabSnapshot() }
+
     private fun transitionPages(): List<View> = listOf(
         binding.drawerRecycler,
         binding.drawerPager,
         binding.drawerWorkPaused,
         binding.drawerSearchResults
     ).filter { it.visibility == View.VISIBLE }
+
+    private fun invalidateTabSnapshotCache() {
+        tabSnapshotGeneration++
+        binding.drawerListContainer.removeCallbacks(tabSnapshotPrewarm)
+        tabSnapshotCache.values.forEach { it.bitmap.takeIf { bitmap -> !bitmap.isRecycled }?.recycle() }
+        tabSnapshotCache.clear()
+    }
+
+    private fun snapshotCacheKey(fromIndex: Int, toIndex: Int) = TabSnapshotCacheKey(
+        fromIndex, toIndex,
+        binding.drawerListContainer.width,
+        binding.drawerListContainer.height,
+        binding.drawerSearch.text?.toString().orEmpty(),
+        tabSnapshotGeneration
+    )
+
+    private fun scheduleTabSnapshotPrewarm() {
+        val body = binding.drawerListContainer
+        if (!isVisible || body.width <= 0 || body.height <= 0 || searchingExternally ||
+            binding.drawerSearch.text?.isNotEmpty() == true || tabSwipePreviewDirection != 0 ||
+            tabTransitionAnimator != null
+        ) return
+        body.removeCallbacks(tabSnapshotPrewarm)
+        body.postOnAnimation(tabSnapshotPrewarm)
+    }
+
+    private fun prewarmNextTabSnapshot() {
+        val body = binding.drawerListContainer
+        val recycler = binding.drawerRecycler
+        if (!isVisible || !body.isAttachedToWindow || body.width <= 0 || body.height <= 0 ||
+            searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true ||
+            tabSwipePreviewDirection != 0 || tabTransitionAnimator != null ||
+            recycler.scrollState != RecyclerView.SCROLL_STATE_IDLE || recycler.isComputingLayout
+        ) return
+
+        val tabs = binding.drawerTabs
+        val fromIndex = (0 until tabs.tabCount).firstOrNull { tabs.getTabAt(it)?.isSelected == true }
+            ?: return
+        var targetIndex = -1
+        for (delta in intArrayOf(-1, 1)) {
+            val candidate = adjacentTab(delta) ?: continue
+            val key = snapshotCacheKey(fromIndex, candidate)
+            val cached = tabSnapshotCache[candidate]
+            if (cached?.key != key || cached.bitmap.isRecycled) {
+                targetIndex = candidate
+                break
+            }
+        }
+        if (targetIndex < 0) return
+
+        // Two full-size ARGB snapshots are capped at 32 MiB in total.
+        val bytesPerSnapshot = body.width.toLong() * body.height.toLong() * 4L
+        if (bytesPerSnapshot <= 0L || bytesPerSnapshot * 2L > 32L * 1024L * 1024L) return
+
+        val key = snapshotCacheKey(fromIndex, targetIndex)
+        val targetTab = tabs.getTabAt(targetIndex)?.tag
+        renderingTabSnapshot = true
+        val bitmap = try {
+            renderTabSnapshot(targetTab)
+        } finally {
+            renderingTabSnapshot = false
+        }
+        if (bitmap != null && !bitmap.isRecycled && key == snapshotCacheKey(fromIndex, targetIndex) &&
+            isVisible && tabSwipePreviewDirection == 0 && tabTransitionAnimator == null
+        ) {
+            tabSnapshotCache.remove(targetIndex)?.bitmap?.takeIf { !it.isRecycled }?.recycle()
+            tabSnapshotCache[targetIndex] = CachedTabSnapshot(key, bitmap)
+            body.postOnAnimation(tabSnapshotPrewarm)
+        } else {
+            bitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
+    private fun takePrewarmedTabSnapshot(delta: Int): android.graphics.Bitmap? {
+        val tabs = binding.drawerTabs
+        val fromIndex = (0 until tabs.tabCount).firstOrNull { tabs.getTabAt(it)?.isSelected == true }
+            ?: return null
+        val targetIndex = adjacentTab(delta) ?: return null
+        val cached = tabSnapshotCache[targetIndex] ?: return null
+        if (cached.key != snapshotCacheKey(fromIndex, targetIndex) || cached.bitmap.isRecycled) {
+            tabSnapshotCache.remove(targetIndex)
+            cached.bitmap.takeIf { !it.isRecycled }?.recycle()
+            return null
+        }
+        tabSnapshotCache.remove(targetIndex)
+        return cached.bitmap
+    }
 
     private fun discardTabSnapshot() {
         pendingTabSnapshot?.first?.recycle()
@@ -512,7 +618,7 @@ class DrawerController(
 
         val nextIndex = adjacentTab(delta) ?: return
         val nextTab = binding.drawerTabs.getTabAt(nextIndex)?.tag
-        val incomingBitmap = renderTabSnapshot(nextTab)
+        val incomingBitmap = takePrewarmedTabSnapshot(delta) ?: renderTabSnapshot(nextTab)
         if (incomingBitmap == null) {
             body.removeView(outgoing)
             outgoing.setImageDrawable(null)
@@ -633,6 +739,7 @@ class DrawerController(
                 body.translationX = 0f
                 body.setLayerType(View.LAYER_TYPE_NONE, null)
                 showFastScroller(true)
+                scheduleTabSnapshotPrewarm()
             }
         })
         tabTransitionAnimator = animator
@@ -688,7 +795,6 @@ class DrawerController(
         }
         body.addView(
             outgoing,
-            0,
             android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -732,6 +838,7 @@ class DrawerController(
             }
             body.addView(
                 incoming,
+                0,
                 android.widget.FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -790,6 +897,7 @@ class DrawerController(
                     PageTransformers.resetTransforms(body)
                     body.setLayerType(View.LAYER_TYPE_NONE, null)
                     showFastScroller(true)
+                    scheduleTabSnapshotPrewarm()
                 }
             })
             tabTransitionAnimator = animator
@@ -1460,7 +1568,10 @@ class DrawerController(
         if (!isVisible || turnRound) {
             // Focus (and the keyboard it may bring) waits for the settle:
             // the IME coming up mid-slide stalls the sheet's last pixels.
-            val settled = { focusOnOpen(prefs, forSearch) }
+            val settled = {
+                focusOnOpen(prefs, forSearch)
+                scheduleTabSnapshotPrewarm()
+            }
             when (transition) {
                 DrawerTransition.SLIDE_UP -> slideIn(prefs, settled)
                 DrawerTransition.ZOOM, DrawerTransition.FADE -> revealInPlace(prefs, settled)
@@ -2145,6 +2256,7 @@ class DrawerController(
 
     // Called on every state emission from the activity's collector.
     fun onState(state: LauncherUiState) {
+        invalidateTabSnapshotCache()
         applyStyle(state.prefs)
         applyImeOptions(state.prefs)
         pullToSearch = state.prefs.drawerPullToSearch
@@ -2401,6 +2513,7 @@ class DrawerController(
     }
 
     private fun submitMeasured(replace: Boolean) {
+        if (!renderingTabSnapshot) invalidateTabSnapshotCache()
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
         // FOLDER-type groups render on the All (or Personal) list and in the
