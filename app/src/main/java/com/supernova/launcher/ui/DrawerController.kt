@@ -2914,7 +2914,12 @@ class DrawerController(
         shownTabIndex = target
         selectedTab = tabs.getTabAt(target)?.tag
         drawerTabsPagerAdapter.notifyDataSetChanged()
-        binding.drawerTabPager.setCurrentItem(tabPagerPosition(target), false)
+        val initialPagerPosition = if (prefs.drawerTabsLoop && tabs.tabCount > 1) {
+            tabs.tabCount * (INFINITE_LOOPS / 2) + target
+        } else {
+            target
+        }
+        binding.drawerTabPager.setCurrentItem(initialPagerPosition, false)
         binding.drawerTabPager.post {
             if (tabs.tabCount > 0 && currentStyle != DrawerStyle.PAGED_GRID) {
                 binding.drawerFastScroller.attach(drawerRecycler, binding.drawerFastScrollBubble)
