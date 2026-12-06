@@ -79,6 +79,8 @@ class DrawerController(
 
     private val fallbackAdapter = newCellAdapter()
     private val tabPageAdapters = mutableMapOf<Int, AppDrawerAdapter>()
+    private val tabItemsCache = mutableMapOf<String, DrawerTabItems>()
+    private var tabDataRevision = 0L
     private val tabPageRecyclers = mutableMapOf<Int, EdgeFadeRecyclerView>()
     private val adapter: AppDrawerAdapter
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) fallbackAdapter
@@ -1825,6 +1827,10 @@ class DrawerController(
     }
 
     private fun submitMeasured(replace: Boolean) {
+        // Invalidate tab snapshots only when the drawer's source data is
+        // explicitly submitted, not on every ViewPager2 bind.
+        tabDataRevision++
+        tabItemsCache.clear()
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
         val tabItems = buildTabItems(tab)
@@ -1890,6 +1896,17 @@ class DrawerController(
     )
 
     private fun buildTabItems(tab: Any?): DrawerTabItems {
+        val key = when (tab) {
+            null -> "all"
+            WorkTab -> "work"
+            PrivateTab -> "private"
+            is DrawerGroup -> "group:" + tab.id
+            else -> "tab:" + tab.hashCode()
+        }
+        return tabItemsCache.getOrPut(key) { buildTabItemsUncached(tab) }
+    }
+
+    private fun buildTabItemsUncached(tab: Any?): DrawerTabItems {
         // FOLDER groups render on All (or Personal) and on tabs holding them.
         val shownFolders = com.supernova.launcher.PerformanceLogger.measure("drawer.submit.folder_lookup") {
             when (tab) {
@@ -2683,7 +2700,8 @@ class DrawerController(
             val tabPosition = position % count
             PageTransformers.resetTransforms(holder.itemView)
             holder.pagePosition = position
-            holder.pageKey = tabScrollKey(tabPosition)
+            val pageKey = tabScrollKey(tabPosition)
+            holder.pageKey = pageKey
             tabPageAdapters[position] = holder.pageAdapter
             tabPageRecyclers[position] = holder.recycler
             configureTabRecycler(holder.recycler, holder.pageAdapter)
@@ -2691,6 +2709,10 @@ class DrawerController(
                 binding.drawerFastScroller.attach(holder.recycler, binding.drawerFastScrollBubble)
                 binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
             }
+            // ViewPager2 may bind the same logical tab again while recycling
+            // looped pages. Keep its already-submitted list instead of
+            // rebuilding every Entry and re-running filtering on a swipe.
+            if (holder.boundDataRevision == tabDataRevision && holder.boundPageKey == pageKey) return
             val tab = binding.drawerTabs.getTabAt(tabPosition)?.tag
             val items = buildTabItems(tab)
             val prefs = viewModel.state.value.prefs
@@ -2704,6 +2726,8 @@ class DrawerController(
             holder.pageAdapter.setPrivateSection(null, emptyList())
             holder.pageAdapter.setDisplay(iconScale(prefs), prefs.drawerLabels, prefs)
             holder.pageAdapter.submit(items.apps, items.folders, prefs.drawerFoldersFirst, listOrder(prefs), true)
+            holder.boundPageKey = pageKey
+            holder.boundDataRevision = tabDataRevision
             tabPageScrollStates.remove(holder.pageKey)?.let { holder.recycler.layoutManager?.onRestoreInstanceState(it) }
         }
 
@@ -2725,6 +2749,8 @@ class DrawerController(
     ) : RecyclerView.ViewHolder(recycler) {
         var pagePosition: Int = RecyclerView.NO_POSITION
         var pageKey: String = ""
+        var boundPageKey: String = ""
+        var boundDataRevision: Long = -1L
     }
 
     private var tabTapAnimator: android.animation.ValueAnimator? = null
