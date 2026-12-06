@@ -53,7 +53,7 @@ object IconThread {
     }
 
     fun render(catalog: AppCatalog, app: LaunchableApp, onReady: (Drawable?) -> Unit) =
-        render(catalog, app, null, large = false, onReady)
+        render(catalog, app, null, false, onReady)
 
     fun render(
         catalog: AppCatalog,
