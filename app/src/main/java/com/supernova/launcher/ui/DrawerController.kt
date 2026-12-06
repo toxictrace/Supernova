@@ -1320,6 +1320,7 @@ class DrawerController(
         binding.drawerSearchResults.addOnScrollListener(newScrollKeyboardHider())
         binding.drawerSearch.doAfterTextChanged { text ->
             if (suppressFilterEvents) return@doAfterTextChanged
+            invalidateTabSnapshotCache()
             val query = text?.toString().orEmpty()
             val external = externalSearch
             if (external != null) {
@@ -1417,6 +1418,7 @@ class DrawerController(
                         onOpenStateChanged?.invoke(true)
                     }
                     BottomSheetBehavior.STATE_HIDDEN -> {
+                        invalidateTabSnapshotCache()
                         imeSuspended = false
                         // Also the drag-dismiss reset. Deferred to the settled
                         // state because the filter rebinds the whole list, and
@@ -3254,6 +3256,7 @@ class DrawerController(
     // page cuts and inset padding are all measured against it, and none of
     // them are announced by a prefs emission.
     fun onWindowResized() {
+        invalidateTabSnapshotCache()
         appliedStyle = null
         applyStyle(viewModel.state.value.prefs)
         applyInsetPadding()
