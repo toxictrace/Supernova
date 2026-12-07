@@ -66,14 +66,20 @@ internal class RootClockController(
 
                 val owned = runCatching { preferences.rootClockEntryOwned() }.getOrDefault(false)
                 val needsRoot = mode != RootClockMode.NO_HIDE || owned
-                if (needsRoot && !RootStatusBarClock.hasRoot()) {
+                val rootAvailable = !needsRoot || withContext(Dispatchers.IO) { RootStatusBarClock.hasRoot() }
+                if (!rootAvailable) {
                     blockedMode.set(mode)
                     if (mode != RootClockMode.NO_HIDE) {
                         internalNoHideReset.set(true)
                         val reset = runCatching {
                             preferences.set(Pref.rootClockMode, RootClockMode.NO_HIDE)
                         }.isSuccess
-                        if (!reset) internalNoHideReset.set(false)
+                        if (reset) {
+                            blockedMode.set(RootClockMode.NO_HIDE)
+                        } else {
+                            internalNoHideReset.set(false)
+                            blockedMode.set(mode)
+                        }
                         Log.w(logTag, "Root is unavailable; clock mode was reset to NO_HIDE")
                     } else {
                         Log.w(logTag, "Root is unavailable; the clock restore is deferred")
