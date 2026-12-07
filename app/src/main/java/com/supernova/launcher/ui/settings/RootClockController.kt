@@ -3,6 +3,7 @@ package com.supernova.launcher.ui.settings
 import android.content.Context
 import android.util.Log
 import com.supernova.launcher.data.LauncherPreferences
+import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.RootClockMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,32 +33,26 @@ internal class RootClockController(
     )
 
     private val launcherState = java.util.concurrent.atomic.AtomicReference(LauncherState())
+    private val launcherStateInitialized = java.util.concurrent.atomic.AtomicBoolean(false)
     private val requests = Channel<Unit>(Channel.CONFLATED)
-
-    // A failed root operation is not retried on focus changes or surface
-    // updates. A deliberate mode change permits one new attempt.
     private val blockedMode = java.util.concurrent.atomic.AtomicReference<RootClockMode?>(null)
+    private val internalNoHideReset = java.util.concurrent.atomic.AtomicBoolean(false)
 
     init {
         scope.launch {
             var previousMode: RootClockMode? = null
             preferences.flow.map { it.rootClockMode }.distinctUntilChanged().collect { mode ->
-                // The initial value is restored state, not a user action.
-                // Never request root during install, update, launch or reboot.
                 if (previousMode == null) {
                     previousMode = mode
                     return@collect
                 }
-                if (mode != previousMode) {
-                    blockedMode.set(null)
-                    previousMode = mode
-                    requests.trySend(Unit)
-                }
+                previousMode = mode
+                if (internalNoHideReset.compareAndSet(true, false)) return@collect
+                blockedMode.set(null)
+                requests.trySend(Unit)
             }
         }
 
-        // Root commands are event-driven. Never poll or retry a denied request:
-        // Magisk must not receive a stream of repeated authorization requests.
         scope.launch {
             for (ignored in requests) {
                 val prefs = runCatching { preferences.flow.first() }.getOrNull()
@@ -68,6 +63,23 @@ internal class RootClockController(
 
                 val mode = prefs.rootClockMode
                 if (blockedMode.get() == mode) continue
+
+                val owned = runCatching { preferences.rootClockEntryOwned() }.getOrDefault(false)
+                val needsRoot = mode != RootClockMode.NO_HIDE || owned
+                if (needsRoot && !RootStatusBarClock.hasRoot()) {
+                    blockedMode.set(mode)
+                    if (mode != RootClockMode.NO_HIDE) {
+                        internalNoHideReset.set(true)
+                        val reset = runCatching {
+                            preferences.set(Pref.rootClockMode, RootClockMode.NO_HIDE)
+                        }.isSuccess
+                        if (!reset) internalNoHideReset.set(false)
+                        Log.w(logTag, "Root is unavailable; clock mode was reset to NO_HIDE")
+                    } else {
+                        Log.w(logTag, "Root is unavailable; the clock restore is deferred")
+                    }
+                    continue
+                }
 
                 val state = launcherState.get()
                 val target = shouldHideRootClock(mode, state.active, state.homeSurface)
@@ -91,19 +103,19 @@ internal class RootClockController(
                 }
 
                 val stillCurrent = latestMode == mode && launcherState.get() == state
-                if (!stillCurrent) {
-                    requests.trySend(Unit)
-                    continue
-                }
+                if (!stillCurrent) requests.trySend(Unit)
             }
         }
     }
 
     fun updateLauncherState(active: Boolean, homeSurface: Boolean) {
-        launcherState.set(LauncherState(active, homeSurface))
+        val next = LauncherState(active, homeSurface)
+        val previous = launcherState.getAndSet(next)
+        if (!launcherStateInitialized.getAndSet(true)) return
+        if (previous != next) requests.trySend(Unit)
     }
 
-    // Root access is requested only by an explicit clock-mode change.
-    // Lifecycle and focus callbacks must never invoke su.
+    // The first lifecycle report initializes state without requesting root.
+    // Later surface changes reconcile only an already-selected clock mode.
     fun reapply() = Unit
 }
