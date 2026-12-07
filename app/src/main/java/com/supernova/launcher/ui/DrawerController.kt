@@ -291,8 +291,7 @@ class DrawerController(
                         downX = e.rawX
                         downY = e.rawY
                         pulling = false
-                        closeSwipeAllowed = !onlyWhenContentFits ||
-                            (!rv.canScrollVertically(-1) && !rv.canScrollVertically(1))
+                        closeSwipeAllowed = !onlyWhenContentFits || !rv.canScrollVertically(-1)
                         velocity?.recycle()
                         velocity = android.view.VelocityTracker.obtain()
                         track(e)
