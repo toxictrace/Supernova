@@ -744,7 +744,7 @@ class LauncherActivity :
             googleDiscoverVisible = progress > 0f
             when {
                 googleDiscoverVisible && !wasVisible ->
-                    widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                    widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
                 !googleDiscoverVisible ->
                     widgets.hideDiscoverSearchWidget()
             }
@@ -1107,7 +1107,7 @@ class LauncherActivity :
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
         PerformanceLogger.mark("launcher.onStop")
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget(preserveRequest = true)
         if (::googleDiscover.isInitialized) googleDiscover.onStop()
         super.onStop()
     }
@@ -1130,7 +1130,7 @@ class LauncherActivity :
         // off. One already asked for carries on.
         launchPrelude.cancelPending()
         if (::googleDiscover.isInitialized) googleDiscover.onPause()
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget(preserveRequest = true)
         super.onPause()
     }
 
