@@ -1015,7 +1015,6 @@ class LauncherActivity :
         // showing; its media and calendar listeners are registered with the
         // system and would keep this activity alive for good.
         if (::feed.isInitialized) feed.release()
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         if (::googleDiscover.isInitialized) googleDiscover.onDestroy()
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColorsListener)
         runCatching { unregisterReceiver(screenOffReceiver) }
@@ -1101,7 +1100,6 @@ class LauncherActivity :
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
         PerformanceLogger.mark("launcher.onStop")
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         if (::googleDiscover.isInitialized) googleDiscover.onStop()
         super.onStop()
     }
@@ -1124,7 +1122,6 @@ class LauncherActivity :
         // off. One already asked for carries on.
         launchPrelude.cancelPending()
         if (::googleDiscover.isInitialized) googleDiscover.onPause()
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         super.onPause()
     }
 
