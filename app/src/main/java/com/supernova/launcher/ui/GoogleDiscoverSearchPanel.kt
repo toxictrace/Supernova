@@ -24,6 +24,7 @@ class GoogleDiscoverSearchPanel(
     private var container: FrameLayout? = null
     private var searchBar: SearchBarView? = null
     private var attached = false
+    private var loggedAttachAttempt = false
     private var appliedTopInset = Int.MIN_VALUE
 
     fun update(prefs: LauncherPrefs, progress: Float, topInset: Int) {
@@ -34,6 +35,10 @@ class GoogleDiscoverSearchPanel(
 
         val root = ensureView()
         val bar = searchBar ?: return
+        if (!attached && !loggedAttachAttempt) {
+            loggedAttachAttempt = true
+            Log.i(TAG, "Showing requested: progress=$progress topInset=$topInset")
+        }
         bar.apply(
             SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
             Styles.resolve(activity, prefs).of(SurfaceId.SEARCH_BAR)
@@ -41,7 +46,16 @@ class GoogleDiscoverSearchPanel(
         bar.alpha = progress.coerceIn(0f, 1f)
 
         if (!attached) {
-            val token = activity.window.decorView.windowToken ?: return
+            val token = activity.window.decorView.windowToken
+            if (token == null) {
+                Log.w(TAG, "Cannot attach panel: launcher window token is null")
+                return
+            }
+            Log.i(
+                TAG,
+                "Attaching panel: token=${System.identityHashCode(token)} " +
+                    "rootAttached=${activity.window.decorView.isAttachedToWindow}"
+            )
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 dp(56),
@@ -60,6 +74,7 @@ class GoogleDiscoverSearchPanel(
                 windowManager.addView(root, params)
                 attached = true
                 appliedTopInset = topInset
+                Log.i(TAG, "Panel attached successfully")
             } catch (error: RuntimeException) {
                 Log.w(TAG, "Unable to attach Discover search panel", error)
             }
@@ -78,7 +93,9 @@ class GoogleDiscoverSearchPanel(
             runCatching { windowManager.removeView(root) }
                 .onFailure { Log.w(TAG, "Unable to remove Discover search panel", it) }
         }
+        if (attached) Log.i(TAG, "Panel hidden")
         attached = false
+        loggedAttachAttempt = false
         appliedTopInset = Int.MIN_VALUE
     }
 
