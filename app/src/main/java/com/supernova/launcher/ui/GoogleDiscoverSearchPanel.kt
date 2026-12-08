@@ -6,15 +6,15 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.provider.Settings
 import android.widget.FrameLayout
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
 
 /**
- * Places the launcher-owned search pill above Google's TYPE_APPLICATION_PANEL.
- * TYPE_APPLICATION_SUB_PANEL is attached to the activity window and needs no
- * SYSTEM_ALERT_WINDOW permission.
+ * Places the launcher-owned search pill above Google's overlay window.
+ * This requires the user-granted draw-over-other-apps permission.
  */
 class GoogleDiscoverSearchPanel(
     private val activity: Activity,
@@ -37,6 +37,12 @@ class GoogleDiscoverSearchPanel(
             return
         }
 
+        if (!Settings.canDrawOverlays(activity)) {
+            Log.w(TAG, "Cannot show panel: draw-over-other-apps permission is not granted")
+            hide()
+            return
+        }
+
         val root = ensureView()
         val bar = searchBar ?: return
         if (!attached && !loggedAttachAttempt) {
@@ -50,25 +56,18 @@ class GoogleDiscoverSearchPanel(
         bar.alpha = 1f
 
         if (!attached) {
-            val token = activity.window.decorView.windowToken
-            if (token == null) {
-                Log.w(TAG, "Cannot attach panel: launcher window token is null")
-                return
-            }
             Log.i(
                 TAG,
-                "Attaching panel: token=${System.identityHashCode(token)} " +
-                    "rootAttached=${activity.window.decorView.isAttachedToWindow}"
+                "Attaching application overlay: rootAttached=${activity.window.decorView.isAttachedToWindow}"
             )
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 dp(56),
-                WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
             ).apply {
-                this.token = token
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 y = topInset
                 packageName = activity.packageName
