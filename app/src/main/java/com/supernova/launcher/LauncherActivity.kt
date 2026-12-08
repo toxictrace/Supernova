@@ -740,10 +740,13 @@ class LauncherActivity :
         setupSearch()
         setupFeed()
         googleDiscover = GoogleDiscoverController(this) { progress ->
+            val wasVisible = googleDiscoverVisible
             googleDiscoverVisible = progress > 0f
             when {
-                progress >= 1f -> widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
-                progress <= 0f -> widgets.hideDiscoverSearchWidget()
+                googleDiscoverVisible && !wasVisible ->
+                    widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                !googleDiscoverVisible ->
+                    widgets.hideDiscoverSearchWidget()
             }
             syncRootClockForSurface()
         }
