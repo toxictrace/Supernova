@@ -1109,6 +1109,10 @@ class LauncherActivity :
     override fun onResume() {
         super.onResume()
         PerformanceLogger.mark("launcher.onResume")
+        // Always remove a launcher-owned overlay when the launcher becomes foreground.
+        // This also covers stale or out-of-order Google overlay callbacks.
+        if (::googleDiscoverSearchPanel.isInitialized) googleDiscoverSearchPanel.hide()
+        googleDiscoverVisible = false
         if (::googleDiscover.isInitialized) googleDiscover.onResume()
         // Cleared after onNewIntent, which runs first on the way back in.
         startedSinceResume = false
