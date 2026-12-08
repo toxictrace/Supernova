@@ -2613,10 +2613,17 @@ class LauncherActivity :
         prefs: LauncherPrefs,
         visible: Boolean = googleDiscoverVisible
     ) {
+        val topInset = systemInsets.top + dp(8)
+        val searchEnabled = prefs.googleDiscoverEnabled &&
+            prefs.googleDiscoverSearchEnabled &&
+            Settings.canDrawOverlays(this)
+        googleDiscover.setSearchBarTopInset(
+            if (searchEnabled) topInset + dp(56) else 0
+        )
         googleDiscoverSearchPanel.update(
             prefs = prefs,
             visible = visible,
-            topInset = systemInsets.top + dp(8)
+            topInset = topInset
         )
     }
 
