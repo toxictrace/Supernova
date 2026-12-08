@@ -64,12 +64,12 @@ class GoogleDiscoverController(
 
     private val callback = object : ILauncherOverlayCallback.Stub() {
         override fun overlayScrollChanged(progress: Float) {
-            Log.d(TAG, "Remote overlay progress=$progress")
+            Log.i(TAG, "Remote overlay progress=$progress")
             activity.runOnUiThread { onOverlayProgressChanged(progress) }
         }
 
         override fun overlayStatusChanged(status: Int) {
-            Log.d(TAG, "Google overlay status=$status")
+            Log.i(TAG, "Google overlay status=$status")
         }
     }
 
@@ -215,6 +215,7 @@ class GoogleDiscoverController(
 
     fun onPause() {
         resumed = false
+        Log.i(TAG, "Lifecycle reset progress: onPause")
         finishScroll()
         onOverlayProgressChanged(0f)
         updateActivityState()
@@ -325,7 +326,7 @@ class GoogleDiscoverController(
         val progress = ((event.x - downX) / width.toFloat()).coerceIn(0f, 1f)
         // Mirror the exact drag progress locally. The remote overlay callback
         // may arrive later, but launcher-owned chrome must track the gesture.
-        Log.d(TAG, "Local overlay progress=$progress")
+        Log.i(TAG, "Local overlay progress=$progress")
         onOverlayProgressChanged(progress)
         try {
             current.onScroll(progress)
@@ -515,6 +516,7 @@ class GoogleDiscoverController(
 
     private fun disconnect() {
         reconnectHandler.removeCallbacks(reconnectRunnable)
+        Log.i(TAG, "Reset progress: disconnect")
         finishScroll()
         onOverlayProgressChanged(0f)
         detachWindow()
