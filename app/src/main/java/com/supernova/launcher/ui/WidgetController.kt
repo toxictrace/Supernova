@@ -469,7 +469,12 @@ class WidgetController(
 
     // Reuses the selected host view. AppWidgetHost tracks one view per widget ID.
     fun showSearchBarWidgetOnDiscover(topInsetPx: Int) {
-        val id = viewModel.state.value.prefs.searchBarWidgetId
+        val prefs = viewModel.state.value.prefs
+        if (!prefs.googleDiscoverSearchEnabled) {
+            hideDiscoverSearchWidget()
+            return
+        }
+        val id = prefs.searchBarWidgetId
         if (id == 0) {
             hideDiscoverSearchWidget()
             return
