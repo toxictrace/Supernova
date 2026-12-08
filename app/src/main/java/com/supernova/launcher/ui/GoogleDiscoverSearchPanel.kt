@@ -50,7 +50,12 @@ class GoogleDiscoverSearchPanel(
             Log.i(TAG, "Showing requested: visible=$visible topInset=$topInset")
         }
         bar.apply(
-            SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
+            SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(
+                chips = emptyList(),
+                alpha = 1f,
+                wireframe = false,
+                glass = "OFF"
+            ),
             Styles.resolve(activity, prefs).of(SurfaceId.SEARCH_BAR)
         )
         bar.alpha = 1f
