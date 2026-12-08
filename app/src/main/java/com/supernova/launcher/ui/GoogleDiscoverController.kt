@@ -316,6 +316,9 @@ class GoogleDiscoverController(
             .takeIf { it > 0 }
             ?: activity.resources.displayMetrics.widthPixels.coerceAtLeast(1)
         val progress = ((event.x - downX) / width.toFloat()).coerceIn(0f, 1f)
+        // Mirror the exact drag progress locally. The remote overlay callback
+        // may arrive later, but launcher-owned chrome must track the gesture.
+        onOverlayProgressChanged(progress)
         try {
             current.onScroll(progress)
         } catch (error: RemoteException) {
