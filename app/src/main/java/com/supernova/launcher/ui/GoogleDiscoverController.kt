@@ -64,6 +64,7 @@ class GoogleDiscoverController(
 
     private val callback = object : ILauncherOverlayCallback.Stub() {
         override fun overlayScrollChanged(progress: Float) {
+            Log.d(TAG, "Remote overlay progress=$progress")
             activity.runOnUiThread { onOverlayProgressChanged(progress) }
         }
 
@@ -248,6 +249,11 @@ class GoogleDiscoverController(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 tracking = enabled && eligible && overlay != null && windowAttached
+                Log.d(
+                    TAG,
+                    "Swipe down: enabled=$enabled eligible=$eligible overlay=${overlay != null} " +
+                        "windowAttached=$windowAttached tracking=$tracking"
+                )
                 scrolling = false
                 if (tracking) {
                     downX = event.x
@@ -282,6 +288,7 @@ class GoogleDiscoverController(
                     return try {
                         current.startScroll()
                         scrolling = true
+                        Log.i(TAG, "Discover swipe accepted: dx=$dx dy=$dy")
                         sendScroll(event)
                         TouchResult.TAKE_OVER
                     } catch (error: RemoteException) {
@@ -318,6 +325,7 @@ class GoogleDiscoverController(
         val progress = ((event.x - downX) / width.toFloat()).coerceIn(0f, 1f)
         // Mirror the exact drag progress locally. The remote overlay callback
         // may arrive later, but launcher-owned chrome must track the gesture.
+        Log.d(TAG, "Local overlay progress=$progress")
         onOverlayProgressChanged(progress)
         try {
             current.onScroll(progress)
@@ -471,6 +479,7 @@ class GoogleDiscoverController(
                 current.windowAttached2(bundle, callback)
             }
             windowAttached = true
+            Log.i(TAG, "Launcher window attached to Google overlay: apiVersion=$apiVersion")
         } catch (error: RemoteException) {
             Log.w(TAG, "Unable to attach launcher window to Google overlay", error)
         }
