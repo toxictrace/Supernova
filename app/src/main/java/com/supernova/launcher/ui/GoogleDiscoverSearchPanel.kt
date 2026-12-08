@@ -27,12 +27,12 @@ class GoogleDiscoverSearchPanel(
     private var loggedAttachAttempt = false
     private var appliedTopInset = Int.MIN_VALUE
 
-    fun update(prefs: LauncherPrefs, progress: Float, topInset: Int) {
+    fun update(prefs: LauncherPrefs, visible: Boolean, topInset: Int) {
         Log.i(TAG, "Update requested: enabled=${prefs.googleDiscoverEnabled} " +
-            "searchEnabled=${prefs.googleDiscoverSearchEnabled} progress=$progress attached=$attached")
-        if (!prefs.googleDiscoverEnabled || !prefs.googleDiscoverSearchEnabled || progress <= 0f) {
+            "searchEnabled=${prefs.googleDiscoverSearchEnabled} visible=$visible attached=$attached")
+        if (!prefs.googleDiscoverEnabled || !prefs.googleDiscoverSearchEnabled || !visible) {
             Log.i(TAG, "Hide condition: enabled=${prefs.googleDiscoverEnabled} " +
-                "searchEnabled=${prefs.googleDiscoverSearchEnabled} progress=$progress")
+                "searchEnabled=${prefs.googleDiscoverSearchEnabled} visible=$visible")
             hide()
             return
         }
@@ -47,7 +47,7 @@ class GoogleDiscoverSearchPanel(
             SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
             Styles.resolve(activity, prefs).of(SurfaceId.SEARCH_BAR)
         )
-        bar.alpha = progress.coerceIn(0f, 1f)
+        bar.alpha = 1f
 
         if (!attached) {
             val token = activity.window.decorView.windowToken
