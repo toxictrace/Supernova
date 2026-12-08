@@ -28,7 +28,11 @@ class GoogleDiscoverSearchPanel(
     private var appliedTopInset = Int.MIN_VALUE
 
     fun update(prefs: LauncherPrefs, progress: Float, topInset: Int) {
+        Log.i(TAG, "Update requested: enabled=${prefs.googleDiscoverEnabled} " +
+            "searchEnabled=${prefs.googleDiscoverSearchEnabled} progress=$progress attached=$attached")
         if (!prefs.googleDiscoverEnabled || !prefs.googleDiscoverSearchEnabled || progress <= 0f) {
+            Log.i(TAG, "Hide condition: enabled=${prefs.googleDiscoverEnabled} " +
+                "searchEnabled=${prefs.googleDiscoverSearchEnabled} progress=$progress")
             hide()
             return
         }
@@ -88,6 +92,7 @@ class GoogleDiscoverSearchPanel(
     }
 
     fun hide() {
+        Log.i(TAG, "Hide invoked: attached=$attached")
         val root = container ?: return
         if (attached) {
             runCatching { windowManager.removeView(root) }
