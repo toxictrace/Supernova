@@ -10,7 +10,6 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Bundle
-import android.os.IBinder
 import android.os.SystemClock
 import android.util.SizeF
 import android.view.Gravity
@@ -18,6 +17,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.provider.Settings
+import android.net.Uri
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -218,6 +219,9 @@ class WidgetController(
     private var hostedSearchWidgetView: View? = null
     private var discoverSearchContainer: FrameLayout? = null
     private var discoverSearchWidgetWasInDesktopSlot = false
+    private var discoverSearchRequested = false
+    private var discoverSearchTopInsetPx = 0
+    private var overlayPermissionRequestInFlight = false
 
     // For the crash log when an add fails (WidgetAddTrail): this screen's
     // age, where its pending add came from, and when a setup screen opened.
@@ -259,6 +263,16 @@ class WidgetController(
 
     private val configureWidgetLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         handleConfigureResult(result.resultCode, result.data)
+    }
+
+    private val overlayPermissionLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        overlayPermissionRequestInFlight = false
+        if (!discoverSearchRequested) return@registerForActivityResult
+        if (Settings.canDrawOverlays(activity)) {
+            showSearchBarWidgetOnDiscover(discoverSearchTopInsetPx)
+        } else {
+            discoverSearchRequested = false
+        }
     }
 
     // Also kept in the saved state: a phone short on memory can kill the
@@ -462,10 +476,23 @@ class WidgetController(
     }
 
     // Reuses the selected host view. AppWidgetHost tracks one view per widget ID.
-    fun showSearchBarWidgetOnDiscover(windowToken: IBinder?, topInsetPx: Int) {
+    fun showSearchBarWidgetOnDiscover(topInsetPx: Int) {
+        discoverSearchRequested = true
+        discoverSearchTopInsetPx = topInsetPx.coerceAtLeast(0)
         val id = viewModel.state.value.prefs.searchBarWidgetId
-        if (id == 0 || windowToken == null) {
+        if (id == 0) {
             hideDiscoverSearchWidget()
+            return
+        }
+        if (!Settings.canDrawOverlays(activity)) {
+            if (!overlayPermissionRequestInFlight) {
+                overlayPermissionRequestInFlight = true
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${activity.packageName}")
+                )
+                overlayPermissionLauncher.launch(intent)
+            }
             return
         }
         val info = appWidgetManager.getAppWidgetInfo(id) ?: run {
@@ -480,13 +507,12 @@ class WidgetController(
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             height,
-            WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            token = windowToken
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = topInsetPx.coerceAtLeast(0)
+            y = discoverSearchTopInsetPx
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
         val manager = activity.windowManager
@@ -495,7 +521,7 @@ class WidgetController(
             return
         }
 
-        hideDiscoverSearchWidget()
+        hideDiscoverSearchWidget(preserveRequest = true)
         if (hostedSearchWidgetId != id) {
             binding.desktopSearchWidget.removeAllViews()
             hostedSearchWidgetId = 0
@@ -528,7 +554,7 @@ class WidgetController(
                 )
             )
         }
-        val result = runLogged("attach Discover search widget window") {
+        val result = runLogged("attach Discover search overlay window") {
             manager.addView(container, layoutParams)
         }
         if (result.isSuccess) {
@@ -550,7 +576,8 @@ class WidgetController(
         }
     }
 
-    fun hideDiscoverSearchWidget() {
+    fun hideDiscoverSearchWidget(preserveRequest: Boolean = false) {
+        if (!preserveRequest) discoverSearchRequested = false
         val container = discoverSearchContainer ?: return
         val widgetView = hostedSearchWidgetView
         runCatching { activity.windowManager.removeViewImmediate(container) }
