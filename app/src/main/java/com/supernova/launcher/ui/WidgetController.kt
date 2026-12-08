@@ -12,12 +12,12 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.SizeF
+import android.net.Uri
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.net.Uri
-import android.provider.Settings
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -498,7 +498,8 @@ class WidgetController(
             WindowManager.LayoutParams.MATCH_PARENT,
             height,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
