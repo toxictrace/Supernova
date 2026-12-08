@@ -742,9 +742,9 @@ class LauncherActivity :
         setupSearch()
         setupFeed()
         googleDiscoverSearchPanel = GoogleDiscoverSearchPanel(this, ::openGoogleSearch)
-        googleDiscover = GoogleDiscoverController(this) { progress ->
-            googleDiscoverVisible = progress > 0f
-            updateGoogleDiscoverSearchBar(viewModel.state.value.prefs, progress)
+        googleDiscover = GoogleDiscoverController(this) { visible ->
+            googleDiscoverVisible = visible
+            updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
             syncRootClockForSurface()
         }
         binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -2607,11 +2607,11 @@ class LauncherActivity :
     // applyDockChrome, which already owns every margin on those views.
     private fun updateGoogleDiscoverSearchBar(
         prefs: LauncherPrefs,
-        progress: Float = if (googleDiscoverVisible) 1f else 0f
+        visible: Boolean = googleDiscoverVisible
     ) {
         googleDiscoverSearchPanel.update(
             prefs = prefs,
-            progress = progress,
+            visible = visible,
             topInset = systemInsets.top + dp(8)
         )
     }
