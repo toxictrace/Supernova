@@ -754,7 +754,7 @@ class LauncherActivity :
             override fun onViewAttachedToWindow(view: View) {
                 googleDiscover.onAttachedToWindow()
                 if (googleDiscoverVisible) {
-                    widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                    widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
                 }
             }
             override fun onViewDetachedFromWindow(view: View) {
@@ -1130,7 +1130,7 @@ class LauncherActivity :
         // off. One already asked for carries on.
         launchPrelude.cancelPending()
         if (::googleDiscover.isInitialized) googleDiscover.onPause()
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget(preserveRequest = true)
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         super.onPause()
     }
 
@@ -2110,7 +2110,7 @@ class LauncherActivity :
                     if (!state.prefs.googleDiscoverEnabled) {
                         widgets.hideDiscoverSearchWidget()
                     } else if (googleDiscoverVisible) {
-                        widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                        widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
                     }
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
@@ -2628,7 +2628,7 @@ class LauncherActivity :
         // applyDockChrome's guard key carries systemInsets, so this re-applies.
         applyDockChrome(viewModel.state.value.prefs)
         if (googleDiscoverVisible && ::widgets.isInitialized) {
-            widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+            widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
         }
     }
 
