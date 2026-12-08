@@ -7,14 +7,17 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.IBinder
 import android.os.SystemClock
 import android.util.SizeF
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -212,6 +215,9 @@ class WidgetController(
     private var pressStartY = 0f
     private val touchSlop = android.view.ViewConfiguration.get(activity).scaledTouchSlop
     private var hostedSearchWidgetId: Int = 0
+    private var hostedSearchWidgetView: View? = null
+    private var discoverSearchContainer: FrameLayout? = null
+    private var discoverSearchWidgetWasInDesktopSlot = false
 
     // For the crash log when an add fails (WidgetAddTrail): this screen's
     // age, where its pending add came from, and when a setup screen opened.
@@ -394,17 +400,39 @@ class WidgetController(
         val slot = binding.desktopSearchWidget
         val id = prefs.searchBarWidgetId
         if (id == 0) {
+            hideDiscoverSearchWidget()
             if (slot.childCount > 0) slot.removeAllViews()
             hostedSearchWidgetId = 0
+            hostedSearchWidgetView = null
             return null
         }
-        if (hostedSearchWidgetId == id && slot.childCount > 0) return slot.getChildAt(0)
+        if (hostedSearchWidgetId != id) {
+            hideDiscoverSearchWidget()
+            if (slot.childCount > 0) slot.removeAllViews()
+            hostedSearchWidgetId = 0
+            hostedSearchWidgetView = null
+        }
+        hostedSearchWidgetView?.takeIf { hostedSearchWidgetId == id }?.let { existing ->
+            existing.setOnLongClickListener { host.onSearchBarWidgetLongPress(slot); true }
+            if (existing.parent == null) {
+                slot.addView(
+                    existing,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+            return existing
+        }
         val info = appWidgetManager.getAppWidgetInfo(id)
         if (info == null) {
             // The provider went away with an uninstall; fall back rather than
             // leaving an empty slot.
+            hideDiscoverSearchWidget()
             slot.removeAllViews()
             hostedSearchWidgetId = 0
+            hostedSearchWidgetView = null
             viewModel.setSearchBarWidget(0, "", expectedId = id)
             Toast.makeText(activity, R.string.search_bar_widget_gone, Toast.LENGTH_SHORT).show()
             return null
@@ -417,9 +445,12 @@ class WidgetController(
         }.getOrNull()
         if (view == null) {
             hostedSearchWidgetId = 0
+            hostedSearchWidgetView = null
             return null
         }
         view.setOnLongClickListener { host.onSearchBarWidgetLongPress(slot); true }
+        hostedSearchWidgetId = id
+        hostedSearchWidgetView = view
         slot.addView(
             view,
             FrameLayout.LayoutParams(
@@ -427,8 +458,117 @@ class WidgetController(
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
-        hostedSearchWidgetId = id
         return view
+    }
+
+    // Reuses the selected host view. AppWidgetHost tracks one view per widget ID.
+    fun showSearchBarWidgetOnDiscover(windowToken: IBinder?, topInsetPx: Int) {
+        val id = viewModel.state.value.prefs.searchBarWidgetId
+        if (id == 0 || windowToken == null) {
+            hideDiscoverSearchWidget()
+            return
+        }
+        val info = appWidgetManager.getAppWidgetInfo(id) ?: run {
+            hideDiscoverSearchWidget()
+            return
+        }
+        if (info.provider?.packageName != "com.google.android.googlequicksearchbox") {
+            hideDiscoverSearchWidget()
+            return
+        }
+        val height = activity.dp(info.minHeight.coerceAtLeast(44))
+        val layoutParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            token = windowToken
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = topInsetPx.coerceAtLeast(0)
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        val manager = activity.windowManager
+        discoverSearchContainer?.takeIf { hostedSearchWidgetId == id }?.let { existing ->
+            runCatching { manager.updateViewLayout(existing, layoutParams) }
+            return
+        }
+
+        hideDiscoverSearchWidget()
+        if (hostedSearchWidgetId != id) {
+            binding.desktopSearchWidget.removeAllViews()
+            hostedSearchWidgetId = 0
+            hostedSearchWidgetView = null
+        }
+        val widgetView = hostedSearchWidgetView ?: runLogged("create Discover search widget view") {
+            appWidgetHost.createView(activity.applicationContext, id, info)
+        }.getOrNull() ?: return
+        hostedSearchWidgetId = id
+        hostedSearchWidgetView = widgetView
+        widgetView.setOnLongClickListener {
+            host.onSearchBarWidgetLongPress(binding.desktopSearchWidget)
+            true
+        }
+
+        val parent = widgetView.parent as? ViewGroup
+        if (parent != null && parent !== binding.desktopSearchWidget) return
+        discoverSearchWidgetWasInDesktopSlot = parent === binding.desktopSearchWidget
+        parent?.removeView(widgetView)
+
+        val container = FrameLayout(activity).apply {
+            setPadding(activity.dp(16), 0, activity.dp(16), 0)
+            clipChildren = false
+            clipToPadding = false
+            addView(
+                widgetView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val result = runLogged("attach Discover search widget window") {
+            manager.addView(container, layoutParams)
+        }
+        if (result.isSuccess) {
+            discoverSearchContainer = container
+        } else {
+            container.removeView(widgetView)
+            if ((discoverSearchWidgetWasInDesktopSlot ||
+                    binding.desktopSearchWidget.visibility == View.VISIBLE) &&
+                binding.desktopSearchWidget.childCount == 0) {
+                binding.desktopSearchWidget.addView(
+                    widgetView,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+            discoverSearchWidgetWasInDesktopSlot = false
+        }
+    }
+
+    fun hideDiscoverSearchWidget() {
+        val container = discoverSearchContainer ?: return
+        val widgetView = hostedSearchWidgetView
+        runCatching { activity.windowManager.removeViewImmediate(container) }
+        widgetView?.let(container::removeView)
+        val restoreToDesktop = (discoverSearchWidgetWasInDesktopSlot ||
+            binding.desktopSearchWidget.visibility == View.VISIBLE) &&
+            hostedSearchWidgetId == viewModel.state.value.prefs.searchBarWidgetId
+        if (restoreToDesktop && widgetView != null && binding.desktopSearchWidget.childCount == 0) {
+            binding.desktopSearchWidget.addView(
+                widgetView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        discoverSearchContainer = null
+        discoverSearchWidgetWasInDesktopSlot = false
     }
 
     // Only widgets that declare themselves search boxes are listed;

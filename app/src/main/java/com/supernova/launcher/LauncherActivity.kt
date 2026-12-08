@@ -741,11 +741,23 @@ class LauncherActivity :
         setupFeed()
         googleDiscover = GoogleDiscoverController(this) { progress ->
             googleDiscoverVisible = progress > 0f
+            when {
+                progress >= 1f -> widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                progress <= 0f -> widgets.hideDiscoverSearchWidget()
+            }
             syncRootClockForSurface()
         }
         binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = googleDiscover.onAttachedToWindow()
-            override fun onViewDetachedFromWindow(view: View) = googleDiscover.onDetachedFromWindow()
+            override fun onViewAttachedToWindow(view: View) {
+                googleDiscover.onAttachedToWindow()
+                if (googleDiscoverVisible) {
+                    widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                }
+            }
+            override fun onViewDetachedFromWindow(view: View) {
+                widgets.hideDiscoverSearchWidget()
+                googleDiscover.onDetachedFromWindow()
+            }
         })
         googleDiscover.setEnabled(viewModel.state.value.prefs.googleDiscoverEnabled)
         setupDock()
@@ -1006,6 +1018,7 @@ class LauncherActivity :
         // showing; its media and calendar listeners are registered with the
         // system and would keep this activity alive for good.
         if (::feed.isInitialized) feed.release()
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         if (::googleDiscover.isInitialized) googleDiscover.onDestroy()
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColorsListener)
         runCatching { unregisterReceiver(screenOffReceiver) }
@@ -1091,6 +1104,7 @@ class LauncherActivity :
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
         PerformanceLogger.mark("launcher.onStop")
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         if (::googleDiscover.isInitialized) googleDiscover.onStop()
         super.onStop()
     }
@@ -1113,6 +1127,7 @@ class LauncherActivity :
         // off. One already asked for carries on.
         launchPrelude.cancelPending()
         if (::googleDiscover.isInitialized) googleDiscover.onPause()
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         super.onPause()
     }
 
@@ -2089,6 +2104,11 @@ class LauncherActivity :
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
                     googleDiscover.setEnabled(state.prefs.googleDiscoverEnabled)
+                    if (!state.prefs.googleDiscoverEnabled) {
+                        widgets.hideDiscoverSearchWidget()
+                    } else if (googleDiscoverVisible) {
+                        widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+                    }
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
                     // icons: doing that before the catalog is configured and
@@ -2604,6 +2624,9 @@ class LauncherActivity :
         }
         // applyDockChrome's guard key carries systemInsets, so this re-applies.
         applyDockChrome(viewModel.state.value.prefs)
+        if (googleDiscoverVisible && ::widgets.isInitialized) {
+            widgets.showSearchBarWidgetOnDiscover(binding.root.windowToken, systemInsets.top)
+        }
     }
 
     private fun applyDockChrome(prefs: LauncherPrefs) {

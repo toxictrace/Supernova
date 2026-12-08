@@ -122,6 +122,7 @@ class GoogleDiscoverController(
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
                 finishScroll()
+                onOverlayProgressChanged(0f)
                 overlay = null
                 windowAttached = false
                 Log.w(TAG, "Google overlay disconnected through bridge")
@@ -151,6 +152,7 @@ class GoogleDiscoverController(
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
                 finishScroll()
+                onOverlayProgressChanged(0f)
                 bridge = null
                 overlay = null
                 windowAttached = false
@@ -415,6 +417,7 @@ class GoogleDiscoverController(
     private fun fallbackToBridge(reason: String, name: ComponentName) {
         Log.w(TAG, "Direct Google overlay failed: $reason; component=${name.flattenToShortString()}")
         finishScroll()
+        onOverlayProgressChanged(0f)
         overlay = null
         windowAttached = false
         releaseDirectConnection()
@@ -501,6 +504,7 @@ class GoogleDiscoverController(
     private fun disconnect() {
         reconnectHandler.removeCallbacks(reconnectRunnable)
         finishScroll()
+        onOverlayProgressChanged(0f)
         detachWindow()
         releaseDirectConnection()
         if (bridgeBound) {
