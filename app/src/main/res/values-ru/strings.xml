@@ -972,6 +972,8 @@
     <string name="settings_section_feed">Лента</string>
     <string name="google_discover_enabled">Google Discover</string>
     <string name="google_discover_enabled_subtitle">Открывать Google Discover свайпом вправо</string>
+    <string name="google_discover_search_enabled">Строка поиска в Google Discover</string>
+    <string name="google_discover_search_enabled_subtitle">Требуется разрешение на показ поверх других приложений. Включите его в настройках Android.</string>
     <string name="feed_enabled">Показывать перед первой страницей</string>
     <string name="feed_enabled_subtitle">Показывать ленту как дополнительную страницу главного экрана перед первой страницей</string>
     <string name="feed_card_colors">Цвета карточек</string>
