@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- Required only when the user enables the Google search widget above Discover. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- The Activities picker (widget sheet > Supernova > Activities) lists
          every installed package, as a launcher's does: the activity people
          pick is often in one with no drawer icon (a system settings screen),
