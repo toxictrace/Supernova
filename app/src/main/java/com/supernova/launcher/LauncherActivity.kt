@@ -1107,7 +1107,7 @@ class LauncherActivity :
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
         PerformanceLogger.mark("launcher.onStop")
-        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget(preserveRequest = true)
+        if (::widgets.isInitialized) widgets.hideDiscoverSearchWidget()
         if (::googleDiscover.isInitialized) googleDiscover.onStop()
         super.onStop()
     }
