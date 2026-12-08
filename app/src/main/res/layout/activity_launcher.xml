@@ -612,6 +612,18 @@
          Transparent status bar / navigation bar settings paint these bands
          instead. Above every overlay, as the system's own bars were; their
          heights follow the insets (applyWindowInsets). -->
+    <!-- Native launcher search pill shown over Google Discover. It belongs
+         to this window, so it leaves with the Discover surface automatically. -->
+    <com.supernova.launcher.ui.SearchBarView
+        android:id="@+id/discoverSearchBar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_gravity="top"
+        android:layout_marginHorizontal="@dimen/space_md"
+        android:layout_marginTop="@dimen/space_sm"
+        android:elevation="44dp"
+        android:visibility="gone" />
+
     <View
         android:id="@+id/statusBarBand"
         android:layout_width="match_parent"

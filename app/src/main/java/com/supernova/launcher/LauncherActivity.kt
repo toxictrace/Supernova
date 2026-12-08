@@ -739,30 +739,24 @@ class LauncherActivity :
         setupDrawer()
         setupSearch()
         setupFeed()
+        binding.discoverSearchBar.onTap = { openGoogleSearch() }
         googleDiscover = GoogleDiscoverController(this) { progress ->
-            val wasVisible = googleDiscoverVisible
             googleDiscoverVisible = progress > 0f
-            when {
-                googleDiscoverVisible && !wasVisible ->
-                    widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
-                !googleDiscoverVisible ->
-                    widgets.hideDiscoverSearchWidget()
-            }
+            updateGoogleDiscoverSearchBar(viewModel.state.value.prefs, progress)
             syncRootClockForSurface()
         }
         binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
                 googleDiscover.onAttachedToWindow()
-                if (googleDiscoverVisible) {
-                    widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
-                }
+                updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
             }
             override fun onViewDetachedFromWindow(view: View) {
-                widgets.hideDiscoverSearchWidget()
+                binding.discoverSearchBar.visibility = View.GONE
                 googleDiscover.onDetachedFromWindow()
             }
         })
         googleDiscover.setEnabled(viewModel.state.value.prefs.googleDiscoverEnabled)
+        updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
         setupDock()
         drag = LiveDragController(binding, viewModel, host = this, drops = workspaceDrops)
         setupEditMode()
@@ -2107,11 +2101,7 @@ class LauncherActivity :
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
                     googleDiscover.setEnabled(state.prefs.googleDiscoverEnabled)
-                    if (!state.prefs.googleDiscoverEnabled) {
-                        widgets.hideDiscoverSearchWidget()
-                    } else if (googleDiscoverVisible) {
-                        widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
-                    }
+                    updateGoogleDiscoverSearchBar(state.prefs)
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
                     // icons: doing that before the catalog is configured and
@@ -2616,20 +2606,54 @@ class LauncherActivity :
     // Fans the current insets out to the chrome that is always present. The
     // dock, workspace, indicator and desktop bar take theirs inside
     // applyDockChrome, which already owns every margin on those views.
+    private fun updateGoogleDiscoverSearchBar(
+        prefs: LauncherPrefs,
+        progress: Float = if (googleDiscoverVisible) 1f else 0f
+    ) {
+        val bar = binding.discoverSearchBar
+        val visible = prefs.googleDiscoverEnabled &&
+            prefs.googleDiscoverSearchEnabled &&
+            googleDiscoverVisible
+        bar.visibility = if (visible) View.VISIBLE else View.GONE
+        bar.alpha = if (visible) progress.coerceIn(0f, 1f) else 0f
+        if (visible) {
+            bar.apply(
+                SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
+                com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
+                    .of(com.supernova.launcher.ui.theme.SurfaceId.SEARCH_BAR)
+            )
+        }
+    }
+
+    private fun openGoogleSearch() {
+        val googleSearch = Intent(Intent.ACTION_WEB_SEARCH)
+            .setPackage("com.google.android.googlequicksearchbox")
+        runLogged("open Google Search from Discover") {
+            startActivity(googleSearch)
+        }.onFailure {
+            runLogged("open system web search") {
+                startActivity(Intent(Intent.ACTION_WEB_SEARCH))
+            }.onFailure {
+                Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun applyWindowInsets() {
         binding.scrimTop.updateLayoutParams { height = dp(96) + systemInsets.top }
         binding.scrimBottom.updateLayoutParams { height = dp(96) + systemInsets.bottom }
         binding.statusBarBand.updateLayoutParams { height = systemInsets.top }
         binding.navBarBand.updateLayoutParams { height = systemInsets.bottom }
+        binding.discoverSearchBar.updateLayoutParams<androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams> {
+            topMargin = systemInsets.top + dp(8)
+        }
         if (::drawer.isInitialized) drawer.setSystemInsets(systemInsets)
         binding.dropTargetBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = systemInsets.top + dp(16)
         }
         // applyDockChrome's guard key carries systemInsets, so this re-applies.
         applyDockChrome(viewModel.state.value.prefs)
-        if (googleDiscoverVisible && ::widgets.isInitialized) {
-            widgets.showSearchBarWidgetOnDiscover(systemInsets.top)
-        }
+        updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
     }
 
     private fun applyDockChrome(prefs: LauncherPrefs) {

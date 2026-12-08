@@ -7,18 +7,14 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.SizeF
-import android.net.Uri
-import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -217,9 +213,6 @@ class WidgetController(
     private val touchSlop = android.view.ViewConfiguration.get(activity).scaledTouchSlop
     private var hostedSearchWidgetId: Int = 0
     private var hostedSearchWidgetView: View? = null
-    private var discoverSearchContainer: FrameLayout? = null
-    private var discoverSearchWidgetWasInDesktopSlot = false
-    private var overlayPermissionRequestInFlight = false
 
     // For the crash log when an add fails (WidgetAddTrail): this screen's
     // age, where its pending add came from, and when a setup screen opened.
@@ -261,10 +254,6 @@ class WidgetController(
 
     private val configureWidgetLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         handleConfigureResult(result.resultCode, result.data)
-    }
-
-    private val overlayPermissionLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        overlayPermissionRequestInFlight = false
     }
 
     // Also kept in the saved state: a phone short on memory can kill the
@@ -406,14 +395,12 @@ class WidgetController(
         val slot = binding.desktopSearchWidget
         val id = prefs.searchBarWidgetId
         if (id == 0) {
-            hideDiscoverSearchWidget()
             if (slot.childCount > 0) slot.removeAllViews()
             hostedSearchWidgetId = 0
             hostedSearchWidgetView = null
             return null
         }
         if (hostedSearchWidgetId != id) {
-            hideDiscoverSearchWidget()
             if (slot.childCount > 0) slot.removeAllViews()
             hostedSearchWidgetId = 0
             hostedSearchWidgetView = null
@@ -435,7 +422,6 @@ class WidgetController(
         if (info == null) {
             // The provider went away with an uninstall; fall back rather than
             // leaving an empty slot.
-            hideDiscoverSearchWidget()
             slot.removeAllViews()
             hostedSearchWidgetId = 0
             hostedSearchWidgetView = null
@@ -465,132 +451,6 @@ class WidgetController(
             )
         )
         return view
-    }
-
-    // Reuses the selected host view. AppWidgetHost tracks one view per widget ID.
-    fun showSearchBarWidgetOnDiscover(topInsetPx: Int) {
-        val prefs = viewModel.state.value.prefs
-        if (!prefs.googleDiscoverSearchEnabled) {
-            hideDiscoverSearchWidget()
-            return
-        }
-        val id = prefs.searchBarWidgetId
-        if (id == 0) {
-            hideDiscoverSearchWidget()
-            return
-        }
-        if (!Settings.canDrawOverlays(activity)) {
-            if (!overlayPermissionRequestInFlight) {
-                overlayPermissionRequestInFlight = true
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:${activity.packageName}")
-                )
-                overlayPermissionLauncher.launch(intent)
-            }
-            return
-        }
-        val info = appWidgetManager.getAppWidgetInfo(id) ?: run {
-            hideDiscoverSearchWidget()
-            return
-        }
-        if (info.provider?.packageName != "com.google.android.googlequicksearchbox") {
-            hideDiscoverSearchWidget()
-            return
-        }
-        val height = activity.dp(info.minHeight.coerceAtLeast(44))
-        val layoutParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            height,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = topInsetPx.coerceAtLeast(0)
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        }
-        val manager = activity.windowManager
-        discoverSearchContainer?.takeIf { hostedSearchWidgetId == id }?.let { existing ->
-            runCatching { manager.updateViewLayout(existing, layoutParams) }
-            return
-        }
-
-        hideDiscoverSearchWidget()
-        if (hostedSearchWidgetId != id) {
-            binding.desktopSearchWidget.removeAllViews()
-            hostedSearchWidgetId = 0
-            hostedSearchWidgetView = null
-        }
-        val widgetView = hostedSearchWidgetView ?: runLogged("create Discover search widget view") {
-            appWidgetHost.createView(activity.applicationContext, id, info)
-        }.getOrNull() ?: return
-        hostedSearchWidgetId = id
-        hostedSearchWidgetView = widgetView
-        widgetView.setOnLongClickListener {
-            host.onSearchBarWidgetLongPress(binding.desktopSearchWidget)
-            true
-        }
-
-        val parent = widgetView.parent as? ViewGroup
-        if (parent != null && parent !== binding.desktopSearchWidget) return
-        discoverSearchWidgetWasInDesktopSlot = parent === binding.desktopSearchWidget
-        parent?.removeView(widgetView)
-
-        val container = FrameLayout(activity).apply {
-            setPadding(activity.dp(16), 0, activity.dp(16), 0)
-            clipChildren = false
-            clipToPadding = false
-            addView(
-                widgetView,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
-        val result = runLogged("attach Discover search overlay window") {
-            manager.addView(container, layoutParams)
-        }
-        if (result.isSuccess) {
-            discoverSearchContainer = container
-        } else {
-            container.removeView(widgetView)
-            if ((discoverSearchWidgetWasInDesktopSlot ||
-                    binding.desktopSearchWidget.visibility == View.VISIBLE) &&
-                binding.desktopSearchWidget.childCount == 0) {
-                binding.desktopSearchWidget.addView(
-                    widgetView,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-            }
-            discoverSearchWidgetWasInDesktopSlot = false
-        }
-    }
-
-    fun hideDiscoverSearchWidget() {
-        val container = discoverSearchContainer ?: return
-        val widgetView = hostedSearchWidgetView
-        runCatching { activity.windowManager.removeViewImmediate(container) }
-        widgetView?.let(container::removeView)
-        val restoreToDesktop = (discoverSearchWidgetWasInDesktopSlot ||
-            binding.desktopSearchWidget.visibility == View.VISIBLE) &&
-            hostedSearchWidgetId == viewModel.state.value.prefs.searchBarWidgetId
-        if (restoreToDesktop && widgetView != null && binding.desktopSearchWidget.childCount == 0) {
-            binding.desktopSearchWidget.addView(
-                widgetView,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
-        discoverSearchContainer = null
-        discoverSearchWidgetWasInDesktopSlot = false
     }
 
     // Only widgets that declare themselves search boxes are listed;
