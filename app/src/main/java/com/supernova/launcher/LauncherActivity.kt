@@ -128,6 +128,7 @@ import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.DrawerController
 import com.supernova.launcher.ui.FeedController
 import com.supernova.launcher.ui.GoogleDiscoverController
+import com.supernova.launcher.ui.GoogleDiscoverSearchPanel
 import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarPlacement
@@ -176,6 +177,7 @@ class LauncherActivity :
     }
     private lateinit var feed: FeedController
     private lateinit var googleDiscover: GoogleDiscoverController
+    private lateinit var googleDiscoverSearchPanel: GoogleDiscoverSearchPanel
     // Swipe-up drawer pull (a finger-tracking open): armed on a down
     // that may become a swipe-up, active once it does. See trackDrawerPull.
     private var drawerPullArmed = false
@@ -739,7 +741,7 @@ class LauncherActivity :
         setupDrawer()
         setupSearch()
         setupFeed()
-        binding.discoverSearchBar.onTap = { openGoogleSearch() }
+        googleDiscoverSearchPanel = GoogleDiscoverSearchPanel(this, ::openGoogleSearch)
         googleDiscover = GoogleDiscoverController(this) { progress ->
             googleDiscoverVisible = progress > 0f
             updateGoogleDiscoverSearchBar(viewModel.state.value.prefs, progress)
@@ -751,7 +753,7 @@ class LauncherActivity :
                 updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
             }
             override fun onViewDetachedFromWindow(view: View) {
-                binding.discoverSearchBar.visibility = View.GONE
+                googleDiscoverSearchPanel.hide()
                 googleDiscover.onDetachedFromWindow()
             }
         })
@@ -2607,19 +2609,11 @@ class LauncherActivity :
         prefs: LauncherPrefs,
         progress: Float = if (googleDiscoverVisible) 1f else 0f
     ) {
-        val bar = binding.discoverSearchBar
-        val visible = prefs.googleDiscoverEnabled &&
-            prefs.googleDiscoverSearchEnabled &&
-            googleDiscoverVisible
-        bar.visibility = if (visible) View.VISIBLE else View.GONE
-        bar.alpha = if (visible) progress.coerceIn(0f, 1f) else 0f
-        if (visible) {
-            bar.apply(
-                SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
-                com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                    .of(com.supernova.launcher.ui.theme.SurfaceId.SEARCH_BAR)
-            )
-        }
+        googleDiscoverSearchPanel.update(
+            prefs = prefs,
+            progress = progress,
+            topInset = systemInsets.top + dp(8)
+        )
     }
 
     private fun openGoogleSearch() {
@@ -2641,9 +2635,6 @@ class LauncherActivity :
         binding.scrimBottom.updateLayoutParams { height = dp(96) + systemInsets.bottom }
         binding.statusBarBand.updateLayoutParams { height = systemInsets.top }
         binding.navBarBand.updateLayoutParams { height = systemInsets.bottom }
-        binding.discoverSearchBar.updateLayoutParams<androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams> {
-            topMargin = systemInsets.top + dp(8)
-        }
         if (::drawer.isInitialized) drawer.setSystemInsets(systemInsets)
         binding.dropTargetBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = systemInsets.top + dp(16)
