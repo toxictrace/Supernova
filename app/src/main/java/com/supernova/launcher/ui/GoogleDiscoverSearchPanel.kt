@@ -1,0 +1,118 @@
+package com.supernova.launcher.ui
+
+import android.app.Activity
+import android.graphics.PixelFormat
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.ui.theme.Styles
+import com.supernova.launcher.ui.theme.SurfaceId
+
+/**
+ * Places the launcher-owned search pill above Google's TYPE_APPLICATION_PANEL.
+ * TYPE_APPLICATION_SUB_PANEL is attached to the activity window and needs no
+ * SYSTEM_ALERT_WINDOW permission.
+ */
+class GoogleDiscoverSearchPanel(
+    private val activity: Activity,
+    private val onTap: () -> Unit
+) {
+    private val windowManager = activity.getSystemService(WindowManager::class.java)
+    private var container: FrameLayout? = null
+    private var searchBar: SearchBarView? = null
+    private var attached = false
+    private var appliedTopInset = Int.MIN_VALUE
+
+    fun update(prefs: LauncherPrefs, progress: Float, topInset: Int) {
+        if (!prefs.googleDiscoverEnabled || !prefs.googleDiscoverSearchEnabled || progress <= 0f) {
+            hide()
+            return
+        }
+
+        val root = ensureView()
+        val bar = searchBar ?: return
+        bar.apply(
+            SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
+            Styles.resolve(activity, prefs).of(SurfaceId.SEARCH_BAR)
+        )
+        bar.alpha = progress.coerceIn(0f, 1f)
+
+        if (!attached) {
+            val token = activity.window.decorView.windowToken ?: return
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                dp(56),
+                WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                this.token = token
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = topInset
+                packageName = activity.packageName
+                setTitle("SupernovaDiscoverSearch")
+            }
+            try {
+                windowManager.addView(root, params)
+                attached = true
+                appliedTopInset = topInset
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Unable to attach Discover search panel", error)
+            }
+        } else if (appliedTopInset != topInset) {
+            val params = root.layoutParams as? WindowManager.LayoutParams ?: return
+            params.y = topInset
+            runCatching { windowManager.updateViewLayout(root, params) }
+                .onFailure { Log.w(TAG, "Unable to update Discover search panel position", it) }
+            appliedTopInset = topInset
+        }
+    }
+
+    fun hide() {
+        val root = container ?: return
+        if (attached) {
+            runCatching { windowManager.removeView(root) }
+                .onFailure { Log.w(TAG, "Unable to remove Discover search panel", it) }
+        }
+        attached = false
+        appliedTopInset = Int.MIN_VALUE
+    }
+
+    private fun ensureView(): FrameLayout {
+        container?.let { return it }
+        val margin = dp(16)
+        val bar = SearchBarView(activity).apply {
+            onTap = this@GoogleDiscoverSearchPanel.onTap
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        val frame = FrameLayout(activity).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(
+                bar,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    dp(48),
+                    Gravity.CENTER
+                ).apply {
+                    leftMargin = margin
+                    rightMargin = margin
+                }
+            )
+        }
+        searchBar = bar
+        container = frame
+        return frame
+    }
+
+    private fun dp(value: Int): Int =
+        (value * activity.resources.displayMetrics.density + 0.5f).toInt()
+
+    private companion object {
+        const val TAG = "DiscoverSearchPanel"
+    }
+}
