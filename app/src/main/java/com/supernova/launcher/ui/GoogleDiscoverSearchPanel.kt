@@ -41,7 +41,7 @@ class GoogleDiscoverSearchPanel(
         val bar = searchBar ?: return
         if (!attached && !loggedAttachAttempt) {
             loggedAttachAttempt = true
-            Log.i(TAG, "Showing requested: progress=$progress topInset=$topInset")
+            Log.i(TAG, "Showing requested: visible=$visible topInset=$topInset")
         }
         bar.apply(
             SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = emptyList()),
