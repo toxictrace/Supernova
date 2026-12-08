@@ -298,6 +298,7 @@ object SettingsCatalogue {
     private val noAnimations: (LauncherPrefs) -> Boolean = { it.disableAnimations }
     private val dockOff: (LauncherPrefs) -> Boolean = { !it.dockEnabled }
     private val feedOff: (LauncherPrefs) -> Boolean = { !it.feedEnabled }
+    private val googleDiscoverOff: (LauncherPrefs) -> Boolean = { !it.googleDiscoverEnabled }
     private val badgesOff: (LauncherPrefs) -> Boolean = { !it.badges }
     // Home's Infinite scroll, on its own page, stands in for swipe left and right.
     private val infiniteScrollHidden: (LauncherPrefs) -> SettingItem.HiddenBy? = {
@@ -1370,6 +1371,14 @@ object SettingsCatalogue {
                         get = { it.googleDiscoverEnabled },
                         set = { viewModel.set(Pref.googleDiscoverEnabled, it) }
                     )
+                )
+                add(
+                    SettingItem.Toggle(
+                        R.string.google_discover_search_enabled,
+                        subtitle = R.string.google_discover_search_enabled_subtitle,
+                        get = { it.googleDiscoverSearchEnabled },
+                        set = { viewModel.set(Pref.googleDiscoverSearchEnabled, it) }
+                    ).waitsOn(R.string.google_discover_enabled, googleDiscoverOff)
                 )
                 add(
                     SettingItem.Toggle(
