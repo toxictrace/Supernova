@@ -30,7 +30,7 @@ import kotlin.math.abs
  */
 class GoogleDiscoverController(
     private val activity: Activity,
-    private val onOverlayProgressChanged: (Float) -> Unit = {}
+    private val onOverlayVisibilityChanged: (Boolean) -> Unit = {}
 ) {
 
     enum class TouchResult { PASS, TAKE_OVER, CONSUMED }
@@ -59,13 +59,23 @@ class GoogleDiscoverController(
     private val touchSlop = ViewConfiguration.get(activity).scaledTouchSlop
     private var tracking = false
     private var scrolling = false
+    private var discoverVisible = false
+    private var remoteOverlayWasOpen = false
     private var downX = 0f
     private var downY = 0f
 
     private val callback = object : ILauncherOverlayCallback.Stub() {
         override fun overlayScrollChanged(progress: Float) {
             Log.i(TAG, "Remote overlay progress=$progress")
-            activity.runOnUiThread { onOverlayProgressChanged(progress) }
+            activity.runOnUiThread {
+                if (progress > 0f) {
+                    remoteOverlayWasOpen = true
+                    setDiscoverVisible(true, "remote overlay progress")
+                } else if (remoteOverlayWasOpen && !scrolling) {
+                    remoteOverlayWasOpen = false
+                    setDiscoverVisible(false, "remote overlay closed")
+                }
+            }
         }
 
         override fun overlayStatusChanged(status: Int) {
@@ -123,7 +133,7 @@ class GoogleDiscoverController(
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
                 finishScroll()
-                onOverlayProgressChanged(0f)
+                setDiscoverVisible(false, "overlay disconnected")
                 overlay = null
                 windowAttached = false
                 Log.w(TAG, "Google overlay disconnected through bridge")
@@ -153,7 +163,7 @@ class GoogleDiscoverController(
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
                 finishScroll()
-                onOverlayProgressChanged(0f)
+                setDiscoverVisible(false, "overlay disconnected")
                 bridge = null
                 overlay = null
                 windowAttached = false
@@ -215,9 +225,10 @@ class GoogleDiscoverController(
 
     fun onPause() {
         resumed = false
-        Log.i(TAG, "Lifecycle reset progress: onPause")
+        // The launcher may pause while Google Discover is opening or visible.
+        // Keep the overlay visibility until Google reports that it has closed.
+        Log.i(TAG, "Lifecycle pause: preserving Discover visibility")
         finishScroll()
-        onOverlayProgressChanged(0f)
         updateActivityState()
     }
 
@@ -327,12 +338,19 @@ class GoogleDiscoverController(
         // Mirror the exact drag progress locally. The remote overlay callback
         // may arrive later, but launcher-owned chrome must track the gesture.
         Log.i(TAG, "Local overlay progress=$progress")
-        onOverlayProgressChanged(progress)
+        setDiscoverVisible(true, "local Discover swipe")
         try {
             current.onScroll(progress)
         } catch (error: RemoteException) {
             Log.w(TAG, "Unable to update Google Discover swipe", error)
         }
+    }
+
+    private fun setDiscoverVisible(visible: Boolean, reason: String) {
+        if (discoverVisible == visible) return
+        discoverVisible = visible
+        Log.i(TAG, "Discover visibility=$visible reason=$reason")
+        onOverlayVisibilityChanged(visible)
     }
 
     private fun finishScroll() {
@@ -429,7 +447,8 @@ class GoogleDiscoverController(
     private fun fallbackToBridge(reason: String, name: ComponentName) {
         Log.w(TAG, "Direct Google overlay failed: $reason; component=${name.flattenToShortString()}")
         finishScroll()
-        onOverlayProgressChanged(0f)
+        remoteOverlayWasOpen = false
+        setDiscoverVisible(false, "direct overlay fallback")
         overlay = null
         windowAttached = false
         releaseDirectConnection()
@@ -518,7 +537,8 @@ class GoogleDiscoverController(
         reconnectHandler.removeCallbacks(reconnectRunnable)
         Log.i(TAG, "Reset progress: disconnect")
         finishScroll()
-        onOverlayProgressChanged(0f)
+        remoteOverlayWasOpen = false
+        setDiscoverVisible(false, "controller disconnected")
         detachWindow()
         releaseDirectConnection()
         if (bridgeBound) {
