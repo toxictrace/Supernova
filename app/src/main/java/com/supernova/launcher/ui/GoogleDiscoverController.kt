@@ -133,6 +133,7 @@ class GoogleDiscoverController(
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
                 finishScroll()
+                remoteOverlayWasOpen = false
                 setDiscoverVisible(false, "overlay disconnected")
                 overlay = null
                 windowAttached = false
@@ -163,6 +164,7 @@ class GoogleDiscoverController(
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
                 finishScroll()
+                remoteOverlayWasOpen = false
                 setDiscoverVisible(false, "overlay disconnected")
                 bridge = null
                 overlay = null
