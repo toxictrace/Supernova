@@ -206,6 +206,10 @@ class GoogleDiscoverController(
     fun onResume() {
         if (destroyed) return
         resumed = true
+        // Returning to the launcher means Discover has been dismissed.
+        // Do not wait for Google's asynchronous progress callback to hide UI.
+        remoteOverlayWasOpen = false
+        setDiscoverVisible(false, "launcher resumed")
 
         val installedNow = companionPackageInstalled()
         if (installedNow != companionInstalled) {
