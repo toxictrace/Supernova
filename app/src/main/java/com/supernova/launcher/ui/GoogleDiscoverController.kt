@@ -68,10 +68,10 @@ class GoogleDiscoverController(
         override fun overlayScrollChanged(progress: Float) {
             Log.i(TAG, "Remote overlay progress=$progress")
             activity.runOnUiThread {
-                if (progress > 0f && !resumed) {
+                if (progress > 0f) {
                     remoteOverlayWasOpen = true
                     setDiscoverVisible(true, "remote overlay progress")
-                } else if (progress <= 0f && remoteOverlayWasOpen && !scrolling) {
+                } else if (!scrolling && (remoteOverlayWasOpen || discoverVisible)) {
                     remoteOverlayWasOpen = false
                     setDiscoverVisible(false, "remote overlay closed")
                 }
