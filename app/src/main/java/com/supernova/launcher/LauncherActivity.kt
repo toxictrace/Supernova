@@ -709,7 +709,9 @@ class LauncherActivity :
         setContentView(binding.root)
         rememberConfiguration(resources.configuration)
         setUpEdgeToEdge()
-        googleDiscoverBaseWindowParams = WindowManager.LayoutParams(window.attributes)
+        googleDiscoverBaseWindowParams = WindowManager.LayoutParams(window.attributes.type).apply {
+            copyFrom(window.attributes)
+        }
         // A theme flip recreates this activity with no pref changing.
         viewModel.refreshThemedIcons()
 
@@ -2642,7 +2644,9 @@ class LauncherActivity :
         val nextInset = topInsetPx.coerceAtLeast(0)
         if (googleDiscoverReservedTopPx == nextInset) return
 
-        val params = WindowManager.LayoutParams(base)
+        val params = WindowManager.LayoutParams(base.type).apply {
+            copyFrom(base)
+        }
         if (nextInset > 0) {
             val currentHeight = window.decorView.height
                 .takeIf { it > 0 }
