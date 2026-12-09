@@ -470,6 +470,8 @@ class LauncherActivity :
     // and pads its own chrome out of the bars; this is the single source those
     // paddings read, so a bar appearing or hiding re-lays everything out.
     private var systemInsets: Insets = Insets.NONE
+    private var googleDiscoverBaseWindowParams: WindowManager.LayoutParams? = null
+    private var googleDiscoverReservedTopPx = 0
     private var dockTouchDownX = Float.NaN
     private var dockTouchDownY = Float.NaN
     private var dockTouchDownAt = 0L
@@ -707,6 +709,7 @@ class LauncherActivity :
         setContentView(binding.root)
         rememberConfiguration(resources.configuration)
         setUpEdgeToEdge()
+        googleDiscoverBaseWindowParams = WindowManager.LayoutParams(window.attributes)
         // A theme flip recreates this activity with no pref changing.
         viewModel.refreshThemedIcons()
 
@@ -2598,7 +2601,7 @@ class LauncherActivity :
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            if (bars != systemInsets) {
+            if (bars != systemInsets && googleDiscoverReservedTopPx == 0) {
                 systemInsets = bars
                 applyWindowInsets()
             }
@@ -2617,14 +2620,61 @@ class LauncherActivity :
         val searchEnabled = prefs.googleDiscoverEnabled &&
             prefs.googleDiscoverSearchEnabled &&
             Settings.canDrawOverlays(this)
-        googleDiscover.setSearchBarTopInset(
-            if (searchEnabled) topInset + dp(56) else 0
+        val reserveSearchRow = searchEnabled && visible
+
+        // Google attaches its feed as a TYPE_APPLICATION_PANEL child of this
+        // Activity window. Resize the actual parent window so Google's
+        // MATCH_PARENT panel inherits the reduced frame. LayoutParams sent
+        // through windowAttached2 only identify the parent token.
+        updateGoogleDiscoverWindowBounds(
+            if (reserveSearchRow) topInset + dp(56) else 0
         )
+
         googleDiscoverSearchPanel.update(
             prefs = prefs,
-            visible = visible,
+            visible = reserveSearchRow,
             topInset = topInset
         )
+    }
+
+    private fun updateGoogleDiscoverWindowBounds(topInsetPx: Int) {
+        val base = googleDiscoverBaseWindowParams ?: return
+        val nextInset = topInsetPx.coerceAtLeast(0)
+        if (googleDiscoverReservedTopPx == nextInset) return
+
+        val params = WindowManager.LayoutParams(base)
+        if (nextInset > 0) {
+            val currentHeight = window.decorView.height
+                .takeIf { it > 0 }
+                ?: resources.displayMetrics.heightPixels
+            val baseHeight = if (base.height == WindowManager.LayoutParams.MATCH_PARENT) {
+                currentHeight + googleDiscoverReservedTopPx
+            } else {
+                base.height
+            }
+            params.width = base.width
+            params.height = (baseHeight - nextInset).coerceAtLeast(1)
+            params.gravity = Gravity.TOP or Gravity.START
+            params.x = 0
+            params.y = nextInset
+        }
+
+        window.attributes = params
+        googleDiscoverReservedTopPx = nextInset
+        Log.i(
+            "GoogleDiscover",
+            "Parent window bounds updated: reservedTop=$nextInset " +
+                "windowHeight=${params.height} restored=${nextInset == 0}"
+        )
+        window.decorView.post {
+            Log.i(
+                "GoogleDiscover",
+                "Parent decor measured: ${window.decorView.width}x${window.decorView.height}"
+            )
+        }
+        if (nextInset == 0) {
+            ViewCompat.requestApplyInsets(binding.root)
+        }
     }
 
     private fun openGoogleSearch() {
