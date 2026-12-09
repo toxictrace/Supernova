@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -128,7 +127,6 @@ import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.DrawerController
 import com.supernova.launcher.ui.FeedController
 import com.supernova.launcher.ui.GoogleDiscoverController
-import com.supernova.launcher.ui.GoogleDiscoverSearchPanel
 import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarPlacement
@@ -177,7 +175,6 @@ class LauncherActivity :
     }
     private lateinit var feed: FeedController
     private lateinit var googleDiscover: GoogleDiscoverController
-    private lateinit var googleDiscoverSearchPanel: GoogleDiscoverSearchPanel
     // Swipe-up drawer pull (a finger-tracking open): armed on a down
     // that may become a swipe-up, active once it does. See trackDrawerPull.
     private var drawerPullArmed = false
@@ -470,8 +467,6 @@ class LauncherActivity :
     // and pads its own chrome out of the bars; this is the single source those
     // paddings read, so a bar appearing or hiding re-lays everything out.
     private var systemInsets: Insets = Insets.NONE
-    private var googleDiscoverBaseWindowParams: WindowManager.LayoutParams? = null
-    private var googleDiscoverReservedTopPx = 0
     private var dockTouchDownX = Float.NaN
     private var dockTouchDownY = Float.NaN
     private var dockTouchDownAt = 0L
@@ -709,9 +704,6 @@ class LauncherActivity :
         setContentView(binding.root)
         rememberConfiguration(resources.configuration)
         setUpEdgeToEdge()
-        googleDiscoverBaseWindowParams = WindowManager.LayoutParams(window.attributes.type).apply {
-            copyFrom(window.attributes)
-        }
         // A theme flip recreates this activity with no pref changing.
         viewModel.refreshThemedIcons()
 
@@ -746,24 +738,19 @@ class LauncherActivity :
         setupDrawer()
         setupSearch()
         setupFeed()
-        googleDiscoverSearchPanel = GoogleDiscoverSearchPanel(this, ::openGoogleSearch)
         googleDiscover = GoogleDiscoverController(this) { visible ->
             googleDiscoverVisible = visible
-            updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
             syncRootClockForSurface()
         }
         binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
                 googleDiscover.onAttachedToWindow()
-                updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
             }
             override fun onViewDetachedFromWindow(view: View) {
-                googleDiscoverSearchPanel.hide()
                 googleDiscover.onDetachedFromWindow()
             }
         })
         googleDiscover.setEnabled(viewModel.state.value.prefs.googleDiscoverEnabled)
-        updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
         setupDock()
         drag = LiveDragController(binding, viewModel, host = this, drops = workspaceDrops)
         setupEditMode()
@@ -1114,9 +1101,6 @@ class LauncherActivity :
     override fun onResume() {
         super.onResume()
         PerformanceLogger.mark("launcher.onResume")
-        // Always remove a launcher-owned overlay when the launcher becomes foreground.
-        // This also covers stale or out-of-order Google overlay callbacks.
-        if (::googleDiscoverSearchPanel.isInitialized) googleDiscoverSearchPanel.hide()
         googleDiscoverVisible = false
         if (::googleDiscover.isInitialized) googleDiscover.onResume()
         // Cleared after onNewIntent, which runs first on the way back in.
@@ -2109,7 +2093,6 @@ class LauncherActivity :
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
                     googleDiscover.setEnabled(state.prefs.googleDiscoverEnabled)
-                    updateGoogleDiscoverSearchBar(state.prefs)
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
                     // icons: doing that before the catalog is configured and
@@ -2603,7 +2586,7 @@ class LauncherActivity :
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            if (bars != systemInsets && googleDiscoverReservedTopPx == 0) {
+            if (bars != systemInsets) {
                 systemInsets = bars
                 applyWindowInsets()
             }
@@ -2614,93 +2597,6 @@ class LauncherActivity :
     // Fans the current insets out to the chrome that is always present. The
     // dock, workspace, indicator and desktop bar take theirs inside
     // applyDockChrome, which already owns every margin on those views.
-    private fun updateGoogleDiscoverSearchBar(
-        prefs: LauncherPrefs,
-        visible: Boolean = googleDiscoverVisible
-    ) {
-        val topInset = systemInsets.top + dp(8)
-        val searchEnabled = prefs.googleDiscoverEnabled &&
-            prefs.googleDiscoverSearchEnabled &&
-            Settings.canDrawOverlays(this)
-        val reserveSearchRow = searchEnabled && visible
-
-        // Google attaches its feed as a TYPE_APPLICATION_PANEL child of this
-        // Activity window. Resize the actual parent window so Google's
-        // MATCH_PARENT panel inherits the reduced frame. LayoutParams sent
-        // through windowAttached2 only identify the parent token.
-        updateGoogleDiscoverWindowBounds(
-            if (reserveSearchRow) topInset + dp(56) else 0
-        )
-
-        googleDiscoverSearchPanel.update(
-            prefs = prefs,
-            visible = reserveSearchRow,
-            topInset = topInset
-        )
-    }
-
-    private fun updateGoogleDiscoverWindowBounds(topInsetPx: Int) {
-        val base = googleDiscoverBaseWindowParams ?: return
-        val nextInset = topInsetPx.coerceAtLeast(0)
-        if (googleDiscoverReservedTopPx == nextInset) return
-
-        // Start from the currently attached Activity window attributes.
-        // Reconstructing LayoutParams can carry a stale window type into relayout.
-        val params = window.attributes
-        if (nextInset > 0) {
-            val currentHeight = window.decorView.height
-                .takeIf { it > 0 }
-                ?: resources.displayMetrics.heightPixels
-            val baseHeight = if (base.height == WindowManager.LayoutParams.MATCH_PARENT) {
-                currentHeight + googleDiscoverReservedTopPx
-            } else {
-                base.height
-            }
-            params.width = base.width
-            params.height = (baseHeight - nextInset).coerceAtLeast(1)
-            params.gravity = Gravity.TOP or Gravity.START
-            params.x = 0
-            params.y = nextInset
-        } else {
-            params.width = base.width
-            params.height = base.height
-            params.gravity = base.gravity
-            params.x = base.x
-            params.y = base.y
-        }
-
-        window.attributes = params
-        googleDiscoverReservedTopPx = nextInset
-        Log.i(
-            "GoogleDiscover",
-            "Parent window bounds updated: reservedTop=$nextInset " +
-                "windowHeight=${params.height} restored=${nextInset == 0}"
-        )
-        window.decorView.post {
-            Log.i(
-                "GoogleDiscover",
-                "Parent decor measured: ${window.decorView.width}x${window.decorView.height}"
-            )
-        }
-        if (nextInset == 0) {
-            ViewCompat.requestApplyInsets(binding.root)
-        }
-    }
-
-    private fun openGoogleSearch() {
-        val googleSearch = Intent(Intent.ACTION_WEB_SEARCH)
-            .setPackage("com.google.android.googlequicksearchbox")
-        runLogged("open Google Search from Discover") {
-            startActivity(googleSearch)
-        }.onFailure {
-            runLogged("open system web search") {
-                startActivity(Intent(Intent.ACTION_WEB_SEARCH))
-            }.onFailure {
-                Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     private fun applyWindowInsets() {
         binding.scrimTop.updateLayoutParams { height = dp(96) + systemInsets.top }
         binding.scrimBottom.updateLayoutParams { height = dp(96) + systemInsets.bottom }
@@ -2712,7 +2608,6 @@ class LauncherActivity :
         }
         // applyDockChrome's guard key carries systemInsets, so this re-applies.
         applyDockChrome(viewModel.state.value.prefs)
-        updateGoogleDiscoverSearchBar(viewModel.state.value.prefs)
     }
 
     private fun applyDockChrome(prefs: LauncherPrefs) {
