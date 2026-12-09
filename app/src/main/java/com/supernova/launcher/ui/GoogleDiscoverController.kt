@@ -60,7 +60,6 @@ class GoogleDiscoverController(
     private var tracking = false
     private var scrolling = false
     private var discoverVisible = false
-    private var searchBarTopInsetPx = 0
     private var remoteOverlayWasOpen = false
     private var downX = 0f
     private var downY = 0f
@@ -193,17 +192,6 @@ class GoogleDiscoverController(
             if (started) connect()
         } else {
             disconnect()
-        }
-    }
-
-    fun setSearchBarTopInset(topInsetPx: Int) {
-        val nextInset = topInsetPx.coerceAtLeast(0)
-        if (searchBarTopInsetPx == nextInset || destroyed) return
-        searchBarTopInsetPx = nextInset
-        if (windowAttached) {
-            detachWindow()
-            attachWindow()
-            updateActivityState()
         }
     }
 
@@ -506,13 +494,6 @@ class GoogleDiscoverController(
         if (!attached || windowAttached) return
         try {
             val layoutParams = activity.window.attributes
-            if (searchBarTopInsetPx > 0) {
-                val windowHeight = activity.window.decorView.height
-                    .takeIf { it > 0 }
-                    ?: activity.resources.displayMetrics.heightPixels
-                layoutParams.y = searchBarTopInsetPx
-                layoutParams.height = (windowHeight - searchBarTopInsetPx).coerceAtLeast(1)
-            }
             if (apiVersion < 3) {
                 current.windowAttached(layoutParams, callback, CLIENT_OPTIONS)
             } else {
@@ -524,11 +505,7 @@ class GoogleDiscoverController(
                 current.windowAttached2(bundle, callback)
             }
             windowAttached = true
-            Log.i(
-                TAG,
-                "Launcher window attached to Google overlay: apiVersion=$apiVersion " +
-                    "searchBarTopInset=$searchBarTopInsetPx height=${layoutParams.height}"
-            )
+            Log.i(TAG, "Launcher window attached to Google overlay: apiVersion=$apiVersion")
         } catch (error: RemoteException) {
             Log.w(TAG, "Unable to attach launcher window to Google overlay", error)
         }
