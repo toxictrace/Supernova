@@ -2644,9 +2644,9 @@ class LauncherActivity :
         val nextInset = topInsetPx.coerceAtLeast(0)
         if (googleDiscoverReservedTopPx == nextInset) return
 
-        val params = WindowManager.LayoutParams(base.type).apply {
-            copyFrom(base)
-        }
+        // Start from the currently attached Activity window attributes.
+        // Reconstructing LayoutParams can carry a stale window type into relayout.
+        val params = window.attributes
         if (nextInset > 0) {
             val currentHeight = window.decorView.height
                 .takeIf { it > 0 }
@@ -2661,6 +2661,12 @@ class LauncherActivity :
             params.gravity = Gravity.TOP or Gravity.START
             params.x = 0
             params.y = nextInset
+        } else {
+            params.width = base.width
+            params.height = base.height
+            params.gravity = base.gravity
+            params.x = base.x
+            params.y = base.y
         }
 
         window.attributes = params
