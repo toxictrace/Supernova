@@ -1136,9 +1136,9 @@ class IconRenderer(context: Context) {
             testBitmap.getPixels(backPixels, 0, size, 0, 0, size, size)
             var covered = true
             for (index in shapePixels.indices) {
-                // Semi-transparent edge pixels are usually the iconback's baked shadow.
-                // They must not count as coverage, or the shadow is pulled inside the selected shape.
-                if (Color.alpha(shapePixels[index]) > 8 && Color.alpha(backPixels[index]) < 240) {
+                // Only fully transparent pixels indicate an uncovered part of the mask.
+                // Preserve semi-transparent antialiasing and the pack's baked shadow.
+                if (Color.alpha(shapePixels[index]) > 8 && Color.alpha(backPixels[index]) < 8) {
                     covered = false
                     break
                 }
