@@ -866,10 +866,33 @@ class IconRenderer(context: Context) {
             if (shapePath != null) canvas.clipPath(shapePath)
 
             // Match Supernova's iconback ordering: use the first declared back.
+            // For a selected shape, enlarge transparent iconback edges to cover its mask.
             val back = decoration?.backs?.firstOrNull()?.drawable
             back?.let {
-                it.setBounds(0, 0, iconSizePx, iconSizePx)
-                it.draw(canvas)
+                val size = iconSizePx
+                val backBitmap = createBitmap(size, size)
+                val oldBounds = Rect(it.bounds)
+                try {
+                    it.setBounds(0, 0, size, size)
+                    it.draw(Canvas(backBitmap))
+                } finally {
+                    it.bounds = oldBounds
+                }
+
+                val coverScale = if (shapePath != null) {
+                    iconBackCoverScale(backBitmap, shapePath, size)
+                } else {
+                    1f
+                }
+                val drawnSize = size * coverScale
+                val offset = (size - drawnSize) / 2f
+                canvas.drawBitmap(
+                    backBitmap,
+                    null,
+                    RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                )
+                backBitmap.recycle()
             }
 
             val scale = decoration?.scale?.takeIf { it > 0f } ?: 1f
