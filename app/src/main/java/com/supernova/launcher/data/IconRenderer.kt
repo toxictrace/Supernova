@@ -883,6 +883,18 @@ class IconRenderer(context: Context) {
                     it.bounds = oldBounds
                 }
 
+                // Use the app artwork's dominant colour, matching generated-icon rendering.
+                val sourceBitmap = createBitmap(size, size)
+                val oldSourceBounds = Rect(source.bounds)
+                try {
+                    source.setBounds(0, 0, size, size)
+                    drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
+                } finally {
+                    source.bounds = oldSourceBounds
+                }
+                val backTint = tintIconBack(backBitmap, legacyPlateColor(sourceBitmap))
+                sourceBitmap.recycle()
+
                 val coverScale = if (shapePath != null) {
                     iconBackCoverScale(backBitmap, shapePath, size)
                 } else {
@@ -891,11 +903,12 @@ class IconRenderer(context: Context) {
                 val drawnSize = size * coverScale
                 val offset = (size - drawnSize) / 2f
                 canvas.drawBitmap(
-                    backBitmap,
+                    backTint,
                     null,
                     RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                     Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                 )
+                backTint.recycle()
                 backBitmap.recycle()
             }
 
