@@ -180,9 +180,13 @@ class IconRenderer(context: Context) {
                 back.bounds = oldBounds
             }
 
-            // Enlarge iconback until it covers the active mask, including SYSTEM.
-            // The mask crops the background; it must not appear as a smaller inset plate.
-            val coverScale = iconBackCoverScale(backBitmap, platePath, size)
+            // SYSTEM keeps the pack's native iconback framing.
+            // Other selected shapes enlarge the back and clip it to their mask.
+            val coverScale = if (shape == IconShape.SYSTEM) {
+                1f
+            } else {
+                iconBackCoverScale(backBitmap, platePath, size)
+            }
             val drawnSize = size * coverScale
             val offset = (size - drawnSize) / 2f
             canvas.save()
