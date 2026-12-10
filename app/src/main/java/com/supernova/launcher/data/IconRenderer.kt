@@ -180,15 +180,18 @@ class IconRenderer(context: Context) {
                 back.bounds = oldBounds
             }
 
-            // Keep iconback at the same native scale as the SYSTEM variant.
-            // A selected shape only crops this background; it does not resize it.
+            // Enlarge iconback until it covers the active mask, including SYSTEM.
+            // The mask crops the background; it must not appear as a smaller inset plate.
+            val coverScale = iconBackCoverScale(backBitmap, platePath, size)
+            val drawnSize = size * coverScale
+            val offset = (size - drawnSize) / 2f
             canvas.save()
             if (shape != IconShape.SYSTEM) canvas.clipPath(platePath)
             val tintedBack = tintIconBack(backBitmap, plateColor)
             canvas.drawBitmap(
                 tintedBack,
                 null,
-                RectF(0f, 0f, size.toFloat(), size.toFloat()),
+                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                     alpha = 255
                 }
