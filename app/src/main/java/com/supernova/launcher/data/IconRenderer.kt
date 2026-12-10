@@ -870,46 +870,10 @@ class IconRenderer(context: Context) {
             if (shapePath != null) canvas.clipPath(shapePath)
 
             // Match Supernova's iconback ordering: use the first declared back.
-            // For a selected shape, enlarge transparent iconback edges to cover its mask.
             val back = decoration?.backs?.firstOrNull()?.drawable
             back?.let {
-                val size = iconSizePx
-                val backBitmap = createBitmap(size, size)
-                val oldBounds = Rect(it.bounds)
-                try {
-                    it.setBounds(0, 0, size, size)
-                    it.draw(Canvas(backBitmap))
-                } finally {
-                    it.bounds = oldBounds
-                }
-
-                // Use the app artwork's dominant colour, matching generated-icon rendering.
-                val sourceBitmap = createBitmap(size, size)
-                val oldSourceBounds = Rect(source.bounds)
-                try {
-                    source.setBounds(0, 0, size, size)
-                    drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
-                } finally {
-                    source.bounds = oldSourceBounds
-                }
-                val backTint = tintIconBack(backBitmap, legacyPlateColor(sourceBitmap))
-                sourceBitmap.recycle()
-
-                val coverScale = if (shapePath != null) {
-                    iconBackCoverScale(backBitmap, shapePath, size)
-                } else {
-                    1f
-                }
-                val drawnSize = size * coverScale
-                val offset = (size - drawnSize) / 2f
-                canvas.drawBitmap(
-                    backTint,
-                    null,
-                    RectF(offset, offset, offset + drawnSize, offset + drawnSize),
-                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                )
-                backTint.recycle()
-                backBitmap.recycle()
+                it.setBounds(0, 0, iconSizePx, iconSizePx)
+                it.draw(canvas)
             }
 
             val scale = decoration?.scale?.takeIf { it > 0f } ?: 1f
