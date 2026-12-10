@@ -197,20 +197,14 @@ class IconRenderer(context: Context) {
         }
 
         val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
-        // Keep the same generated-foreground algorithm for every selected shape.
-        val foregroundBounds = if (usesPackMask) systemForegroundPath else platePath
-        val shapeCircleFraction = largestInscribedCircleFraction(foregroundBounds, size)
-        val circleFraction = minOf(
-            PACK_CIRCLE_CONTENT,
-            packScale.coerceIn(0.05f, 1f),
-            shapeCircleFraction
-        )
+        // The generated foreground keeps one size across every selected plate shape.
+        val circleFraction = generatedPackForegroundFraction(packScale)
         val circleRadius = size * circleFraction / 2f
         val circlePath = Path().apply {
             addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
         }
         val artworkCanvas = Canvas(output)
-                val inset = (size - size * circleFraction) / 2f
+        val inset = (size - size * circleFraction) / 2f
         artworkCanvas.save()
         artworkCanvas.clipPath(circlePath)
         artworkCanvas.drawBitmap(
@@ -1006,40 +1000,6 @@ class IconRenderer(context: Context) {
         return output
     }
 
-    private fun largestInscribedCircleFraction(shape: Path, size: Int): Float {
-        val maskBitmap = createBitmap(size, size)
-        Canvas(maskBitmap).drawPath(
-            shape,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        )
-        val maskPixels = IntArray(size * size)
-        maskBitmap.getPixels(maskPixels, 0, size, 0, 0, size, size)
-
-        val center = size / 2f
-        var low = 0f
-        var high = size / 2f
-        repeat(14) {
-            val radius = (low + high) / 2f
-            val radiusSquared = radius * radius
-            var fits = true
-            loop@ for (y in 0 until size) {
-                val dy = y + 0.5f - center
-                for (x in 0 until size) {
-                    val dx = x + 0.5f - center
-                    if (dx * dx + dy * dy <= radiusSquared &&
-                        Color.alpha(maskPixels[y * size + x]) < 250
-                    ) {
-                        fits = false
-                        break@loop
-                    }
-                }
-            }
-            if (fits) low = radius else high = radius
-        }
-        maskBitmap.recycle()
-        return (low * 2f / size).coerceIn(0.05f, 1f)
-    }
-
     private fun packArtworkCoverScale(source: Drawable, shape: Path): Float {
         val size = iconSizePx
         val adaptiveBackground = (source as? AdaptiveIconDrawable)?.background
@@ -1448,6 +1408,9 @@ class IconRenderer(context: Context) {
         // accounting, the dominant color); null for anything else.
         fun bitmapOf(icon: Drawable): Bitmap? =
             (icon as? BitmapDrawable)?.bitmap ?: (icon as? ShadowedIconDrawable)?.bitmap
+
+        internal fun generatedPackForegroundFraction(packScale: Float): Float =
+            minOf(PACK_CIRCLE_CONTENT, packScale.coerceIn(0.05f, 1f))
 
         private const val LEGACY_FILE_CROP_PX = 2
         private const val PACK_CIRCLE_CONTENT = 0.72f
