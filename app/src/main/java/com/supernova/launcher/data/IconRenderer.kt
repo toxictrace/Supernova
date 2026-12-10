@@ -132,6 +132,73 @@ class IconRenderer(context: Context) {
     ): Drawable {
         val size = iconSizePx
 
+        // Missing SYSTEM pack entries reuse the existing System variant renderer.
+        // Render the app as a standalone circle, then place that finished icon over iconback.
+        val systemPackBack = decoration?.backs?.firstOrNull()?.drawable
+        if (shape == IconShape.SYSTEM && systemPackBack != null) {
+            val output = createBitmap(size, size)
+            val canvas = Canvas(output)
+
+            val sourceBitmap = createBitmap(size, size)
+            val oldSourceBounds = Rect(source.bounds)
+            try {
+                source.setBounds(0, 0, size, size)
+                drawDrawableWithoutAdaptiveMask(Canvas(sourceBitmap), source)
+            } finally {
+                source.bounds = oldSourceBounds
+            }
+            val backBitmap = createBitmap(size, size)
+            val oldBackBounds = Rect(systemPackBack.bounds)
+            try {
+                systemPackBack.setBounds(0, 0, size, size)
+                systemPackBack.draw(Canvas(backBitmap))
+            } finally {
+                systemPackBack.bounds = oldBackBounds
+            }
+            val tintedBack = tintIconBack(backBitmap, legacyPlateColor(sourceBitmap))
+            canvas.drawBitmap(tintedBack, 0f, 0f, null)
+            sourceBitmap.recycle()
+            backBitmap.recycle()
+            tintedBack.recycle()
+
+            val oldShadow = shadow
+            val generatedIcon = try {
+                shadow = false
+                renderSystemVariant(source, IconShape.CIRCLE, null)
+            } finally {
+                shadow = oldShadow
+            }
+
+            val packScale = decoration.scale.takeIf { it > 0f } ?: 1f
+            val contentFraction = minOf(PACK_CIRCLE_CONTENT, packScale.coerceIn(0.05f, 1f))
+            val drawnSize = size * contentFraction
+            val offset = (size - drawnSize) / 2f
+            val oldGeneratedBounds = Rect(generatedIcon.bounds)
+            try {
+                generatedIcon.setBounds(
+                    offset.roundToInt(),
+                    offset.roundToInt(),
+                    (offset + drawnSize).roundToInt(),
+                    (offset + drawnSize).roundToInt()
+                )
+                generatedIcon.draw(canvas)
+            } finally {
+                generatedIcon.bounds = oldGeneratedBounds
+            }
+
+            decoration.upon?.let { upon ->
+                val oldUponBounds = Rect(upon.bounds)
+                try {
+                    upon.setBounds(0, 0, size, size)
+                    upon.draw(canvas)
+                } finally {
+                    upon.bounds = oldUponBounds
+                }
+            }
+
+            return if (shadow) withShadow(output) else output.toDrawable(resources)
+        }
+
         // Render the app artwork without Android's adaptive mask.
         // The circular crop below is the only mask applied to this artwork.
         val sourceBitmap = createBitmap(size, size)
@@ -145,9 +212,9 @@ class IconRenderer(context: Context) {
         }
 
         val plateColor = legacyPlateColor(sourceBitmap)
-        val hasPackBack = decoration?.backs?.isNotEmpty() == true
-        // The SYSTEM variant does not apply iconmask when a pack back exists.
-        val packMask = decoration?.mask?.takeIf { shape == IconShape.SYSTEM && !hasPackBack }
+        // SYSTEM follows the active pack's iconmask when one is supplied.
+        // Its inverse alpha is applied to the complete generated composition below.
+        val packMask = decoration?.mask?.takeIf { shape == IconShape.SYSTEM }
         val usesPackMask = packMask != null
         val systemForegroundPath =
             glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
@@ -162,8 +229,9 @@ class IconRenderer(context: Context) {
         val output = createBitmap(size, size)
         val canvas = Canvas(output)
 
-        // Generated icons use the pack back instead of a flat color plate.
-        if (!hasPackBack) {
+        // With a pack mask, SYSTEM must use the pack's own background composition.
+        // Other shapes keep the generated icon's existing dominant-color plate.
+        if (!usesPackMask) {
             canvas.drawPath(
                 platePath,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
@@ -180,24 +248,18 @@ class IconRenderer(context: Context) {
                 back.bounds = oldBounds
             }
 
-            // SYSTEM keeps the pack's native iconback framing.
-            // Other selected shapes enlarge the back and clip it to their mask.
-            val coverScale = if (shape == IconShape.SYSTEM) {
-                1f
-            } else {
-                iconBackCoverScale(backBitmap, platePath, size)
-            }
+            val coverScale = if (usesPackMask) 1f else iconBackCoverScale(backBitmap, platePath, size)
             val drawnSize = size * coverScale
             val offset = (size - drawnSize) / 2f
             canvas.save()
-            if (shape != IconShape.SYSTEM) canvas.clipPath(platePath)
+            canvas.clipPath(platePath)
             val tintedBack = tintIconBack(backBitmap, plateColor)
             canvas.drawBitmap(
                 tintedBack,
                 null,
                 RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    alpha = 255
+                    alpha = if (usesPackMask) 255 else 72
                 }
             )
             canvas.restore()
@@ -206,14 +268,20 @@ class IconRenderer(context: Context) {
         }
 
         val packScale = decoration?.scale?.takeIf { it > 0f } ?: 1f
-        // The generated foreground keeps one size across every selected plate shape.
-        val circleFraction = generatedPackForegroundFraction(packScale)
+        // Keep generated artwork's original circular safe-zone, independently of the pack plate.
+        val foregroundBounds = if (usesPackMask) systemForegroundPath else platePath
+        val shapeCircleFraction = largestInscribedCircleFraction(foregroundBounds, size)
+        val circleFraction = minOf(
+            PACK_CIRCLE_CONTENT,
+            packScale.coerceIn(0.05f, 1f),
+            shapeCircleFraction
+        )
         val circleRadius = size * circleFraction / 2f
         val circlePath = Path().apply {
             addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
         }
         val artworkCanvas = Canvas(output)
-        val inset = (size - size * circleFraction) / 2f
+                val inset = (size - size * circleFraction) / 2f
         artworkCanvas.save()
         artworkCanvas.clipPath(circlePath)
         artworkCanvas.drawBitmap(
@@ -245,7 +313,7 @@ class IconRenderer(context: Context) {
         decoration?.upon?.let { upon ->
             val oldBounds = Rect(upon.bounds)
             artworkCanvas.save()
-            if (shape != IconShape.SYSTEM || !hasPackBack) artworkCanvas.clipPath(platePath)
+            artworkCanvas.clipPath(platePath)
             try {
                 upon.setBounds(0, 0, size, size)
                 upon.draw(artworkCanvas)
@@ -256,10 +324,7 @@ class IconRenderer(context: Context) {
         }
 
         sourceBitmap.recycle()
-        return if (shadow) withShadow(
-            output,
-            if (usesPackMask || (shape == IconShape.SYSTEM && hasPackBack)) null else platePath
-        ) else output.toDrawable(resources)
+        return if (shadow) withShadow(output, if (usesPackMask) null else platePath) else output.toDrawable(resources)
     }
 
 
@@ -1009,6 +1074,40 @@ class IconRenderer(context: Context) {
         return output
     }
 
+    private fun largestInscribedCircleFraction(shape: Path, size: Int): Float {
+        val maskBitmap = createBitmap(size, size)
+        Canvas(maskBitmap).drawPath(
+            shape,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        )
+        val maskPixels = IntArray(size * size)
+        maskBitmap.getPixels(maskPixels, 0, size, 0, 0, size, size)
+
+        val center = size / 2f
+        var low = 0f
+        var high = size / 2f
+        repeat(14) {
+            val radius = (low + high) / 2f
+            val radiusSquared = radius * radius
+            var fits = true
+            loop@ for (y in 0 until size) {
+                val dy = y + 0.5f - center
+                for (x in 0 until size) {
+                    val dx = x + 0.5f - center
+                    if (dx * dx + dy * dy <= radiusSquared &&
+                        Color.alpha(maskPixels[y * size + x]) < 250
+                    ) {
+                        fits = false
+                        break@loop
+                    }
+                }
+            }
+            if (fits) low = radius else high = radius
+        }
+        maskBitmap.recycle()
+        return (low * 2f / size).coerceIn(0.05f, 1f)
+    }
+
     private fun packArtworkCoverScale(source: Drawable, shape: Path): Float {
         val size = iconSizePx
         val adaptiveBackground = (source as? AdaptiveIconDrawable)?.background
@@ -1117,8 +1216,6 @@ class IconRenderer(context: Context) {
             testBitmap.getPixels(backPixels, 0, size, 0, 0, size, size)
             var covered = true
             for (index in shapePixels.indices) {
-                // Only fully transparent pixels indicate an uncovered part of the mask.
-                // Preserve semi-transparent antialiasing and the pack's baked shadow.
                 if (Color.alpha(shapePixels[index]) > 8 && Color.alpha(backPixels[index]) < 8) {
                     covered = false
                     break
@@ -1419,9 +1516,6 @@ class IconRenderer(context: Context) {
         // accounting, the dominant color); null for anything else.
         fun bitmapOf(icon: Drawable): Bitmap? =
             (icon as? BitmapDrawable)?.bitmap ?: (icon as? ShadowedIconDrawable)?.bitmap
-
-        internal fun generatedPackForegroundFraction(packScale: Float): Float =
-            minOf(PACK_CIRCLE_CONTENT, packScale.coerceIn(0.05f, 1f))
 
         private const val LEGACY_FILE_CROP_PX = 2
         private const val PACK_CIRCLE_CONTENT = 0.72f
