@@ -227,6 +227,10 @@ class IconRenderer(context: Context) {
             }
         val output = createBitmap(size, size)
         val canvas = Canvas(output)
+        // Match drawSource(): clip the complete generated composition once.
+        // SYSTEM with a pack mask keeps the pack mask as its outer silhouette.
+        val shapeSave = canvas.save()
+        if (!usesPackMask) canvas.clipPath(platePath)
 
         // With a pack mask, SYSTEM must use the pack's own background composition.
         // Other shapes keep the generated icon's existing dominant-color plate.
@@ -280,8 +284,8 @@ class IconRenderer(context: Context) {
         val circlePath = Path().apply {
             addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
         }
-        val artworkCanvas = Canvas(output)
-                val inset = (size - size * circleFraction) / 2f
+        val artworkCanvas = canvas
+        val inset = (size - size * circleFraction) / 2f
         artworkCanvas.save()
         artworkCanvas.clipPath(circlePath)
         artworkCanvas.drawBitmap(
@@ -324,6 +328,7 @@ class IconRenderer(context: Context) {
         }
 
         sourceBitmap.recycle()
+        canvas.restoreToCount(shapeSave)
         return if (shadow) withShadow(output, if (usesPackMask) null else platePath) else output.toDrawable(resources)
     }
 
