@@ -157,34 +157,26 @@ class IconRenderer(context: Context) {
             }
             val tintedBack = tintIconBack(backBitmap, legacyPlateColor(sourceBitmap))
             canvas.drawBitmap(tintedBack, 0f, 0f, null)
-            sourceBitmap.recycle()
             backBitmap.recycle()
             tintedBack.recycle()
-
-            val oldShadow = shadow
-            val generatedIcon = try {
-                shadow = false
-                renderSystemVariant(source, IconShape.CIRCLE, null)
-            } finally {
-                shadow = oldShadow
-            }
 
             val packScale = decoration.scale.takeIf { it > 0f } ?: 1f
             val contentFraction = minOf(PACK_CIRCLE_CONTENT, packScale.coerceIn(0.05f, 1f))
             val drawnSize = size * contentFraction
             val offset = (size - drawnSize) / 2f
-            val oldGeneratedBounds = Rect(generatedIcon.bounds)
-            try {
-                generatedIcon.setBounds(
-                    offset.roundToInt(),
-                    offset.roundToInt(),
-                    (offset + drawnSize).roundToInt(),
-                    (offset + drawnSize).roundToInt()
-                )
-                generatedIcon.draw(canvas)
-            } finally {
-                generatedIcon.bounds = oldGeneratedBounds
+            val foregroundPath = Path().apply {
+                addCircle(size / 2f, size / 2f, drawnSize / 2f, Path.Direction.CW)
             }
+            canvas.save()
+            canvas.clipPath(foregroundPath)
+            canvas.drawBitmap(
+                sourceBitmap,
+                null,
+                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+            canvas.restore()
+            sourceBitmap.recycle()
 
             decoration.upon?.let { upon ->
                 val oldUponBounds = Rect(upon.bounds)
