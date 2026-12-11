@@ -232,9 +232,8 @@ class GoogleDiscoverController(
     fun onPause() {
         resumed = false
         // The launcher may pause while Google Discover is opening or visible.
-        // Keep the overlay visibility until Google reports that it has closed.
+        // Keep the active swipe alive until Google reports that it has closed.
         Log.i(TAG, "Lifecycle pause: preserving Discover visibility")
-        finishScroll()
         updateActivityState()
     }
 
