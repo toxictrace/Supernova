@@ -161,18 +161,25 @@ class IconRenderer(context: Context) {
             tintedBack.recycle()
 
             val packScale = decoration.scale.takeIf { it > 0f } ?: 1f
-            val contentFraction = minOf(PACK_CIRCLE_CONTENT, packScale.coerceIn(0.05f, 1f))
-            val drawnSize = size * contentFraction
-            val offset = (size - drawnSize) / 2f
+            val systemForegroundPath =
+                glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
+            val shapeCircleFraction = largestInscribedCircleFraction(systemForegroundPath, size)
+            val circleFraction = minOf(
+                PACK_CIRCLE_CONTENT,
+                packScale.coerceIn(0.05f, 1f),
+                shapeCircleFraction
+            )
+            val circleRadius = size * circleFraction / 2f
             val foregroundPath = Path().apply {
-                addCircle(size / 2f, size / 2f, drawnSize / 2f, Path.Direction.CW)
+                addCircle(size / 2f, size / 2f, circleRadius, Path.Direction.CW)
             }
+            val inset = (size - size * circleFraction) / 2f
             canvas.save()
             canvas.clipPath(foregroundPath)
             canvas.drawBitmap(
                 sourceBitmap,
                 null,
-                RectF(offset, offset, offset + drawnSize, offset + drawnSize),
+                RectF(inset, inset, size - inset, size - inset),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             )
             canvas.restore()
