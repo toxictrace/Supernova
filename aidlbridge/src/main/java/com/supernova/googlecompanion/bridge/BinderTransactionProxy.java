@@ -16,6 +16,11 @@ final class BinderTransactionProxy extends Binder {
     @Override
     protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
             throws RemoteException {
-        return target.transact(code, data, reply, flags);
+        long identity = Binder.clearCallingIdentity();
+        try {
+            return target.transact(code, data, reply, flags);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
     }
 }
