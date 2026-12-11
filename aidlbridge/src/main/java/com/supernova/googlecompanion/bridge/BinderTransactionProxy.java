@@ -1,6 +1,5 @@
 package com.supernova.googlecompanion.bridge;
 
-import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.RemoteException;
@@ -16,11 +15,6 @@ final class BinderTransactionProxy extends Binder {
     @Override
     protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
             throws RemoteException {
-        long identity = Binder.clearCallingIdentity();
-        try {
-            return target.transact(code, data, reply, flags);
-        } finally {
-            Binder.restoreCallingIdentity(identity);
-        }
+        return target.transact(code, data, reply, flags);
     }
 }
