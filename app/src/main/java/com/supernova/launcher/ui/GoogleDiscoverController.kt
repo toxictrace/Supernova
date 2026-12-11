@@ -238,14 +238,14 @@ class GoogleDiscoverController(
     }
 
     fun onStop() {
+        if (discoverVisible || scrolling || remoteOverlayWasOpen) {
+            Log.i(TAG, "Lifecycle stop: preserving active Discover overlay")
+            return
+        }
         started = false
         resumed = false
         updateActivityState()
-        if (!discoverVisible && !scrolling && !remoteOverlayWasOpen) {
-            disconnect()
-        } else {
-            Log.i(TAG, "Lifecycle stop: preserving active Discover overlay")
-        }
+        disconnect()
     }
 
     fun onDestroy() {
