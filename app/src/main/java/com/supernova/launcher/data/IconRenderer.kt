@@ -230,7 +230,8 @@ class IconRenderer(context: Context) {
 
         // With a pack mask, SYSTEM must use the pack's own background composition.
         // Other shapes keep the generated icon's existing dominant-color plate.
-        if (!usesPackMask) {
+        val hasPackBack = decoration?.backs?.firstOrNull()?.drawable != null
+        if (!usesPackMask && !hasPackBack) {
             canvas.drawPath(
                 platePath,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plateColor }
@@ -258,7 +259,7 @@ class IconRenderer(context: Context) {
                 null,
                 RectF(offset, offset, offset + drawnSize, offset + drawnSize),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    alpha = if (usesPackMask) 255 else 72
+                    alpha = 255
                 }
             )
             canvas.restore()
