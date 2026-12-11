@@ -1,5 +1,6 @@
 package com.supernova.googlecompanion.bridge;
 
+import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.RemoteException;
