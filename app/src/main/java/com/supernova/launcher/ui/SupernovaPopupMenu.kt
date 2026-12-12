@@ -1,6 +1,9 @@
 package com.supernova.launcher.ui
 
 import android.content.Context
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -362,31 +365,51 @@ class SupernovaPopupMenu(
                         val dx = event.rawX - downX
                         if (kotlin.math.abs(dx) >= view.width * 0.25f && item.onSwipeDismiss()) {
                             view.animate()
-                                .translationX(if (dx > 0) view.width.toFloat() else -view.width.toFloat())
+                                .translationX(if (dx > 0) view.width * 1.15f else -view.width * 1.15f)
                                 .alpha(0f)
-                                .setDuration(160)
+                                .setDuration(210)
                                 .withEndAction {
-                                    val oldIndex = parent.indexOfChild(view)
-                                    parent.removeView(view)
-                                    rowCount = (rowCount - 1).coerceAtLeast(0)
-                                    var insertion = getInsertIndex()
-                                    if (oldIndex >= 0 && oldIndex < insertion) insertion--
-                                    setInsertIndex(insertion)
-                                    val next = queue.removeFirstOrNull()
-                                    if (next != null) {
-                                        val nextRow = buildNotificationRow(next, parent, queue, getInsertIndex, setInsertIndex)
-                                        val at = getInsertIndex().coerceIn(0, parent.childCount)
-                                        parent.addView(nextRow, at)
-                                        setInsertIndex(at + 1)
-                                        rowCount++
-                                        nextRow.alpha = 0f
-                                        nextRow.translationY = context.dp(10).toFloat()
-                                        nextRow.animate().alpha(1f).translationY(0f).setDuration(180).start()
-                                    } else if (parent !== content && parent.childCount == 0) {
-                                        (parent.parent as? ViewGroup)?.removeView(parent)
-                                        if (tileGroup === parent) tileGroup = null
+                                    // Collapse the dismissed row before inserting its replacement.
+                                    // The brief empty space makes the successful removal unmistakable.
+                                    val collapse = ValueAnimator.ofInt(view.height.coerceAtLeast(1), 0)
+                                    collapse.duration = 140
+                                    collapse.addUpdateListener { animator ->
+                                        view.layoutParams = view.layoutParams.apply {
+                                            height = animator.animatedValue as Int
+                                        }
                                     }
-                                    resizeToContent()
+                                    collapse.addListener(object : AnimatorListenerAdapter() {
+                                        override fun onAnimationEnd(animation: Animator) {
+                                            val oldIndex = parent.indexOfChild(view)
+                                            parent.removeView(view)
+                                            rowCount = (rowCount - 1).coerceAtLeast(0)
+                                            var insertion = getInsertIndex()
+                                            if (oldIndex >= 0 && oldIndex < insertion) insertion--
+                                            setInsertIndex(insertion)
+                                            val next = queue.removeFirstOrNull()
+                                            if (next != null) {
+                                                val nextRow = buildNotificationRow(next, parent, queue, getInsertIndex, setInsertIndex)
+                                                val at = getInsertIndex().coerceIn(0, parent.childCount)
+                                                parent.addView(nextRow, at)
+                                                setInsertIndex(at + 1)
+                                                rowCount++
+                                                // The next notification enters from below, separately from the exit.
+                                                nextRow.alpha = 0f
+                                                nextRow.translationY = context.dp(18).toFloat()
+                                                nextRow.animate()
+                                                    .alpha(1f)
+                                                    .translationY(0f)
+                                                    .setStartDelay(70)
+                                                    .setDuration(220)
+                                                    .start()
+                                            } else if (parent !== content && parent.childCount == 0) {
+                                                (parent.parent as? ViewGroup)?.removeView(parent)
+                                                if (tileGroup === parent) tileGroup = null
+                                            }
+                                            resizeToContent()
+                                        }
+                                    })
+                                    collapse.start()
                                 }
                                 .start()
                         } else {
@@ -607,13 +630,23 @@ class SupernovaPopupMenu(
         val popupParent = windowAnchor ?: anchor.rootView
         val boundsWindow = (context as? android.app.Activity)?.window?.decorView ?: popupParent
         val pad = context.dp(SHADOW_PAD_DP)
+        val edge = context.dp(8)
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(boundsWindow)
+        val statusBar = insets
+            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+        val navBar = insets
+            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val maxCardHeight = (
+            boundsWindow.height - statusBar - navBar - edge * 2
+        ).coerceAtLeast(1)
+        val maxRootHeight = maxCardHeight + pad * 2
         measureBoundsWidth = boundsWindow.width
-        measureBoundsHeight = boundsWindow.height
+        measureBoundsHeight = maxRootHeight
         val root = popup.contentView
         root.measure(
             View.MeasureSpec.makeMeasureSpec(boundsWindow.width, View.MeasureSpec.AT_MOST),
             if (scrollable) {
-                View.MeasureSpec.makeMeasureSpec(boundsWindow.height, View.MeasureSpec.AT_MOST)
+                View.MeasureSpec.makeMeasureSpec(maxRootHeight, View.MeasureSpec.AT_MOST)
             } else {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             }
@@ -636,19 +669,17 @@ class SupernovaPopupMenu(
         popup.width = cardWidth + pad * 2
         popup.height = cardHeight + pad * 2
 
-        val edge = context.dp(8)
+        val topLimit = statusBar + edge
         val cardLeft = (touchX?.toInt() ?: location[0])
             .coerceIn(edge, maxOf(edge, boundsWindow.width - cardWidth - edge))
         val gap = context.dp(2)
-        // Keep the final row above the navigation bar.
-        val navBar = androidx.core.view.ViewCompat.getRootWindowInsets(boundsWindow)
-            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        // Keep the complete card between the status and navigation bars.
         val spaceBelow = boundsWindow.height - navBar - (location[1] + anchor.height)
         val desiredTop =
             if (spaceBelow < cardHeight + gap) location[1] - cardHeight - gap
             else location[1] + anchor.height + gap
-        val maxTop = maxOf(edge, boundsWindow.height - navBar - cardHeight - edge)
-        val cardTop = desiredTop.coerceIn(edge, maxTop)
+        val maxTop = maxOf(topLimit, boundsWindow.height - navBar - cardHeight - edge)
+        val cardTop = desiredTop.coerceIn(topLimit, maxTop)
 
         // PopupWindow needs coordinates relative to its own parent window.
         val parentScreen = IntArray(2)
