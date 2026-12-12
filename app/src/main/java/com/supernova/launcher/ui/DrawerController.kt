@@ -265,7 +265,6 @@ class DrawerController(
         // Under the list's own slop: the page grid reports a vertical scroll
         // even with nothing to scroll, and at its slop it takes the stream.
         val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop / 2
-        var downX = 0f
         var downY = 0f
         var pulling = false
         var closeSwipeAllowed = false
@@ -291,7 +290,6 @@ class DrawerController(
             override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        downX = e.rawX
                         downY = e.rawY
                         pulling = false
                         closeSwipeAllowed = !onlyWhenContentFits || !scrollTarget(rv).canScrollVertically(-1)
