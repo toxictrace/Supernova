@@ -400,6 +400,8 @@ data class LauncherPrefs(
     val folderShowName: Boolean = true,
     // The folder window's app count, between its name and its menu button.
     val folderShowCount: Boolean = false,
+    // Color for the open folder title, app count and overflow menu; empty follows the surface.
+    val folderHeaderTextColor: String = "",
     // WINDOW = anchored popup card; IMMERSIVE = full-screen folder (FolderMode).
     val folderMode: FolderMode = FolderMode.WINDOW,
     // Drop shadow under the folder card. Off flattens it onto the wallpaper,

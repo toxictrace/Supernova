@@ -1541,6 +1541,13 @@ object SettingsCatalogue {
                     get = { it.folderShowCount },
                     set = { viewModel.setFolderShowCount(it) }
                 ).hiddenWhen { needsOn(R.string.folder_show_name, !it.folderShowName) }.nested(),
+                rows.color(
+                    R.string.folder_header_text_color,
+                    { it.folderHeaderTextColor },
+                    default = com.supernova.launcher.ui.theme.Styles.resolve(
+                        context, viewModel.state.value.prefs
+                    ).of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).text
+                ) { viewModel.set(Pref.folderHeaderTextColor, it) },
                 SettingItem.Slider(
                     R.string.folder_window_radius,
                     min = 0, max = 32,

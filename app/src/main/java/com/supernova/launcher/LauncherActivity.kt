@@ -4599,6 +4599,8 @@ class LauncherActivity :
 
         animateWallpaperZoom(1f)
         val prefs = viewModel.state.value.prefs
+        val folderSurface = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
+            .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER)
         popup = folderPopup.show(
             anchor = anchor,
             title = folder.label,
@@ -4607,12 +4609,10 @@ class LauncherActivity :
             columnsOverride = prefs.folderColumns,
             mode = prefs.folderMode,
             scroll = prefs.folderScroll,
-            surfaceColor = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).surface,
-            textColor = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).text,
-            cornerRadiiDp = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).cornerRadiiDp,
+            surfaceColor = folderSurface.surface,
+            textColor = folderSurface.text,
+            headerTextColor = LabelStyler.parseColor(prefs.folderHeaderTextColor, folderSurface.text),
+            cornerRadiiDp = folderSurface.cornerRadiiDp,
             showTitle = prefs.folderShowName,
             showCount = prefs.folderShowCount,
             shadow = prefs.folderShadow,
@@ -4774,6 +4774,8 @@ class LauncherActivity :
     // LaunchableApps via transient items - nothing here touches the model.
     private fun showDrawerFolderPopup(anchor: View, group: DrawerGroup, members: List<LaunchableApp>) {
         val prefs = viewModel.state.value.prefs
+        val folderSurface = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
+            .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER)
         // Its apps, and the drawer folders inside it (#229) as folder tiles.
         val held = HashMap<String, DrawerGroup>()
         val items = drawerFolderItems(group, members, held)
@@ -4838,12 +4840,10 @@ class LauncherActivity :
             columnsOverride = prefs.folderColumns,
             mode = prefs.folderMode,
             scroll = prefs.folderScroll,
-            surfaceColor = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).surface,
-            textColor = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).text,
-            cornerRadiiDp = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).cornerRadiiDp,
+            surfaceColor = folderSurface.surface,
+            textColor = folderSurface.text,
+            headerTextColor = LabelStyler.parseColor(prefs.folderHeaderTextColor, folderSurface.text),
+            cornerRadiiDp = folderSurface.cornerRadiiDp,
             showTitle = prefs.folderShowName,
             showCount = prefs.folderShowCount,
             shadow = prefs.folderShadow,

@@ -159,8 +159,11 @@ class PrivateSpaceCard(
             mode = prefs.folderMode,
             scroll = prefs.folderScroll,
             surfaceColor = surface.surface,
-            // Its title, count, Lock and menu read on the folder's colour.
+            // The title, count and menu use the independent folder header color.
             textColor = surface.text,
+            headerTextColor = com.supernova.launcher.ui.LabelStyler.parseColor(
+                prefs.folderHeaderTextColor, surface.text
+            ),
             cornerRadiiDp = surface.cornerRadiiDp,
             // Whatever the folder setting: the title row carries the
             // space's Lock and menu.

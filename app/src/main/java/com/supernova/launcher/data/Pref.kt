@@ -277,6 +277,7 @@ object Pref {
     val folderMatchDesktop = bool("folder_match_desktop")
     val folderShowName = bool("folder_show_name")
     val folderShowCount = bool("folder_show_count")
+    val folderHeaderTextColor = text("folder_header_text_color")
     val folderMode = choice("folder_mode", FolderMode.entries)
     val folderShadow = bool("folder_shadow")
     val folderBackdropOpacity = float("folder_backdrop_opacity", 0f..0.9f)

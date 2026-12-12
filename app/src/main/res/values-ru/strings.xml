@@ -487,6 +487,7 @@
     <string name="popup_style_android12">Android 12</string>
     <string name="folder_show_name">Показывать название папки</string>
     <string name="folder_show_count">Показывать количество приложений</string>
+    <string name="folder_header_text_color">Цвет названия, счётчика и меню папки</string>
     <string name="folder_window_radius">Радиус углов окна</string>
     <string name="placement_hidden">Скрыто</string>
     <string name="drawer_bar_filled">Сплошной фон</string>
