@@ -1722,6 +1722,11 @@ object SettingsCatalogue {
                     }
                 ),
                 rows.needsNotificationAccess(R.string.badges_need_access_summary) { it.badges },
+                SettingItem.Toggle(
+                    R.string.badge_silent_notifications,
+                    get = { it.badgeSilentNotifications },
+                    set = { viewModel.set(Pref.badgeSilentNotifications, it) }
+                ).waitsOn(R.string.badges, badgesOff),
                 rows.choice(
                     R.string.badge_style, listOf(BadgeStyle.DYNAMIC, BadgeStyle.DOTS, BadgeStyle.NUMERIC),
                     { BadgeStyle.effective(it) }, { EnumLabels.of(it) }

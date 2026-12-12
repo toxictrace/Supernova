@@ -171,6 +171,7 @@ object Pref {
     val subgrid = bool("subgrid")
     val badges = bool("badges")
     val badgeCounts = bool("badge_counts")
+    val badgeSilentNotifications = bool("badge_silent_notifications")
     val badgeStyle = text("badge_style")
     val badgeApps = textSet("badge_apps")
     val hiddenApps = textSet("hidden_apps")

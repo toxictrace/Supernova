@@ -184,6 +184,8 @@ data class LauncherPrefs(
     val subgrid: Boolean = false,
     val badges: Boolean = false,
     val badgeCounts: Boolean = false,
+    // Include notifications whose notification channel has no sound.
+    val badgeSilentNotifications: Boolean = false,
     // "" = legacy-derive from badgeCounts; else DOTS/NUMERIC/DYNAMIC.
     val badgeStyle: String = "",
     // Empty = badges on every app; else only these "userSerial/pkg/cls" keys.

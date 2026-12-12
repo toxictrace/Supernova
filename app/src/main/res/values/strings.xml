@@ -308,6 +308,7 @@
     <string name="badge_style_numeric">Numeric dots</string>
     <string name="badge_style_dynamic">Dynamic badges</string>
     <string name="badged_apps">Badged apps</string>
+    <string name="badge_silent_notifications">Show badges for silent notifications</string>
     <string name="badged_apps_all">All apps</string>
     <string name="badge_color">Badge color</string>
     <string name="badge_color_icon">Matches the app icon</string>

@@ -42,6 +42,18 @@ class BadgeCountingTest {
         assertEquals(mapOf("0/com.chat" to 1), BadgeCounting.counts(listOf(chat.copy(ongoing = true))))
     }
 
+    @Test fun silentNotificationsAreExcludedOnlyWhenTheSettingIsOff() {
+        val silent = chat.copy(hasSound = false)
+        assertTrue(BadgeCounting.badged(listOf(silent), includeSilent = false).isEmpty())
+        assertEquals(listOf(silent), BadgeCounting.badged(listOf(silent), includeSilent = true))
+    }
+
+    @Test fun silentNotificationsDoNotAffectShortcutCountsWhenDisabled() {
+        val silent = chat.copy(hasSound = false, shortcutId = "ann")
+        assertTrue(BadgeCounting.shortcutCounts(listOf(silent), includeSilent = false).isEmpty())
+        assertEquals(1, BadgeCounting.shortcutCounts(listOf(silent), includeSilent = true)[ann])
+    }
+
     private val ann = BadgeTarget("0/com.chat", "ann")
     private val bob = BadgeTarget("0/com.chat", "bob")
     private val app = BadgeTarget("0/com.chat")

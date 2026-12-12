@@ -11,9 +11,18 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.supernova.launcher.data.LauncherPreferences
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 // One notification line for the item popup menu: title/text plus the tap
 // intent. Bounded to PREVIEWS_PER_APP entries per app key.
@@ -71,16 +80,32 @@ data class BadgeState(
 // Notification dots are entirely the launcher's job on Android: the platform
 // exposes nothing unless we host a listener ourselves.
 class SupernovaNotificationListener : NotificationListenerService() {
+    private val prefsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var badgePrefsJob: Job? = null
+    @Volatile
+    private var includeSilentNotifications = false
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         service = this
         connected = true
+        badgePrefsJob?.cancel()
+        badgePrefsJob = prefsScope.launch {
+            LauncherPreferences(this@SupernovaNotificationListener).flow
+                .map { it.badgeSilentNotifications }
+                .distinctUntilChanged()
+                .collect {
+                    includeSilentNotifications = it
+                    scheduleRefresh()
+                }
+        }
         handler.removeCallbacks(refreshRunnable)
         handler.post(refreshRunnable)
     }
 
     override fun onListenerDisconnected() {
+        badgePrefsJob?.cancel()
+        badgePrefsJob = null
         if (service === this) service = null
         connected = false
         handler.removeCallbacks(refreshRunnable)
@@ -118,8 +143,12 @@ class SupernovaNotificationListener : NotificationListenerService() {
         val ranking = runCatching { currentRanking }.getOrNull()
         val scratch = NotificationListenerService.Ranking()
         val candidates = active.map { candidateOf(it, ranking, scratch) }
-        val counted = BadgeCounting.badged(candidates).toHashSet()
+        val includeSilent = includeSilentNotifications
+        val counted = BadgeCounting.badged(candidates, includeSilent).toHashSet()
         val badged = active.filterIndexed { index, _ -> candidates[index] in counted }
+        // Popup previews keep their existing behavior; this switch affects badges only.
+        val allBadged = BadgeCounting.badged(candidates)
+        val previewEligible = active.filterIndexed { index, _ -> candidates[index] in allBadged }
         seen = active.mapIndexed { index, sbn ->
             val ranked = ranking?.getRanking(sbn.key, scratch) == true
             BadgeReport.Seen(
@@ -135,11 +164,11 @@ class SupernovaNotificationListener : NotificationListenerService() {
         refreshedAt = android.os.SystemClock.elapsedRealtime()
         // Counts and faces land together, so one redraw sees both.
         state.value = BadgeState(
-            counts = BadgeCounting.counts(candidates),
+            counts = BadgeCounting.counts(candidates, includeSilent),
             faces = badged
                 .groupBy(::appKey)
                 .mapValues { (_, group) -> faceOf(group.maxBy { it.postTime }) },
-            shortcutCounts = BadgeCounting.shortcutCounts(candidates),
+            shortcutCounts = BadgeCounting.shortcutCounts(candidates, includeSilent),
             shortcutFaces = badged
                 .filter { it.notification.shortcutId != null }
                 .groupBy { BadgeTarget(appKey(it), it.notification.shortcutId) }
@@ -149,7 +178,7 @@ class SupernovaNotificationListener : NotificationListenerService() {
         // small (2 per app) and rebuilt wholesale so removals never leak.
         // The same notifications as the badge: the preview shows the content
         // of an app "with a badge".
-        previews = badged
+        previews = previewEligible
             .groupBy(::appKey)
             .mapValues { (_, group) ->
                 group.sortedByDescending { it.postTime }
@@ -167,7 +196,10 @@ class SupernovaNotificationListener : NotificationListenerService() {
     ): BadgeCounting.Candidate {
         val notification = sbn.notification
         val extras = notification.extras
-        val canShowBadge = ranking == null || !ranking.getRanking(sbn.key, scratch) || scratch.canShowBadge()
+        val ranked = ranking == null || !ranking.getRanking(sbn.key, scratch)
+        val canShowBadge = ranked || scratch.canShowBadge()
+        val hasSound = ranked ||
+            (scratch.importance >= NotificationManager.IMPORTANCE_DEFAULT && scratch.channel?.sound != null)
         return BadgeCounting.Candidate(
             appKey = appKey(sbn),
             number = notification.number,
@@ -178,7 +210,8 @@ class SupernovaNotificationListener : NotificationListenerService() {
             hasContent = !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() ||
                 !extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank(),
             groupKey = sbn.groupKey.orEmpty(),
-            shortcutId = notification.shortcutId
+            shortcutId = notification.shortcutId,
+            hasSound = hasSound
         )
     }
 

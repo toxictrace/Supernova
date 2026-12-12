@@ -283,6 +283,7 @@
     <string name="badge_style_numeric">Punkte mit Zahl</string>
     <string name="badge_style_dynamic">Dynamische Badges</string>
     <string name="badged_apps">Apps mit Badges</string>
+    <string name="badge_silent_notifications">Badges für lautlose Benachrichtigungen anzeigen</string>
     <string name="badged_apps_all">Alle Apps</string>
     <string name="badge_color">Badge-Farbe</string>
     <string name="badge_color_icon">Passend zum App-Icon</string>

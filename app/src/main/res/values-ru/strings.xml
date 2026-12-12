@@ -320,6 +320,7 @@
     <string name="badge_style_numeric">Точки с числами</string>
     <string name="badge_style_dynamic">Динамические счётчики</string>
     <string name="badged_apps">Приложения со счётчиками</string>
+    <string name="badge_silent_notifications">Показывать бейджи для уведомлений без звука</string>
     <string name="badged_apps_all">Все приложения</string>
     <string name="badge_color">Цвет счётчика</string>
     <string name="badge_color_icon">Как у иконки приложения</string>
