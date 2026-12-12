@@ -301,9 +301,8 @@ class DrawerController(
                     }
                     MotionEvent.ACTION_MOVE -> {
                         track(e)
-                        val dx = e.rawX - downX
                         val dy = e.rawY - downY
-                        if (closeSwipeAllowed && dy > slop && abs(dx) <= dy * VERTICAL_SWIPE_MAX_HORIZONTAL_RATIO && beginClosePull()) {
+                        if (closeSwipeAllowed && dy > slop && beginClosePull()) {
                             pulling = true
                             rv.parent?.requestDisallowInterceptTouchEvent(true)
                             pullTo(-dy)
@@ -594,7 +593,7 @@ class DrawerController(
         // Let a downward swipe close the drawer from anywhere on that list.
         binding.drawerRecycler.addOnItemTouchListener(newPageSwipeClose(onlyWhenContentFits = true))
         binding.drawerTabPager.adapter = drawerTabsPagerAdapter
-        // Give downward gestures within 30 degrees of vertical priority over tab paging.
+        // Give downward gestures priority over tab paging.
         (binding.drawerTabPager.getChildAt(0) as? RecyclerView)?.let { pagerRecycler ->
             pagerRecycler.addOnItemTouchListener(
                 newPageSwipeClose(onlyWhenContentFits = true) { drawerRecycler }
@@ -3301,6 +3300,5 @@ class DrawerController(
         const val ZOOM_FROM = DrawerOpenCurve.ZOOM_FROM
         const val PULL_TO_SEARCH_DP = 56f
         const val VELOCITY_UNITS_MS = 1000
-        const val VERTICAL_SWIPE_MAX_HORIZONTAL_RATIO = 0.57735026f
     }
 }
