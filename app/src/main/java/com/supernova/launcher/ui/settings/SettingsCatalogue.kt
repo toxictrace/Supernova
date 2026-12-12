@@ -1460,11 +1460,6 @@ object SettingsCatalogue {
             R.string.settings_section_folders,
             listOf(
                 SettingItem.Preview(PreviewKind.FOLDER),
-                SettingItem.Toggle(
-                    R.string.folder_badges,
-                    get = { it.folderBadges },
-                    set = { viewModel.set(Pref.folderBadges, it) }
-                ).waitsOn(R.string.badges, badgesOff),
                 SettingItem.Header(R.string.group_folder_icon),
                 rows.choice(
                     R.string.folder_preview_style, FolderPreviewStyle.entries,
@@ -1519,6 +1514,11 @@ object SettingsCatalogue {
                     get = { it.folderLabels },
                     set = { viewModel.set(Pref.folderLabels, it) }
                 ),
+                SettingItem.Toggle(
+                    R.string.folder_badges,
+                    get = { it.folderBadges },
+                    set = { viewModel.set(Pref.folderBadges, it) }
+                ).waitsOn(R.string.badges, badgesOff),
                 *labelOverrideItems(context, viewModel, actions, LabelContext.FOLDER) {
                     needsOn(R.string.folder_labels, !it.folderLabels)
                 }.toTypedArray(),
