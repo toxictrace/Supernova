@@ -306,7 +306,7 @@ class DrawerController(
                         // Classify downward diagonals before the pager claims a horizontal drag.
                         val downwardGesture = dy > 0f &&
                             kotlin.math.hypot(dx, dy) > slop &&
-                            dy >= abs(dx) * 0.2f
+                            dy >= abs(dx)
                         if (closeSwipeAllowed && downwardGesture && beginClosePull()) {
                             pulling = true
                             rv.parent?.requestDisallowInterceptTouchEvent(true)
