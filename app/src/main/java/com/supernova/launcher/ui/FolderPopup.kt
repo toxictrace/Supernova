@@ -12,8 +12,6 @@ import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.PopupWindow
-import android.transition.Transition
-import android.transition.TransitionValues
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -259,7 +257,7 @@ class FolderPopup(private val context: Context) {
                 reveal?.let { playTogether(it.close(closeMs), fade) } ?: play(fade)
             }
         }
-        if (animate) popup.exitTransition = FolderPopupExitTransition(::collapse)
+        if (animate) popup.exitTransition = PopupExit(anchor, ::collapse)
         binding.folderScrim.setOnClickListener { popup.dismiss() }
 
         // Renaming in the title brings up the keyboard, which covered a card
@@ -543,15 +541,3 @@ class FolderPopup(private val context: Context) {
     }
 }
 
- 
-private class FolderPopupExitTransition(
-    private val collapse: () -> android.animation.Animator
-) : Transition() {
-    override fun captureStartValues(transitionValues: TransitionValues) = Unit
-    override fun captureEndValues(transitionValues: TransitionValues) = Unit
-    override fun createAnimator(
-        sceneRoot: ViewGroup,
-        startValues: TransitionValues?,
-        endValues: TransitionValues?
-    ): android.animation.Animator = collapse()
-}
