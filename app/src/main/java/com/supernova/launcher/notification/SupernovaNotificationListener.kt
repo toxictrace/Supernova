@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 // One notification line for the item popup menu: title/text plus the tap
 // intent. Bounded to PREVIEWS_PER_APP entries per app key.
 data class NotificationPreview(
+    val key: String,
     val title: String,
     val text: String,
     val contentIntent: PendingIntent?,
@@ -73,12 +74,14 @@ class SupernovaNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        service = this
         connected = true
         handler.removeCallbacks(refreshRunnable)
         handler.post(refreshRunnable)
     }
 
     override fun onListenerDisconnected() {
+        if (service === this) service = null
         connected = false
         handler.removeCallbacks(refreshRunnable)
         state.value = BadgeState()
@@ -206,6 +209,7 @@ class SupernovaNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return null
         return NotificationPreview(
+            key = sbn.key,
             title = title,
             text = text,
             contentIntent = sbn.notification.contentIntent,
@@ -216,6 +220,9 @@ class SupernovaNotificationListener : NotificationListenerService() {
     companion object {
         private const val PREVIEWS_PER_APP = 2
         private const val REFRESH_DELAY_MS = 100L
+
+        @Volatile
+        private var service: SupernovaNotificationListener? = null
 
         @Volatile
         private var connected = false
@@ -284,5 +291,13 @@ class SupernovaNotificationListener : NotificationListenerService() {
 
         fun previewsFor(packageName: String, userHash: Int): List<NotificationPreview> =
             previews["$userHash/$packageName"].orEmpty()
+
+        fun dismissNotification(key: String): Boolean {
+            val listener = service ?: return false
+            return runCatching {
+                listener.cancelNotification(key)
+                true
+            }.getOrDefault(false)
+        }
     }
 }

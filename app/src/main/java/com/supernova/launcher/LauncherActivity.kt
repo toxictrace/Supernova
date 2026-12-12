@@ -3397,10 +3397,17 @@ class LauncherActivity :
         if (!viewModel.state.value.prefs.popupNotifications) return
         val user = viewModel.appCatalog().userForSerial(userSerial) ?: Process.myUserHandle()
         SupernovaNotificationListener.previewsFor(packageName, user.hashCode()).forEach { preview ->
-            menu.addNotification(preview.title, preview.text) {
-                // The app's own tap intent; a stale one just no-ops.
-                runLogged("open notification") { preview.contentIntent?.let(PendingStarts::send) }
-            }
+            menu.addNotification(
+                preview.title,
+                preview.text,
+                onClick = {
+                    // The app's own tap intent; a stale one just no-ops.
+                    runLogged("open notification") { preview.contentIntent?.let(PendingStarts::send) }
+                },
+                onSwipeDismiss = {
+                    SupernovaNotificationListener.dismissNotification(preview.key)
+                }
+            )
         }
     }
 

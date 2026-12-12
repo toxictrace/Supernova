@@ -11,7 +11,9 @@ import android.text.Spanned
 import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -262,7 +264,12 @@ class SupernovaPopupMenu(
 
     // One "Title — text" line; tapping fires onClick (the notification's
     // contentIntent) and dismisses.
-    fun addNotification(title: String, text: String, onClick: () -> Unit) {
+    fun addNotification(
+        title: String,
+        text: String,
+        onClick: () -> Unit,
+        onSwipeDismiss: () -> Boolean
+    ) {
         beginGroup(Group.NOTIFICATION)
         val label = SpannableStringBuilder().apply {
             if (title.isNotBlank()) {
@@ -272,7 +279,70 @@ class SupernovaPopupMenu(
             if (title.isNotBlank() && text.isNotBlank()) append("  —  ")
             if (text.isNotBlank()) append(text)
         }
-        addGroupRow(buildRow(label, iconView(R.drawable.ic_menu_notification, context.dp(18)), sub = true, onClick), content)
+        val row = buildRow(label, iconView(R.drawable.ic_menu_notification, context.dp(18)), sub = true, onClick)
+        var downX = 0f
+        var downY = 0f
+        var swiping = false
+        row.setOnTouchListener { view, event ->
+            var handled = false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    swiping = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!swiping && kotlin.math.abs(dx) > context.dp(12) &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f
+                    ) {
+                        swiping = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (swiping) {
+                        view.translationX = dx
+                        view.alpha = (1f - kotlin.math.abs(dx) / (view.width.coerceAtLeast(1) * 1.2f)).coerceIn(0.25f, 1f)
+                        handled = true
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (swiping) {
+                        val dx = event.rawX - downX
+                        if (kotlin.math.abs(dx) >= view.width * 0.25f && onSwipeDismiss()) {
+                            val parent = view.parent as? ViewGroup
+                            val emptyGroup = parent?.takeIf { it !== content }
+                            view.animate()
+                                .translationX(if (dx > 0) view.width.toFloat() else -view.width.toFloat())
+                                .alpha(0f)
+                                .setDuration(160)
+                                .withEndAction {
+                                    parent?.removeView(view)
+                                    rowCount = (rowCount - 1).coerceAtLeast(0)
+                                    if (emptyGroup != null && emptyGroup.childCount == 0) {
+                                        (emptyGroup.parent as? ViewGroup)?.removeView(emptyGroup)
+                                        if (tileGroup === emptyGroup) tileGroup = null
+                                    }
+                                }
+                                .start()
+                        } else {
+                            view.animate().translationX(0f).alpha(1f).setDuration(140).start()
+                        }
+                        handled = true
+                    }
+                    swiping = false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (swiping) {
+                        view.animate().translationX(0f).alpha(1f).setDuration(140).start()
+                        handled = true
+                    }
+                    swiping = false
+                }
+            }
+            handled
+        }
+        addGroupRow(row, content)
         rowCount++
     }
 
