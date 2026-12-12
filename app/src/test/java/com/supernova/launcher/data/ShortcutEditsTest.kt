@@ -25,6 +25,21 @@ class ShortcutEditsTest {
     }
 
     @Test
+    fun launcherActionShortcutCanStoreItsHiddenLabel() {
+        val action = shortcut.copy(
+            packageName = null,
+            className = null,
+            shortcutId = null,
+            intentUri = "supernova://action/OPEN_SEARCH"
+        )
+
+        val saved = ShortcutEdits.apply(action, "s", action.label, AppOverride(hideLabel = true))
+
+        assertEquals(true, saved.shortcutEdit?.hideLabel)
+        assertEquals(action.label, saved.label)
+    }
+
+    @Test
     fun aBlankNameKeepsTheOldOne() {
         assertEquals("Call Mum", ShortcutEdits.apply(shortcut, "s", "  ", AppOverride()).label)
     }

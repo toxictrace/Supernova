@@ -4,7 +4,8 @@ package com.supernova.launcher.data
 // own Edit shows it again, in the drawer and on every placed copy. Only the
 // hidden flag goes; names, icons, shapes, styles and swipe actions stay, as
 // Reset custom icons leaves labels alone.
-// Folders and launcher actions have no per-item hidden label.
+// Folders have no per-item hidden label. Launcher-action shortcuts use
+// shortcutEdit like other shortcuts.
 object HiddenLabels {
 
     data class Count(val apps: Int, val shortcuts: Int) {

@@ -5,12 +5,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.Toast
 import com.supernova.launcher.R
+import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.GalleryIconCodec
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.databinding.SheetAppEditBinding
+import com.supernova.launcher.gesture.ActionShortcut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +43,8 @@ object FolderEditSheet {
         val dialog = Sheets.open(context)
         dialog.setContentView(binding.root)
 
+        fun live(): LauncherItem? = viewModel.state.value.model.items.firstOrNull { it.id == folder.id }
+
         val originalName = folder.label
         val originalPack = folder.customIconPack
         val originalIcon = folder.customIconName
@@ -53,9 +57,14 @@ object FolderEditSheet {
         hideAppRows(binding)
         bindIconRows(scope, viewModel, binding, icon, pickPhoto, folderApps(viewModel, folder))
         val isFolder = folder.itemType == ItemType.FOLDER
+        val isLauncherAction = !isFolder && ActionShortcut.decode(folder.intentUri) != null
+        if (isLauncherAction) {
+            binding.hideLabelRow.visibility = View.VISIBLE
+            binding.hideLabelSwitch.isChecked = (live() ?: folder).shortcutEdit?.hideLabel ?: false
+            binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
+        }
 
         // Read live, so a re-open shows what a just-committed pick left.
-        fun live(): LauncherItem? = viewModel.state.value.model.items.firstOrNull { it.id == folder.id }
         var swipeToOpen = live()?.swipeToOpen ?: folder.swipeToOpen
         var upLabel = live()?.swipeLabel
         var downLabel = live()?.swipeLabelDown
@@ -92,8 +101,17 @@ object FolderEditSheet {
         binding.cancelButton.setOnClickListener { dialog.dismiss() }
         binding.saveButton.setOnClickListener {
             val typed = binding.editLabel.text?.toString().orEmpty().trim()
-            if (typed.isNotEmpty() && typed != originalName) {
-                if (isFolder) viewModel.renameFolder(folder.id, typed) else viewModel.renameShortcut(folder.id, typed)
+            if (isFolder) {
+                if (typed.isNotEmpty() && typed != originalName) viewModel.renameFolder(folder.id, typed)
+            } else if (isLauncherAction) {
+                val currentEdit = (live() ?: folder).shortcutEdit ?: AppOverride()
+                viewModel.editShortcut(
+                    folder.id,
+                    typed,
+                    currentEdit.copy(hideLabel = binding.hideLabelSwitch.isChecked)
+                )
+            } else if (typed.isNotEmpty() && typed != originalName) {
+                viewModel.renameShortcut(folder.id, typed)
             }
             if (icon.pack != originalPack || icon.name != originalIcon || icon.photo != originalPhoto ||
                 icon.savedRaw != originalRaw

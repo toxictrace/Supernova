@@ -96,11 +96,10 @@ data class LauncherItem(
     // Folders only, Edit's Reshape switched off: the custom icon (a pack
     // drawable or a photo) is drawn as it is, not fitted to the icon shape.
     val iconRaw: Boolean = false,
-    // Shortcuts that aren't launcher actions: what the item's own Edit
-    // changed - hidden label, a custom icon (pack drawable, app icon or
-    // photo), shape and style. Its label stays in `label`; the shortcut's
-    // own picture stays in iconBase64 and comes back when the custom icon
-    // is reset.
+    // SHORTCUT items: what the item's own Edit changed - hidden label, a
+    // custom icon (pack drawable, app icon or photo), shape and style. Its
+    // label stays in `label`; the shortcut's own picture stays in iconBase64
+    // and comes back when the custom icon is reset.
     val shortcutEdit: AppOverride? = null,
     // APP items only: this copy's own edit from its Edit on the home screen,
     // the dock or a folder. Its name and hidden label are the copy's own; an

@@ -1,8 +1,8 @@
 package com.supernova.launcher.data
 
-// A shortcut's Edit applied to one item: the typed name (blank keeps the
-// old one) and what its Edit sheet changed - hidden label, custom icon,
-// shape and style.
+// A SHORTCUT item's Edit applied to one item: the typed name (blank
+// keeps the old one) and what its Edit sheet changed - hidden label, custom
+// icon, shape and style. This includes launcher-action shortcuts.
 // The shortcut's own picture (iconBase64) is never touched, so resetting the
 // icon to Default brings it back. Anything but that shortcut passes through.
 object ShortcutEdits {

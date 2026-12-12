@@ -66,6 +66,24 @@ class HiddenLabelsTest {
     }
 
     @Test
+    fun launcherActionHiddenLabelIsCountedAndResetWithoutLosingOtherEdits() {
+        val action = LauncherItem(
+            id = "action",
+            itemType = ItemType.SHORTCUT,
+            label = "Open search",
+            intentUri = "supernova://action/OPEN_SEARCH",
+            shortcutEdit = AppOverride(hideLabel = true, iconShape = "CIRCLE")
+        )
+        val actionModel = LauncherModel(items = listOf(action))
+
+        assertEquals(HiddenLabels.Count(apps = 0, shortcuts = 1), HiddenLabels.count(actionModel))
+
+        val reset = HiddenLabels.reset(actionModel)
+        assertEquals(AppOverride(iconShape = "CIRCLE"), reset.items.single().shortcutEdit)
+        assertEquals(HiddenLabels.Count(0, 0), HiddenLabels.count(reset))
+    }
+
+    @Test
     fun resetOfAModelWithoutHiddenLabelsChangesNothing() {
         val plain = HiddenLabels.reset(model)
         assertEquals(plain, HiddenLabels.reset(plain))
