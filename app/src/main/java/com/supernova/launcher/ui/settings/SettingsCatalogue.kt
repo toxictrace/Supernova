@@ -1464,7 +1464,7 @@ object SettingsCatalogue {
                     R.string.folder_badges,
                     get = { it.folderBadges },
                     set = { viewModel.set(Pref.folderBadges, it) }
-                ),
+                ).waitsOn(R.string.badges, badgesOff),
                 SettingItem.Header(R.string.group_folder_icon),
                 rows.choice(
                     R.string.folder_preview_style, FolderPreviewStyle.entries,

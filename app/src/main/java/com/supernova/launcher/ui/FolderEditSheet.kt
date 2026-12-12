@@ -68,12 +68,20 @@ object FolderEditSheet {
             binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
         }
         var folderBadgesChanged = false
+        val badgesEnabled = viewModel.state.value.prefs.badges
         if (isFolder) {
             val current = live() ?: folder
             binding.folderBadgesRow.visibility = View.VISIBLE
             binding.folderBadgesSwitch.isChecked = current.folderBadges ?: viewModel.state.value.prefs.folderBadges
-            binding.folderBadgesRow.setOnClickListener { binding.folderBadgesSwitch.toggle() }
-            binding.folderBadgesSwitch.setOnCheckedChangeListener { _, _ -> folderBadgesChanged = true }
+            binding.folderBadgesRow.isEnabled = badgesEnabled
+            binding.folderBadgesRow.alpha = if (badgesEnabled) 1f else DISABLED_ALPHA
+            binding.folderBadgesSwitch.isEnabled = badgesEnabled
+            binding.folderBadgesRow.setOnClickListener {
+                if (badgesEnabled) binding.folderBadgesSwitch.toggle()
+            }
+            binding.folderBadgesSwitch.setOnCheckedChangeListener { _, _ ->
+                if (badgesEnabled) folderBadgesChanged = true
+            }
         } else {
             binding.folderBadgesRow.visibility = View.GONE
         }
@@ -120,7 +128,7 @@ object FolderEditSheet {
                     folder.id,
                     typed,
                     binding.hideLabelSwitch.isChecked,
-                    binding.folderBadgesSwitch.isChecked.takeIf { folderBadgesChanged }
+                    binding.folderBadgesSwitch.isChecked.takeIf { folderBadgesChanged && badgesEnabled }
                 )
             } else if (isLauncherAction) {
                 val currentEdit = (live() ?: folder).shortcutEdit ?: AppOverride()
