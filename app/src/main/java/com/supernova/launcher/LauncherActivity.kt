@@ -2531,11 +2531,11 @@ class LauncherActivity :
     // than the 42dp base, and an oversized icon used to be clipped to them.
     override fun dockIconBoxPx(prefs: LauncherPrefs): Int {
         val scale = if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale
-        val iconPx = (dp(ICON_BASE_DP) * scale).toInt()
-        val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
-        val box = iconPx + outset * 2
+        val requestedIconPx = (dp(ICON_BASE_DP) * scale).toInt()
         val slotLimit = dockSlotWidthPx - dp(DOCK_ITEM_PADDING_H_DP * 2)
-        return if (slotLimit > 0) minOf(box, slotLimit) else box
+        val iconPx = if (slotLimit > 0) minOf(requestedIconPx, slotLimit) else requestedIconPx
+        val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
+        return iconPx + outset * 2
     }
 
     // The icon box a desktop item draws in, sized for the same reason. It has
@@ -2558,7 +2558,8 @@ class LauncherActivity :
     private var desktopNeed = android.util.Size(0, 0)
     override fun desktopIconNeedPx(prefs: LauncherPrefs): android.util.Size {
         if (prefs !== desktopNeedPrefs) {
-            val box = desktopIconBoxPx(prefs) + dp(ICON_ITEM_PADDING_DP) * 2
+            val iconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
+            val box = iconPx + dp(ICON_ITEM_PADDING_DP) * 2
             val label = if (prefs.showLabels) {
                 val probe = android.widget.TextView(this)
                 LabelStyler.apply(
@@ -5216,12 +5217,6 @@ class LauncherActivity :
             // instead means the column measures what it draws, and the dock
             // grows to fit rather than shaving the icon's top and bottom off.
             val box = dockIconBoxPx(prefs)
-            val scale = if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale
-            val iconPx = (dp(ICON_BASE_DP) * scale).toInt()
-            val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
-            val desiredBox = iconPx + outset * 2
-            val badgePad = if (desiredBox > 0) (outset.toFloat() * box / desiredBox).roundToInt() else 0
-            iconBinding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
             iconBinding.icon.updateLayoutParams { width = box; height = box }
             // Icons align across the row while labels grow downward, so a
             // wrapped label doesn't push its own icon out of line.
@@ -5240,11 +5235,7 @@ class LauncherActivity :
             // cell's width, whatever the icon's size. A large icon's box is
             // twice the size, over its 2x2 cells.
             val span = iconSpan(item)
-            val baseIconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
-            val baseOutset = BadgeDrawable.reservedCornerOutsetPx(baseIconPx, prefs, resources.displayMetrics.density)
             val box = desktopIconBoxPx(prefs) * span
-            val badgePad = baseOutset * span
-            iconBinding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
             iconBinding.icon.updateLayoutParams { width = box; height = box }
         }
         val displayLabel = override?.customLabel ?: item.label
@@ -5310,12 +5301,7 @@ class LauncherActivity :
         val lines = iconBinding.label.maxLines
         val pad = iconBinding.root.paddingTop
         val need = desktopIconNeedPx(prefs)
-        val baseOuter = desktopIconBoxPx(prefs).coerceAtLeast(1)
-        val baseIconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
-        val baseOutset = BadgeDrawable.reservedCornerOutsetPx(baseIconPx, prefs, resources.displayMetrics.density)
-        return WorkspaceCanvas.IconFit(need.width, need.height, baseOuter, pad) { scale, size ->
-            val badgePad = (baseOutset.toFloat() * size / baseOuter).roundToInt()
-            iconBinding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
+        return WorkspaceCanvas.IconFit(need.width, need.height, desktopIconBoxPx(prefs), pad) { scale, size ->
             iconBinding.icon.updateLayoutParams { width = size; height = size }
             iconBinding.label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx * scale)
             iconBinding.label.maxLines = if (scale < 1f) 1 else lines

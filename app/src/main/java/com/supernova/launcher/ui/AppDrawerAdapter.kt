@@ -554,18 +554,6 @@ class AppDrawerAdapter(
     private fun outerIconBasePx(baseIconPx: Int): Int =
         baseIconPx + badgeOutsetPx(baseIconPx) * 2
 
-    private fun applyBadgePadding(icon: View, baseIconPx: Int, outerBoxPx: Int, fitScale: Float = 1f) {
-        density = icon.resources.displayMetrics.density
-        val outset = badgeOutsetPx(baseIconPx)
-        val baseOuter = outerIconBasePx(baseIconPx).coerceAtLeast(1)
-        val pad = (outset.toFloat() * outerBoxPx / baseOuter * fitScale).roundToInt()
-        if (icon.paddingLeft != pad || icon.paddingTop != pad ||
-            icon.paddingRight != pad || icon.paddingBottom != pad
-        ) {
-            icon.setPadding(pad, pad, pad, pad)
-        }
-    }
-
     private fun sizeIcon(root: View, icon: View, basePx: Int, keepInsideTile: Boolean) {
         density = icon.resources.displayMetrics.density
         val box = iconBoxPx(basePx, root.paddingLeft, root.paddingRight, keepInsideTile)
@@ -575,13 +563,16 @@ class AppDrawerAdapter(
             params.height = box
             icon.layoutParams = params
         }
-        applyBadgePadding(icon, basePx, box)
     }
 
     private fun iconBoxPx(basePx: Int, paddingLeft: Int, paddingRight: Int, keepInsideTile: Boolean): Int {
         val box = (outerIconBasePx(basePx) * iconScale).toInt()
         val room = tileWidthPx - paddingLeft - paddingRight
-        return if (keepInsideTile && tileWidthPx > 0 && room > 0) box.coerceAtMost(room) else box
+        return if (badgeOutsetPx(basePx) == 0 && keepInsideTile && tileWidthPx > 0 && room > 0) {
+            box.coerceAtMost(room)
+        } else {
+            box
+        }
     }
 
     private fun applyTileWidth(root: View) {
@@ -603,7 +594,6 @@ class AppDrawerAdapter(
         val box = iconBoxPx(baseIconPx, root.paddingLeft, root.paddingRight, keepInsideTile = true)
         val fit = tileFit(density, box)
         DrawerTileFit.apply(tile, tileHeightPx, box, fit)
-        applyBadgePadding(tile.appIcon, baseIconPx, box, fit.iconScale)
     }
 
     // Hosts the drawer's header view; there is one such view, so a rebind
