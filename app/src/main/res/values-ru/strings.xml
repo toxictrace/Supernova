@@ -1110,7 +1110,7 @@
     <string name="restart_launcher_message">Настройки и главный экран будут закрыты и открыты снова. Данные не будут потеряны.</string>
     <string name="restart">Перезапустить</string>
     <string name="widgets_row">Виджеты</string>
-    <string name="folder_badges">Счётчики папок</string>
+    <string name="folder_badges">Отображать бейджи на папках</string>
     <string name="folder_badges_this">Отображать бейджи на этой папке</string>
     <string name="themed_icons">Тематические иконки</string>
     <string name="icon_variant">Стиль иконки</string>

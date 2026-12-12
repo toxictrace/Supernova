@@ -1150,7 +1150,7 @@
     <string name="restart">Restart</string>
     <!-- Popup row jumping straight to one app's widgets. -->
     <string name="widgets_row">Widgets</string>
-    <string name="folder_badges">Badge folders</string>
+    <string name="folder_badges">Show badges on folders</string>
     <string name="folder_badges_this">Show badges on this folder</string>
     <string name="themed_icons">Themed icons</string>
     <string name="icon_variant">Icon style</string>

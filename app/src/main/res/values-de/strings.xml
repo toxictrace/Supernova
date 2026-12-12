@@ -1024,7 +1024,7 @@
     <string name="restart_launcher_message">Die Einstellungen und der Startbildschirm werden geschlossen und wieder geöffnet. Dabei geht nichts verloren.</string>
     <string name="restart">Neu starten</string>
     <string name="widgets_row">Widgets</string>
-    <string name="folder_badges">Badges auf Ordnern</string>
+    <string name="folder_badges">Badges auf Ordnern anzeigen</string>
     <string name="folder_badges_this">Badges auf diesem Ordner anzeigen</string>
     <string name="themed_icons">Themen-Icons</string>
     <string name="icon_variant">Icon-Stil</string>
