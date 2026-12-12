@@ -2081,7 +2081,7 @@ class DrawerController(
             prefs.labelSingleLine, prefs.labelEvenRows, prefs.labelConfig, prefs.drawerLabels,
             prefs.badges, prefs.badgeStyle, prefs.badgeCounts, prefs.badgeApps,
             prefs.badgeColor, prefs.badgePosition, prefs.badgeScale, prefs.badgeTextColor,
-            prefs.badgeCornerRadius, prefs.badgeOutline, prefs.badgeOnCorner
+            prefs.badgeCornerRadius, prefs.badgeOutline
         ).joinToString("/")
 
     // A launch was recorded while open - most often from the drawer itself,
@@ -2102,15 +2102,9 @@ class DrawerController(
             return (tileLook.iconPx * tileLook.fit.iconScale).roundToInt().coerceAtLeast(1) to tileLook.fit.labelScale
         }
         val baseDp = if (currentStyle == DrawerStyle.VERTICAL_LIST) ROW_ICON_DP else TILE_ICON_DP
-        val baseIconPx = (context.dp(baseDp) * iconScale(prefs)).toInt()
-        val outset = BadgeDrawable.reservedCornerOutsetPx(
-            baseIconPx, prefs, context.resources.displayMetrics.density
-        )
-        val expanded = baseIconPx + outset * 2
-        val size = if (outset > 0) expanded else {
-            expanded.coerceAtMost((gridWidthPx() / columns - context.dp(TILE_SIDE_PADDING_DP)).coerceAtLeast(1))
-        }
-        return size to 1f
+        val iconSizePx = (context.dp(baseDp) * iconScale(prefs)).toInt()
+            .coerceAtMost((gridWidthPx() / columns - context.dp(TILE_SIDE_PADDING_DP)).coerceAtLeast(1))
+        return iconSizePx to 1f
     }
 
     private fun setFrequentRowVisible(prefs: LauncherPrefs, visible: Boolean, list: Boolean) {
@@ -2665,39 +2659,24 @@ class DrawerController(
     // it has in portrait. With no count set, both orientations derive from
     // the available width and land there anyway.
     private fun columnCount(prefs: LauncherPrefs): Int {
+        if (isLandscape() && prefs.drawerColumnsLand > 0) return prefs.drawerColumnsLand
         val metrics = context.resources.displayMetrics
         // The automatic cell grows with the icon it has to hold, and starts
         // wider on a tablet: ten 48dp icons across a 10" screen is a contact
         // sheet, not a drawer.
         val baseCellDp = if (com.supernova.launcher.data.DeviceProfile.isWide(context)) WIDE_CELL_DP else MIN_CELL_DP
-        val baseIconPx = (context.dp(TILE_ICON_DP) * iconScale(prefs)).toInt()
-        val badgeOutset = BadgeDrawable.reservedCornerOutsetPx(baseIconPx, prefs, metrics.density)
-        val minCellPx = (
-            metrics.density * baseCellDp * iconScale(prefs).coerceAtLeast(1f) + badgeOutset * 2
-        ).toInt().coerceAtLeast(1)
+        val minCellPx = (metrics.density * baseCellDp * iconScale(prefs).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
         val width = gridWidthPx(padded = false)
-        if (isLandscape() && prefs.drawerColumnsLand > 0) {
-            return if (badgeOutset > 0) minOf(
-                prefs.drawerColumnsLand, (width / minCellPx).coerceAtLeast(1)
-            ) else prefs.drawerColumnsLand
-        }
-        if (prefs.drawerColumns <= 0) return (width / minCellPx).coerceAtLeast(if (badgeOutset > 0) 1 else 3)
-        if (!isLandscape()) {
-            return if (badgeOutset > 0) minOf(prefs.drawerColumns, (width / minCellPx).coerceAtLeast(1))
-            else prefs.drawerColumns
-        }
+        if (prefs.drawerColumns <= 0) return (width / minCellPx).coerceAtLeast(3)
+        if (!isLandscape()) return prefs.drawerColumns
         // The portrait window is the short edge of this display, minus the
         // side insets the sheet is already clear of.
         val portraitWidth = minOf(metrics.widthPixels, metrics.heightPixels)
             .minus(barInsets.left + barInsets.right)
             .coerceAtLeast(1)
-        val cell = (portraitWidth.toFloat() / prefs.drawerColumns).coerceAtLeast(1f) + badgeOutset * 2
-        // Badge space may reduce the effective count so every cell can hold its badge.
-        return if (badgeOutset > 0) {
-            (width / cell).roundToInt().coerceIn(1, MAX_COLUMNS)
-        } else {
-            (width / cell).roundToInt().coerceIn(prefs.drawerColumns, maxOf(prefs.drawerColumns, MAX_COLUMNS))
-        }
+        val cell = (portraitWidth.toFloat() / prefs.drawerColumns).coerceAtLeast(1f)
+        // Never below the columns asked for, even past MAX_COLUMNS.
+        return (width / cell).roundToInt().coerceIn(prefs.drawerColumns, maxOf(prefs.drawerColumns, MAX_COLUMNS))
     }
 
     // For search's app tiles, which line up with the drawer's grid.
@@ -3183,9 +3162,7 @@ class DrawerController(
     // tile at its minimum.
     private fun minTileHeightPx(prefs: LauncherPrefs): Int {
         val iconGrowth = (context.dp(TILE_ICON_DP) * (iconScale(prefs) - 1f)).roundToInt().coerceAtLeast(0)
-        val iconPx = (context.dp(TILE_ICON_DP) * iconScale(prefs)).toInt()
-        val badgeOutset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, context.resources.displayMetrics.density)
-        return context.dp(TILE_MIN_HEIGHT_DP) + iconGrowth + badgeOutset * 2
+        return context.dp(TILE_MIN_HEIGHT_DP) + iconGrowth
     }
 
     // The vertical grid with Rows set: the list's height shared out between
@@ -3198,26 +3175,14 @@ class DrawerController(
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
         val recycler = drawerRecycler
         val activeAdapter = adapter
-        val requestedRows = setRows(prefs)
+        val rows = setRows(prefs)
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
-        val measured = if (requestedRows > 0 && height > 0) activeAdapter.measureTile(recycler) else null
+        val measured = if (rows > 0 && height > 0) activeAdapter.measureTile(recycler) else null
         val content = measured?.get(0) ?: 0
         val compact = measured?.get(1) ?: 0
         val floored = isLandscape() && !landRowsSet(prefs)
-        // Fewer rows give each tile enough room for the full icon and badge.
-        val badgeOutset = BadgeDrawable.reservedCornerOutsetPx(
-            (context.dp(TILE_ICON_DP) * iconScale(prefs)).toInt(), prefs, context.resources.displayMetrics.density
-        )
-        val rows = if (badgeOutset > 0 && requestedRows > 0 && compact > 0 && height > 0) {
-            minOf(requestedRows, (height / compact).coerceAtLeast(1))
-        } else {
-            requestedRows
-        }
-        val rowHeight = if (measured == null) 0 else {
-            val calculated = DrawerTileFit.rowHeight(height, rows, compact, floored)
-            if (badgeOutset > 0) maxOf(compact, calculated) else calculated
-        }
+        val rowHeight = if (measured == null) 0 else DrawerTileFit.rowHeight(height, rows, compact, floored)
         val targets = if (binding.drawerTabs.tabCount > 0) {
             (tabPageAdapters.values + fallbackAdapter).distinct()
         } else {

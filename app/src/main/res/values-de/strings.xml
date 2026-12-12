@@ -290,8 +290,6 @@
     <string name="badge_corner_radius">Eckenradius</string>
     <string name="badge_outline">Umriss</string>
     <string name="badge_position">Badge-Position</string>
-    <string name="badge_on_corner">Badge auf der Ecke</string>
-    <string name="badge_on_corner_summary">Ragt zur Hälfte über das Icon hinaus und verdeckt weniger davon</string>
     <string name="badge_size">Badge-Größe</string>
     <string name="badge_test">Benachrichtigungs-Badge testen</string>
     <string name="badge_test_summary">Sendet eine Benachrichtigung, damit das Icon der Einstellungen ein Badge bekommt</string>

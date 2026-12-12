@@ -454,7 +454,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     "${prefs.folderColumns},${prefs.folderMode}," +
                     "${prefs.folderIconScale},${prefs.folderMatchDesktop}|" +
                     "${prefs.styleConfig}|" +
-                    "${prefs.badgeTextColor},${prefs.badgeCornerRadius},${prefs.badgeOutline},${prefs.badgeOnCorner}|" +
+                    "${prefs.badgeTextColor},${prefs.badgeCornerRadius},${prefs.badgeOutline}|" +
                     "${prefs.badges},${BadgeStyle.effective(prefs)},${prefs.folderBadges}|" +
                     "${prefs.badgeApps.sorted().joinToString(",")}"
         }

@@ -91,13 +91,6 @@ class WorkspaceCanvas @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
-    // An icon's tile wraps it tightly, so a corner badge (#250) reaches past
-    // the tile's edge, as an icon's shadow nearly does; nothing here may
-    // cut it.
-    init {
-        clipChildren = false
-    }
-
     // True while the page's icons, folders and widgets take no touches of
     // their own (home edit mode, #348): the canvas keeps the whole stream,
     // so a tap is a tap on the page and a long-press lifts it.

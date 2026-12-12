@@ -107,7 +107,6 @@ import com.supernova.launcher.ui.SupernovaPopupMenu
 import com.supernova.launcher.ui.snapToHalfCell
 import com.supernova.launcher.ui.BadgeDiff
 import com.supernova.launcher.ui.BadgeStyle
-import com.supernova.launcher.ui.BadgeDrawable
 import com.supernova.launcher.ui.FolderEditSheet
 import com.supernova.launcher.ui.LabelStyler
 import com.supernova.launcher.ui.SwipeArrowDrawable
@@ -2349,9 +2348,6 @@ class LauncherActivity :
                 // slots evenly, so padding here only narrowed the label - the
                 // reason "Chrome" used to render as "Chro".
                 setPadding(0, dp(DOCK_SLOT_PADDING_V_DP), 0, dp(DOCK_SLOT_PADDING_V_DP))
-                // A corner badge (#250) reaches past its tile.
-                clipChildren = false
-                clipToPadding = false
                 // An empty slot takes its own taps, so they don't fall
                 // through to whatever lies behind the dock.
                 isClickable = true
@@ -2531,21 +2527,15 @@ class LauncherActivity :
     // than the 42dp base, and an oversized icon used to be clipped to them.
     override fun dockIconBoxPx(prefs: LauncherPrefs): Int {
         val scale = if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale
-        val requestedIconPx = (dp(ICON_BASE_DP) * scale).toInt()
+        val box = (dp(ICON_BASE_DP) * scale).toInt()
         val slotLimit = dockSlotWidthPx - dp(DOCK_ITEM_PADDING_H_DP * 2)
-        val iconPx = if (slotLimit > 0) minOf(requestedIconPx, slotLimit) else requestedIconPx
-        val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
-        return iconPx + outset * 2
+        return if (slotLimit > 0) minOf(box, slotLimit) else box
     }
 
     // The icon box a desktop item draws in, sized for the same reason. It has
     // no slot to stay inside: the canvas places an item by its centre, and a
     // big icon's item may be larger than its cell.
-    override fun desktopIconBoxPx(prefs: LauncherPrefs): Int {
-        val iconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
-        val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
-        return iconPx + outset * 2
-    }
+    override fun desktopIconBoxPx(prefs: LauncherPrefs): Int = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
 
     // How many cells a side a desktop icon takes, and how many times the
     // desktop size its icon is drawn: 2 for a large icon.
@@ -2558,8 +2548,7 @@ class LauncherActivity :
     private var desktopNeed = android.util.Size(0, 0)
     override fun desktopIconNeedPx(prefs: LauncherPrefs): android.util.Size {
         if (prefs !== desktopNeedPrefs) {
-            val iconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
-            val box = iconPx + dp(ICON_ITEM_PADDING_DP) * 2
+            val box = desktopIconBoxPx(prefs) + dp(ICON_ITEM_PADDING_DP) * 2
             val label = if (prefs.showLabels) {
                 val probe = android.widget.TextView(this)
                 LabelStyler.apply(
@@ -5234,8 +5223,7 @@ class LauncherActivity :
             // canvas widens to its cell (WorkspaceCanvas), so it runs the
             // cell's width, whatever the icon's size. A large icon's box is
             // twice the size, over its 2x2 cells.
-            val span = iconSpan(item)
-            val box = desktopIconBoxPx(prefs) * span
+            val box = desktopIconBoxPx(prefs) * iconSpan(item)
             iconBinding.icon.updateLayoutParams { width = box; height = box }
         }
         val displayLabel = override?.customLabel ?: item.label

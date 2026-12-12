@@ -118,7 +118,6 @@ class AppDrawerAdapter(
     private var iconScale = 1f
     private var showLabels = true
     private var labelPrefs: com.supernova.launcher.data.LauncherPrefs? = null
-    private var density: Float = 1f
 
     var displayMode: DisplayMode = DisplayMode.TILE
     // Exact tile width for the paged style; 0 = natural width.
@@ -188,7 +187,6 @@ class AppDrawerAdapter(
     fun tileLook(context: android.content.Context): TileLook? {
         if (tileHeightPx <= 0 || tileContentPx <= 0) return null
         val density = context.resources.displayMetrics.density
-        this.density = density
         val side = (TILE_PADDING_H_DP * density).toInt()
         val box = iconBoxPx((TILE_ICON_DP * density).roundToInt(), side, side, keepInsideTile = true)
         return TileLook(tileHeightPx, box, tileFit(density, box))
@@ -271,7 +269,6 @@ class AppDrawerAdapter(
                 labelPrefs?.badgeTextColor != prefs.badgeTextColor ||
                 labelPrefs?.badgeCornerRadius != prefs.badgeCornerRadius ||
                 labelPrefs?.badgeOutline != prefs.badgeOutline ||
-                labelPrefs?.badgeOnCorner != prefs.badgeOnCorner ||
                 labelPrefs?.folderBadges != prefs.folderBadges
             )
         if (this.iconScale == iconScale && this.showLabels == showLabels &&
@@ -548,31 +545,19 @@ class AppDrawerAdapter(
     // also stays inside the tile, as a dock icon's stays inside its slot, so
     // a grid set denser than its icons fit shrinks them instead of clipping
     // them. basePx is the box the layout declares.
-    private fun badgeOutsetPx(baseIconPx: Int): Int =
-        labelPrefs?.let { BadgeDrawable.reservedCornerOutsetPx(baseIconPx, it, density) } ?: 0
-
-    private fun outerIconBasePx(baseIconPx: Int): Int =
-        baseIconPx + badgeOutsetPx(baseIconPx) * 2
-
     private fun sizeIcon(root: View, icon: View, basePx: Int, keepInsideTile: Boolean) {
-        density = icon.resources.displayMetrics.density
         val box = iconBoxPx(basePx, root.paddingLeft, root.paddingRight, keepInsideTile)
         val params = icon.layoutParams
-        if (params.width != box || params.height != box) {
-            params.width = box
-            params.height = box
-            icon.layoutParams = params
-        }
+        if (params.width == box && params.height == box) return
+        params.width = box
+        params.height = box
+        icon.layoutParams = params
     }
 
     private fun iconBoxPx(basePx: Int, paddingLeft: Int, paddingRight: Int, keepInsideTile: Boolean): Int {
-        val box = (outerIconBasePx(basePx) * iconScale).toInt()
+        val box = (basePx * iconScale).toInt()
         val room = tileWidthPx - paddingLeft - paddingRight
-        return if (badgeOutsetPx(basePx) == 0 && keepInsideTile && tileWidthPx > 0 && room > 0) {
-            box.coerceAtMost(room)
-        } else {
-            box
-        }
+        return if (keepInsideTile && tileWidthPx > 0 && room > 0) box.coerceAtMost(room) else box
     }
 
     private fun applyTileWidth(root: View) {
@@ -590,10 +575,8 @@ class AppDrawerAdapter(
     // label is styled.
     private fun applyTileFit(tile: ItemDrawerAppBinding, baseIconPx: Int) {
         val root = tile.root
-        density = root.resources.displayMetrics.density
         val box = iconBoxPx(baseIconPx, root.paddingLeft, root.paddingRight, keepInsideTile = true)
-        val fit = tileFit(density, box)
-        DrawerTileFit.apply(tile, tileHeightPx, box, fit)
+        DrawerTileFit.apply(tile, tileHeightPx, box, tileFit(root.resources.displayMetrics.density, box))
     }
 
     // Hosts the drawer's header view; there is one such view, so a rebind

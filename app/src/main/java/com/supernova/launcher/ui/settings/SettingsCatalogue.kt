@@ -1786,12 +1786,6 @@ object SettingsCatalogue {
                     R.string.badge_position, BadgePosition.entries,
                     { it.badgePosition }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.badgePosition, it) }.waitsOn(R.string.badges, badgesOff),
-                SettingItem.Toggle(
-                    R.string.badge_on_corner,
-                    get = { it.badgeOnCorner },
-                    set = { viewModel.set(Pref.badgeOnCorner, it) },
-                    subtitle = R.string.badge_on_corner_summary
-                ).waitsOn(R.string.badges, badgesOff),
                 SettingItem.Slider(
                     R.string.badge_size,
                     min = 60, max = 160,

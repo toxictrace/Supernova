@@ -315,8 +315,6 @@
     <string name="badge_corner_radius">Corner radius</string>
     <string name="badge_outline">Outline</string>
     <string name="badge_position">Badge position</string>
-    <string name="badge_on_corner">Badge on the corner</string>
-    <string name="badge_on_corner_summary">Half outside the icon, so it covers less of it</string>
     <string name="badge_size">Badge size</string>
     <string name="badge_test">Test notification badge</string>
     <string name="badge_test_summary">Post a notification to badge the Settings icon</string>

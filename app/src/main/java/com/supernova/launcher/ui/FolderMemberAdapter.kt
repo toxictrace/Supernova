@@ -45,9 +45,6 @@ class FolderMemberAdapter(
     // folders, the private space), where tiles have no swipes.
     var attachSwipe: ((View, LauncherItem) -> Unit)? = null
 
-    fun badgeOutsetPx(baseIconPx: Int, density: Float): Int =
-        labelPrefs?.let { BadgeDrawable.reservedCornerOutsetPx(baseIconPx, it, density) } ?: 0
-
     // Rebinds the members in place (a badge moved), keeping the list.
     fun refreshIcons() = notifyItemRangeChanged(0, itemCount)
 
@@ -119,13 +116,9 @@ class FolderMemberAdapter(
             // measures what it draws, so the label sits below the icon. The
             // box stays inside the tile, so more columns than the icons fit
             // shrink them instead of clipping them.
-            val density = binding.root.resources.displayMetrics.density
-            val outset = labelPrefs?.let {
-                BadgeDrawable.reservedCornerOutsetPx(baseIconPx, it, density)
-            } ?: 0
-            var box = ((baseIconPx + outset * 2) * iconScale).toInt()
+            var box = (baseIconPx * iconScale).toInt()
             val room = cellWidthPx - binding.root.paddingLeft - binding.root.paddingRight
-            if (outset == 0 && cellWidthPx > 0 && room > 0) box = box.coerceAtMost(room)
+            if (cellWidthPx > 0 && room > 0) box = box.coerceAtMost(room)
             binding.icon.updateLayoutParams { width = box; height = box }
             val app = item.packageName?.let { pkg ->
                 item.className?.let { cls -> LaunchableApp(pkg, cls, item.label, item.userSerial) }

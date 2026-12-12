@@ -327,8 +327,6 @@
     <string name="badge_corner_radius">Радиус углов</string>
     <string name="badge_outline">Обводка</string>
     <string name="badge_position">Положение счётчика</string>
-    <string name="badge_on_corner">Счётчик в углу</string>
-    <string name="badge_on_corner_summary">Часть счётчика находится за пределами иконки и закрывает меньшую область</string>
     <string name="badge_size">Размер счётчика</string>
     <string name="badge_test">Проверить счётчик уведомлений</string>
     <string name="badge_test_summary">Отправить тестовое уведомление для иконки настроек</string>

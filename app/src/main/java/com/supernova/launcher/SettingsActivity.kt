@@ -1199,10 +1199,6 @@ class SettingsActivity : AppCompatActivity() {
         if (!previews.isTracking) {
             val view = paneView ?: com.supernova.launcher.ui.settings.preview.SettingsPreviewView(this).also {
                 paneView = it
-                // As item_setting_preview.xml has it: a corner badge
-                // reaches above its icon's row (#250).
-                it.clipChildren = false
-                it.clipToPadding = false
                 binding.previewPane.addView(
                     it,
                     // Centred in its card, however short the preview is.

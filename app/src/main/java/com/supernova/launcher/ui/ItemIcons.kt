@@ -44,25 +44,20 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     ): Drawable? {
         val shown = PausedIcon.of(icon, viewModel.state.value, userSerial, packageName)
         val prefs = viewModel.state.value.prefs
-        if (shown == null || packageName == null || !prefs.badges) return shown
         val badges = SupernovaNotificationListener.badgeState.value
         val target = packageName
-            .takeIf { badgeAllowed(prefs, it, className, userSerial) }
+            ?.takeIf { prefs.badges && badgeAllowed(prefs, it, className, userSerial) }
             ?.let { badgeTarget(it, userSerial, shortcutId) }
         val count = target?.let(badges::count) ?: 0
-        val iconColor = if (count > 0) {
-            viewModel.appCatalog().dominantColorFor(userSerial, packageName, className)
-        } else {
-            null
-        }
-        val face = if (count > 0 && BadgeStyle.effective(prefs) == BadgeStyle.DYNAMIC) {
+        if (shown == null || packageName == null || count <= 0) return shown
+        val iconColor = viewModel.appCatalog().dominantColorFor(userSerial, packageName, className)
+        val face = if (BadgeStyle.effective(prefs) == BadgeStyle.DYNAMIC) {
             target?.let(badges::face)?.let {
                 badgeFaces.bitmapFor(it, iconColor ?: BadgeDrawable.DEFAULT_BADGE_COLOR)
             }
         } else {
             null
         }
-        // Keep identical drawable bounds when the count is currently zero.
         return BadgeLook(prefs, context.resources.displayMetrics.density).wrap(shown, count, iconColor, face)
     }
 
