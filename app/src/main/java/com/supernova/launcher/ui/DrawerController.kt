@@ -258,7 +258,10 @@ class DrawerController(
     // Lint can't follow the tracker into finish(), which recycles it on
     // every lift and cancel.
     @android.annotation.SuppressLint("Recycle")
-    private fun newPageSwipeClose(onlyWhenContentFits: Boolean = false): RecyclerView.OnItemTouchListener {
+    private fun newPageSwipeClose(
+        onlyWhenContentFits: Boolean = false,
+        scrollTarget: (RecyclerView) -> RecyclerView = { it }
+    ): RecyclerView.OnItemTouchListener {
         // Under the list's own slop: the page grid reports a vertical scroll
         // even with nothing to scroll, and at its slop it takes the stream.
         val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop / 2
@@ -291,7 +294,7 @@ class DrawerController(
                         downX = e.rawX
                         downY = e.rawY
                         pulling = false
-                        closeSwipeAllowed = !onlyWhenContentFits || !rv.canScrollVertically(-1)
+                        closeSwipeAllowed = !onlyWhenContentFits || !scrollTarget(rv).canScrollVertically(-1)
                         velocity?.recycle()
                         velocity = android.view.VelocityTracker.obtain()
                         track(e)
@@ -300,7 +303,7 @@ class DrawerController(
                         track(e)
                         val dx = e.rawX - downX
                         val dy = e.rawY - downY
-                        if (closeSwipeAllowed && dy > slop && dy > abs(dx) && beginClosePull()) {
+                        if (closeSwipeAllowed && dy > slop && abs(dx) <= dy * VERTICAL_SWIPE_MAX_HORIZONTAL_RATIO && beginClosePull()) {
                             pulling = true
                             rv.parent?.requestDisallowInterceptTouchEvent(true)
                             pullTo(-dy)
@@ -591,17 +594,11 @@ class DrawerController(
         // Let a downward swipe close the drawer from anywhere on that list.
         binding.drawerRecycler.addOnItemTouchListener(newPageSwipeClose(onlyWhenContentFits = true))
         binding.drawerTabPager.adapter = drawerTabsPagerAdapter
-        // Raise ViewPager2's horizontal paging threshold so downward drawer-close
-        // gestures with small sideways drift do not switch tabs.
+        // Give downward gestures within 30 degrees of vertical priority over tab paging.
         (binding.drawerTabPager.getChildAt(0) as? RecyclerView)?.let { pagerRecycler ->
-            runCatching {
-                val touchSlop = RecyclerView::class.java.getDeclaredField("mTouchSlop")
-                touchSlop.isAccessible = true
-                touchSlop.setInt(
-                    pagerRecycler,
-                    (touchSlop.getInt(pagerRecycler) * 2.5f).roundToInt()
-                )
-            }
+            pagerRecycler.addOnItemTouchListener(
+                newPageSwipeClose(onlyWhenContentFits = true) { drawerRecycler }
+            )
         }
         binding.drawerTabPager.offscreenPageLimit = 1
         binding.drawerTabPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
@@ -3304,5 +3301,6 @@ class DrawerController(
         const val ZOOM_FROM = DrawerOpenCurve.ZOOM_FROM
         const val PULL_TO_SEARCH_DP = 56f
         const val VELOCITY_UNITS_MS = 1000
+        const val VERTICAL_SWIPE_MAX_HORIZONTAL_RATIO = 0.57735026f
     }
 }
