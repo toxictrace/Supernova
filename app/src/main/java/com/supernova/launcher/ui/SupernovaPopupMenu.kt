@@ -333,7 +333,7 @@ class SupernovaPopupMenu(
             if (item.title.isNotBlank() && item.text.isNotBlank()) append("  —  ")
             if (item.text.isNotBlank()) append(item.text)
         }
-        val row = buildRow(label, iconView(R.drawable.ic_menu_notification, context.dp(18)), sub = true, item.onClick)
+        val row = buildRow(label, iconView(R.drawable.ic_menu_notification, context.dp(18)), sub = true, item.onClick, autoScroll = true)
         var downX = 0f
         var downY = 0f
         var swiping = false
@@ -762,7 +762,8 @@ class SupernovaPopupMenu(
         label: CharSequence,
         icon: ImageView,
         sub: Boolean,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        autoScroll: Boolean = false
     ): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -796,14 +797,29 @@ class SupernovaPopupMenu(
             }
         }
         row.addView(icon)
-        row.addView(
+        val textView = if (autoScroll) {
+            TextView(context).apply {
+                text = label
+                setSingleLine(true)
+                ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+                marqueeRepeatLimit = -1
+                isSelected = true
+                setHorizontallyScrolling(true)
+                maxWidth = context.dp(220)
+                setTextColor(if (sub) subTextColor else textColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sub) 13f else 14f)
+            }
+        } else {
             FadingTextView(context).apply {
                 text = label
                 maxLines = 1
                 maxWidth = context.dp(220)
                 setTextColor(if (sub) subTextColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sub) 13f else 14f)
-            },
+            }
+        }
+        row.addView(
+            textView,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
