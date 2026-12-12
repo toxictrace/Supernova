@@ -107,7 +107,9 @@ data class LauncherItem(
     // the drawer's (appOverrides) - see AppItemEdits.
     val appEdit: AppOverride? = null,
     // Folders only: hide this placed folder's label under its workspace icon.
-    val folderHideLabel: Boolean = false
+    val folderHideLabel: Boolean = false,
+    // Folders only: null follows the global folder-badge default; a value overrides it.
+    val folderBadges: Boolean? = null
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the

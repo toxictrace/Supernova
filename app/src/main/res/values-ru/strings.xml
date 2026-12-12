@@ -1111,6 +1111,7 @@
     <string name="restart">Перезапустить</string>
     <string name="widgets_row">Виджеты</string>
     <string name="folder_badges">Счётчики папок</string>
+    <string name="folder_badges_this">Отображать бейджи на этой папке</string>
     <string name="themed_icons">Тематические иконки</string>
     <string name="icon_variant">Стиль иконки</string>
     <string name="variant_default">По умолчанию</string>

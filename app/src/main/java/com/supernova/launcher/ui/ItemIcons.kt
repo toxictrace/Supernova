@@ -77,7 +77,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     // allowlist; 0 unless folder badges are on.
     fun folderBadgeCount(folder: LauncherItem): Int {
         val prefs = viewModel.state.value.prefs
-        if (!prefs.badges || !prefs.folderBadges) return 0
+        if (!prefs.badges || !(folder.folderBadges ?: prefs.folderBadges)) return 0
         val targets = viewModel.folderLeaves(folder.id).mapNotNull { member ->
             member.packageName
                 ?.takeIf { badgeAllowed(prefs, it, member.className, member.userSerial) }

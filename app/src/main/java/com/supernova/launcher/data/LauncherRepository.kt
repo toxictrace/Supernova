@@ -416,11 +416,15 @@ class LauncherRepository(private val context: Context) {
     }
 
     // A folder's name and hidden home-screen label are saved together.
-    suspend fun editFolder(folderId: String, name: String, hideLabel: Boolean) {
+    suspend fun editFolder(folderId: String, name: String, hideLabel: Boolean, folderBadges: Boolean? = null) {
         mutate { current ->
             current.copy(items = current.items.map { item ->
                 if (item.id == folderId && item.itemType == ItemType.FOLDER) {
-                    item.copy(label = name.trim().ifEmpty { item.label }, folderHideLabel = hideLabel)
+                    item.copy(
+                        label = name.trim().ifEmpty { item.label },
+                        folderHideLabel = hideLabel,
+                        folderBadges = folderBadges ?: item.folderBadges
+                    )
                 } else {
                     item
                 }

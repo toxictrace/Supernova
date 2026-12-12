@@ -150,6 +150,22 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/folderBadgesRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/folder_badges_this" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/folderBadgesSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/folder_badges_this" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/iconRow"
                 style="@style/SheetRow">
 

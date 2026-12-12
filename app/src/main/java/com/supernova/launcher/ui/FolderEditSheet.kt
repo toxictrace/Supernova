@@ -67,6 +67,16 @@ object FolderEditSheet {
             }
             binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
         }
+        var folderBadgesChanged = false
+        if (isFolder) {
+            val current = live() ?: folder
+            binding.folderBadgesRow.visibility = View.VISIBLE
+            binding.folderBadgesSwitch.isChecked = current.folderBadges ?: viewModel.state.value.prefs.folderBadges
+            binding.folderBadgesRow.setOnClickListener { binding.folderBadgesSwitch.toggle() }
+            binding.folderBadgesSwitch.setOnCheckedChangeListener { _, _ -> folderBadgesChanged = true }
+        } else {
+            binding.folderBadgesRow.visibility = View.GONE
+        }
 
         // Read live, so a re-open shows what a just-committed pick left.
         var swipeToOpen = live()?.swipeToOpen ?: folder.swipeToOpen
@@ -106,7 +116,12 @@ object FolderEditSheet {
         binding.saveButton.setOnClickListener {
             val typed = binding.editLabel.text?.toString().orEmpty().trim()
             if (isFolder) {
-                viewModel.editFolder(folder.id, typed, binding.hideLabelSwitch.isChecked)
+                viewModel.editFolder(
+                    folder.id,
+                    typed,
+                    binding.hideLabelSwitch.isChecked,
+                    binding.folderBadgesSwitch.isChecked.takeIf { folderBadgesChanged }
+                )
             } else if (isLauncherAction) {
                 val currentEdit = (live() ?: folder).shortcutEdit ?: AppOverride()
                 viewModel.editShortcut(
