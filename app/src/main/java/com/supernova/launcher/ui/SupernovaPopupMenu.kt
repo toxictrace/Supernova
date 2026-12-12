@@ -267,8 +267,8 @@ class SupernovaPopupMenu(
     fun addNotification(
         title: String,
         text: String,
-        onClick: () -> Unit,
-        onSwipeDismiss: () -> Boolean
+        onSwipeDismiss: () -> Boolean = { false },
+        onClick: () -> Unit
     ) {
         beginGroup(Group.NOTIFICATION)
         val label = SpannableStringBuilder().apply {
