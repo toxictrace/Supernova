@@ -105,7 +105,9 @@ data class LauncherItem(
     // the dock or a folder. Its name and hidden label are the copy's own; an
     // icon, shape or style set here is too, and with none set the copy draws
     // the drawer's (appOverrides) - see AppItemEdits.
-    val appEdit: AppOverride? = null
+    val appEdit: AppOverride? = null,
+    // Folders only: hide this placed folder's label under its workspace icon.
+    val folderHideLabel: Boolean = false
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the

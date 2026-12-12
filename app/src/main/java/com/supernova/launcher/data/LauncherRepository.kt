@@ -415,6 +415,19 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // A folder's name and hidden home-screen label are saved together.
+    suspend fun editFolder(folderId: String, name: String, hideLabel: Boolean) {
+        mutate { current ->
+            current.copy(items = current.items.map { item ->
+                if (item.id == folderId && item.itemType == ItemType.FOLDER) {
+                    item.copy(label = name.trim().ifEmpty { item.label }, folderHideLabel = hideLabel)
+                } else {
+                    item
+                }
+            })
+        }
+    }
+
     // A placed shortcut's own label (a pinned shortcut, a launcher action,
     // a picked activity). An app icon's rename is an app override instead.
     suspend fun renameShortcut(itemId: String, label: String) {

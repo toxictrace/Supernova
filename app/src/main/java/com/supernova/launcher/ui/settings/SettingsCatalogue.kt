@@ -1681,6 +1681,9 @@ object SettingsCatalogue {
                                 },
                                 count.shortcuts.takeIf { it > 0 }?.let {
                                     context.resources.getQuantityString(R.plurals.custom_icon_shortcuts, it, it)
+                                },
+                                count.folders.takeIf { it > 0 }?.let {
+                                    context.resources.getQuantityString(R.plurals.custom_icon_folders, it, it)
                                 }
                             ).joinToString(", ")
                         }
@@ -1689,7 +1692,7 @@ object SettingsCatalogue {
                 ),
                 SettingItem.Header(R.string.group_label_rows),
                 rows.color(R.string.label_color, { it.labelColor }) { viewModel.set(Pref.labelColor, it) },
-                // Bulk undo for labels hidden one app or shortcut at a time.
+                // Bulk undo for labels hidden on apps, shortcuts and folders.
                 SettingItem.Row(
                     R.string.reset_hidden_labels,
                     subtitle = { _ ->

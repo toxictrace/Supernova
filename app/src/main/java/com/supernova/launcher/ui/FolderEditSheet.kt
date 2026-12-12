@@ -58,9 +58,13 @@ object FolderEditSheet {
         bindIconRows(scope, viewModel, binding, icon, pickPhoto, folderApps(viewModel, folder))
         val isFolder = folder.itemType == ItemType.FOLDER
         val isLauncherAction = !isFolder && ActionShortcut.decode(folder.intentUri) != null
-        if (isLauncherAction) {
+        if (isFolder || isLauncherAction) {
             binding.hideLabelRow.visibility = View.VISIBLE
-            binding.hideLabelSwitch.isChecked = (live() ?: folder).shortcutEdit?.hideLabel ?: false
+            binding.hideLabelSwitch.isChecked = if (isFolder) {
+                (live() ?: folder).folderHideLabel
+            } else {
+                (live() ?: folder).shortcutEdit?.hideLabel ?: false
+            }
             binding.hideLabelRow.setOnClickListener { binding.hideLabelSwitch.toggle() }
         }
 
@@ -102,7 +106,7 @@ object FolderEditSheet {
         binding.saveButton.setOnClickListener {
             val typed = binding.editLabel.text?.toString().orEmpty().trim()
             if (isFolder) {
-                if (typed.isNotEmpty() && typed != originalName) viewModel.renameFolder(folder.id, typed)
+                viewModel.editFolder(folder.id, typed, binding.hideLabelSwitch.isChecked)
             } else if (isLauncherAction) {
                 val currentEdit = (live() ?: folder).shortcutEdit ?: AppOverride()
                 viewModel.editShortcut(

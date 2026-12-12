@@ -2398,7 +2398,7 @@ class LauncherActivity :
     // it, and the first render can happen before the row has been measured.
     private fun dockSignature(state: LauncherUiState): List<Any?> {
         val items = viewModel.dockItems().joinToString(";") { item ->
-            "${item.id}:${item.rank}:${item.label}:${item.packageName}/${item.className}" +
+            "${item.id}:${item.rank}:${item.label}:${item.packageName}/${item.className}:${item.folderHideLabel}" +
                 // The swipes decide the icon's touch handling and its mark.
                 ":${item.swipeAction}:${item.swipeActionDown}:${item.swipeToOpen}" +
                 PausedIcon.mark(state, item.userSerial, item.packageName) +
@@ -5203,7 +5203,8 @@ class LauncherActivity :
         val override = viewModel.overrideFor(item)
         val inDock = item.container == ContainerType.DOCK
         val labelVisible = (if (inDock) prefs.dockLabels else prefs.showLabels) &&
-            !(override?.hideLabel ?: false)
+            !(override?.hideLabel ?: false) &&
+            !(item.itemType == ItemType.FOLDER && item.folderHideLabel)
         if (inDock) {
             // The dock splits a fixed width dockCount ways, so scaleX/scaleY
             // here drew outside the slot and was clipped by it. Sizing the box

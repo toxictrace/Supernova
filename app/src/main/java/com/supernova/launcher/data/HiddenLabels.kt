@@ -4,17 +4,18 @@ package com.supernova.launcher.data
 // own Edit shows it again, in the drawer and on every placed copy. Only the
 // hidden flag goes; names, icons, shapes, styles and swipe actions stay, as
 // Reset custom icons leaves labels alone.
-// Folders have no per-item hidden label. Launcher-action shortcuts use
-// shortcutEdit like other shortcuts.
+// Folder labels are stored on the folder item. Launcher-action shortcuts
+// use shortcutEdit like other shortcuts.
 object HiddenLabels {
 
-    data class Count(val apps: Int, val shortcuts: Int) {
-        val total: Int get() = apps + shortcuts
+    data class Count(val apps: Int, val shortcuts: Int, val folders: Int = 0) {
+        val total: Int get() = apps + shortcuts + folders
     }
 
     fun count(model: LauncherModel): Count = Count(
         apps = model.appOverrides.values.count { it.hideLabel } + model.items.count { it.appEdit?.hideLabel == true },
-        shortcuts = model.items.count { it.shortcutEdit?.hideLabel == true }
+        shortcuts = model.items.count { it.shortcutEdit?.hideLabel == true },
+        folders = model.items.count { it.itemType == ItemType.FOLDER && it.folderHideLabel }
     )
 
     fun reset(model: LauncherModel): LauncherModel = model.copy(
@@ -25,6 +26,8 @@ object HiddenLabels {
             val edit = item.shortcutEdit
             val own = item.appEdit
             when {
+                item.itemType == ItemType.FOLDER && item.folderHideLabel ->
+                    item.copy(folderHideLabel = false)
                 edit?.hideLabel == true ->
                     item.copy(shortcutEdit = edit.copy(hideLabel = false).takeUnless { it.isEmpty() })
                 own?.hideLabel == true -> item.copy(appEdit = own.copy(hideLabel = false).takeUnless { it.isEmpty() })

@@ -135,8 +135,8 @@
     <string name="reset_custom_icons_shortcuts">Ярлыки и контакты</string>
     <string name="reset_hidden_labels">Сбросить скрытые подписи</string>
     <string name="reset_hidden_labels_none">Нет скрытых подписей</string>
-    <string name="reset_hidden_labels_none_toast">Нет приложений или ярлыков со скрытыми подписями</string>
-    <string name="reset_hidden_labels_message">Названия всех приложений и ярлыков со скрытыми подписями снова станут видимыми. Имена, иконки и действия свайпа не изменятся.</string>
+    <string name="reset_hidden_labels_none_toast">Нет приложений, папок или ярлыков со скрытыми подписями</string>
+    <string name="reset_hidden_labels_message">Названия всех приложений, папок и ярлыков со скрытыми подписями снова станут видимыми. Имена, иконки и действия свайпа не изменятся.</string>
     <plurals name="custom_icon_apps">
         <item quantity="one">%d приложение</item>
         <item quantity="few">%d приложения</item>

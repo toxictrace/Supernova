@@ -492,7 +492,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             .joinToString(";") {
                 "${it.id}:${it.cellX},${it.cellY},${it.spanX},${it.spanY},${it.halfCells}," +
                     "${it.workspaceX},${it.workspaceY},${it.label}," +
-                    "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
+                    "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.folderHideLabel},${it.widgetPadding}," +
                     "${it.appWidgetId}" +
                     PausedIcon.mark(state, it.userSerial, it.packageName) +
                     FolderIconDrawable.customIconKey(it) +

@@ -936,6 +936,9 @@ class LauncherViewModel(
 
     fun renameFolder(folderId: String, name: String) = persist { repository.renameFolder(folderId, name) }
 
+    fun editFolder(folderId: String, name: String, hideLabel: Boolean) =
+        persist { repository.editFolder(folderId, name, hideLabel) }
+
     fun sortFolder(folderId: String) = persist { repository.sortFolder(folderId) }
 
     fun reorderFolder(folderId: String, orderedIds: List<String>) =
