@@ -591,15 +591,15 @@ class DrawerController(
         // Let a downward swipe close the drawer from anywhere on that list.
         binding.drawerRecycler.addOnItemTouchListener(newPageSwipeClose(onlyWhenContentFits = true))
         binding.drawerTabPager.adapter = drawerTabsPagerAdapter
-        // ViewPager2 uses a paging touch slop. Raise it slightly so diagonal
-        // downward gestures do not switch drawer tabs accidentally.
+        // Raise ViewPager2's horizontal paging threshold so downward drawer-close
+        // gestures with small sideways drift do not switch tabs.
         (binding.drawerTabPager.getChildAt(0) as? RecyclerView)?.let { pagerRecycler ->
             runCatching {
                 val touchSlop = RecyclerView::class.java.getDeclaredField("mTouchSlop")
                 touchSlop.isAccessible = true
                 touchSlop.setInt(
                     pagerRecycler,
-                    (touchSlop.getInt(pagerRecycler) * 1.5f).roundToInt()
+                    (touchSlop.getInt(pagerRecycler) * 2.5f).roundToInt()
                 )
             }
         }
