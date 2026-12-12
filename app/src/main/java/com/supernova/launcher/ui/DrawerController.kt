@@ -1351,6 +1351,12 @@ class DrawerController(
     // settle on the next open, and a pull can place it anywhere instantly)
     // and leaves the screen by going GONE.
     private fun parkSheet() {
+        // A drawer can close while its tab pager is between pages. Snap it to
+        // the selected item and reapply the transformer before the next open.
+        binding.drawerTabPager.let { pager ->
+            pager.setCurrentItem(pager.currentItem, false)
+            pager.requestTransform()
+        }
         val sheet = binding.drawerSheet
         sheet.animate().cancel()
         progressAnimator?.cancel()
