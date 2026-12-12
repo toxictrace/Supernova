@@ -154,7 +154,6 @@ class SupernovaNotificationListener : NotificationListenerService() {
             .mapValues { (_, group) ->
                 group.sortedByDescending { it.postTime }
                     .mapNotNull(::previewOf)
-                    .take(PREVIEWS_PER_APP)
             }
             .filterValues { it.isNotEmpty() }
     }
@@ -218,7 +217,6 @@ class SupernovaNotificationListener : NotificationListenerService() {
     }
 
     companion object {
-        private const val PREVIEWS_PER_APP = 2
         private const val REFRESH_DELAY_MS = 100L
 
         @Volatile

@@ -100,6 +100,7 @@ import com.supernova.launcher.ui.DesktopPreviewsOverlay
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupExtraRow
 import com.supernova.launcher.ui.PopupRows
+import com.supernova.launcher.ui.PopupNotificationItem
 import com.supernova.launcher.ui.HomeOrientation
 import com.supernova.launcher.ui.WallpaperScrollMode
 import com.supernova.launcher.ui.SupernovaPopupMenu
@@ -3390,25 +3391,22 @@ class LauncherActivity :
         return menu
     }
 
-    // Up to two notification lines on top of the popup, gated by the pref and
-    // by notification access (previews are empty without the listener).
+    // Four notification lines stay visible; swiping one advances the queue.
     private fun addNotificationRows(menu: SupernovaPopupMenu, packageName: String?, userSerial: Long) {
         packageName ?: return
         if (!viewModel.state.value.prefs.popupNotifications) return
         val user = viewModel.appCatalog().userForSerial(userSerial) ?: Process.myUserHandle()
-        SupernovaNotificationListener.previewsFor(packageName, user.hashCode()).forEach { preview ->
-            menu.addNotification(
-                preview.title,
-                preview.text,
+        val entries = SupernovaNotificationListener.previewsFor(packageName, user.hashCode()).map { preview ->
+            PopupNotificationItem(
+                title = preview.title,
+                text = preview.text,
+                onSwipeDismiss = { SupernovaNotificationListener.dismissNotification(preview.key) },
                 onClick = {
-                    // The app's own tap intent; a stale one just no-ops.
                     runLogged("open notification") { preview.contentIntent?.let(PendingStarts::send) }
-                },
-                onSwipeDismiss = {
-                    SupernovaNotificationListener.dismissNotification(preview.key)
                 }
             )
         }
+        menu.addNotifications(entries)
     }
 
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is

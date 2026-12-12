@@ -75,6 +75,13 @@ object PopupRows {
         else PopupExtraRow.entries.filter { it in rows }.joinToString(",") { it.name }
 }
 
+data class PopupNotificationItem(
+    val title: String,
+    val text: String,
+    val onSwipeDismiss: () -> Boolean,
+    val onClick: () -> Unit
+)
+
 // The launcher's own item context menu: a PopupWindow styled by the resolved
 // POPUP surface, with leading icons, an optional notification-preview block
 // on top and an app-shortcut block below, both divider-separated.
@@ -220,6 +227,19 @@ class SupernovaPopupMenu(
         if (!focusableOnShow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             isTouchModal = false
         }
+        // Taps in the transparent shadow gutter are outside the visible
+        // menu too. PopupWindow otherwise treats that padding as menu content.
+        setTouchInterceptor { _, event ->
+            val inset = context.dp(SHADOW_PAD_DP)
+            val outsideCard = event.x < inset || event.y < inset ||
+                event.x >= width - inset || event.y >= height - inset
+            if (isModal && event.actionMasked == MotionEvent.ACTION_DOWN && outsideCard) {
+                dismiss()
+                true
+            } else {
+                false
+            }
+        }
         // 0 (not the -1 default) so disabling animations kills the system's
         // fallback popup transition too.
         animationStyle = if (animate) R.style.FolderPopupAnimation else 0
@@ -255,6 +275,8 @@ class SupernovaPopupMenu(
 
     private var lastGroup: Group? = null
     private var rowCount = 0
+    private var measureBoundsWidth = 0
+    private var measureBoundsHeight = 0
 
     val hasRows: Boolean get() = rowCount > 0
 
@@ -264,22 +286,51 @@ class SupernovaPopupMenu(
 
     // One "Title — text" line; tapping fires onClick (the notification's
     // contentIntent) and dismisses.
-    fun addNotification(
-        title: String,
-        text: String,
-        onSwipeDismiss: () -> Boolean = { false },
-        onClick: () -> Unit
-    ) {
+    // Single-row API retained for the settings preview.
+    fun addNotification(title: String, text: String, onClick: () -> Unit) {
+        addNotifications(
+            listOf(
+                PopupNotificationItem(
+                    title = title,
+                    text = text,
+                    onSwipeDismiss = { false },
+                    onClick = onClick
+                )
+            )
+        )
+    }
+
+    // Notification previews form a rolling queue: four rows stay visible,
+    // and each successful swipe brings the next active notification in.
+    fun addNotifications(items: List<PopupNotificationItem>) {
+        if (items.isEmpty()) return
         beginGroup(Group.NOTIFICATION)
+        val parent = tileGroup ?: content
+        val queue = ArrayDeque(items.drop(MAX_NOTIFICATION_ROWS))
+        var insertIndex = parent.childCount
+        items.take(MAX_NOTIFICATION_ROWS).forEach { item ->
+            parent.addView(buildNotificationRow(item, parent, queue, { insertIndex }, { insertIndex = it }))
+            insertIndex++
+            rowCount++
+        }
+    }
+
+    private fun buildNotificationRow(
+        item: PopupNotificationItem,
+        parent: LinearLayout,
+        queue: ArrayDeque<PopupNotificationItem>,
+        getInsertIndex: () -> Int,
+        setInsertIndex: (Int) -> Unit
+    ): View {
         val label = SpannableStringBuilder().apply {
-            if (title.isNotBlank()) {
-                append(title)
+            if (item.title.isNotBlank()) {
+                append(item.title)
                 setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            if (title.isNotBlank() && text.isNotBlank()) append("  —  ")
-            if (text.isNotBlank()) append(text)
+            if (item.title.isNotBlank() && item.text.isNotBlank()) append("  —  ")
+            if (item.text.isNotBlank()) append(item.text)
         }
-        val row = buildRow(label, iconView(R.drawable.ic_menu_notification, context.dp(18)), sub = true, onClick)
+        val row = buildRow(label, iconView(R.drawable.ic_menu_notification, context.dp(18)), sub = true, item.onClick)
         var downX = 0f
         var downY = 0f
         var swiping = false
@@ -309,20 +360,33 @@ class SupernovaPopupMenu(
                 MotionEvent.ACTION_UP -> {
                     if (swiping) {
                         val dx = event.rawX - downX
-                        if (kotlin.math.abs(dx) >= view.width * 0.25f && onSwipeDismiss()) {
-                            val parent = view.parent as? ViewGroup
-                            val emptyGroup = parent?.takeIf { it !== content }
+                        if (kotlin.math.abs(dx) >= view.width * 0.25f && item.onSwipeDismiss()) {
                             view.animate()
                                 .translationX(if (dx > 0) view.width.toFloat() else -view.width.toFloat())
                                 .alpha(0f)
                                 .setDuration(160)
                                 .withEndAction {
-                                    parent?.removeView(view)
+                                    val oldIndex = parent.indexOfChild(view)
+                                    parent.removeView(view)
                                     rowCount = (rowCount - 1).coerceAtLeast(0)
-                                    if (emptyGroup != null && emptyGroup.childCount == 0) {
-                                        (emptyGroup.parent as? ViewGroup)?.removeView(emptyGroup)
-                                        if (tileGroup === emptyGroup) tileGroup = null
+                                    var insertion = getInsertIndex()
+                                    if (oldIndex >= 0 && oldIndex < insertion) insertion--
+                                    setInsertIndex(insertion)
+                                    val next = queue.removeFirstOrNull()
+                                    if (next != null) {
+                                        val nextRow = buildNotificationRow(next, parent, queue, getInsertIndex, setInsertIndex)
+                                        val at = getInsertIndex().coerceIn(0, parent.childCount)
+                                        parent.addView(nextRow, at)
+                                        setInsertIndex(at + 1)
+                                        rowCount++
+                                        nextRow.alpha = 0f
+                                        nextRow.translationY = context.dp(10).toFloat()
+                                        nextRow.animate().alpha(1f).translationY(0f).setDuration(180).start()
+                                    } else if (parent !== content && parent.childCount == 0) {
+                                        (parent.parent as? ViewGroup)?.removeView(parent)
+                                        if (tileGroup === parent) tileGroup = null
                                     }
+                                    resizeToContent()
                                 }
                                 .start()
                         } else {
@@ -342,8 +406,7 @@ class SupernovaPopupMenu(
             }
             handled
         }
-        addGroupRow(row, content)
-        rowCount++
+        return row
     }
 
     fun addRow(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
@@ -544,6 +607,8 @@ class SupernovaPopupMenu(
         val popupParent = windowAnchor ?: anchor.rootView
         val boundsWindow = (context as? android.app.Activity)?.window?.decorView ?: popupParent
         val pad = context.dp(SHADOW_PAD_DP)
+        measureBoundsWidth = boundsWindow.width
+        measureBoundsHeight = boundsWindow.height
         val root = popup.contentView
         root.measure(
             View.MeasureSpec.makeMeasureSpec(boundsWindow.width, View.MeasureSpec.AT_MOST),
@@ -594,6 +659,23 @@ class SupernovaPopupMenu(
             cardTop - pad + boundsScreen[1] - parentScreen[1]
         )
         return this
+    }
+
+    private fun resizeToContent() {
+        if (!popup.isShowing || measureBoundsWidth <= 0 || measureBoundsHeight <= 0) return
+        val root = popup.contentView
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(popup.width, View.MeasureSpec.EXACTLY),
+            if (scrollable) {
+                View.MeasureSpec.makeMeasureSpec(measureBoundsHeight, View.MeasureSpec.AT_MOST)
+            } else {
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            }
+        )
+        val newHeight = root.measuredHeight
+        if (newHeight > 0 && newHeight != popup.height) {
+            popup.update(popup.width, newHeight)
+        }
     }
 
     fun dismiss() = popup.dismiss()
@@ -732,6 +814,7 @@ class SupernovaPopupMenu(
         private const val ACTION_ICON_DP = 48
         private const val ACTION_ICON_PAD_DP = 14
         private const val ACTION_ICONS_PER_ROW = 5
+        private const val MAX_NOTIFICATION_ROWS = 4
         // Row geometry from the menu's edge: the icons' centre line, the
         // labels' start, and how far the shortcut card and tile groups sit in.
         private const val ICON_CENTER_DP = 28
