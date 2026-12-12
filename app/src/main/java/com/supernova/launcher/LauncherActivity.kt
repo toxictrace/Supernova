@@ -107,6 +107,7 @@ import com.supernova.launcher.ui.SupernovaPopupMenu
 import com.supernova.launcher.ui.snapToHalfCell
 import com.supernova.launcher.ui.BadgeDiff
 import com.supernova.launcher.ui.BadgeStyle
+import com.supernova.launcher.ui.BadgeDrawable
 import com.supernova.launcher.ui.FolderEditSheet
 import com.supernova.launcher.ui.LabelStyler
 import com.supernova.launcher.ui.SwipeArrowDrawable
@@ -2530,7 +2531,9 @@ class LauncherActivity :
     // than the 42dp base, and an oversized icon used to be clipped to them.
     override fun dockIconBoxPx(prefs: LauncherPrefs): Int {
         val scale = if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale
-        val box = (dp(ICON_BASE_DP) * scale).toInt()
+        val iconPx = (dp(ICON_BASE_DP) * scale).toInt()
+        val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
+        val box = iconPx + outset * 2
         val slotLimit = dockSlotWidthPx - dp(DOCK_ITEM_PADDING_H_DP * 2)
         return if (slotLimit > 0) minOf(box, slotLimit) else box
     }
@@ -2538,7 +2541,11 @@ class LauncherActivity :
     // The icon box a desktop item draws in, sized for the same reason. It has
     // no slot to stay inside: the canvas places an item by its centre, and a
     // big icon's item may be larger than its cell.
-    override fun desktopIconBoxPx(prefs: LauncherPrefs): Int = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
+    override fun desktopIconBoxPx(prefs: LauncherPrefs): Int {
+        val iconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
+        val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
+        return iconPx + outset * 2
+    }
 
     // How many cells a side a desktop icon takes, and how many times the
     // desktop size its icon is drawn: 2 for a large icon.
@@ -5209,6 +5216,12 @@ class LauncherActivity :
             // instead means the column measures what it draws, and the dock
             // grows to fit rather than shaving the icon's top and bottom off.
             val box = dockIconBoxPx(prefs)
+            val scale = if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale
+            val iconPx = (dp(ICON_BASE_DP) * scale).toInt()
+            val outset = BadgeDrawable.reservedCornerOutsetPx(iconPx, prefs, resources.displayMetrics.density)
+            val desiredBox = iconPx + outset * 2
+            val badgePad = if (desiredBox > 0) (outset.toFloat() * box / desiredBox).roundToInt() else 0
+            iconBinding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
             iconBinding.icon.updateLayoutParams { width = box; height = box }
             // Icons align across the row while labels grow downward, so a
             // wrapped label doesn't push its own icon out of line.
@@ -5226,7 +5239,12 @@ class LauncherActivity :
             // canvas widens to its cell (WorkspaceCanvas), so it runs the
             // cell's width, whatever the icon's size. A large icon's box is
             // twice the size, over its 2x2 cells.
-            val box = desktopIconBoxPx(prefs) * iconSpan(item)
+            val span = iconSpan(item)
+            val baseIconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
+            val baseOutset = BadgeDrawable.reservedCornerOutsetPx(baseIconPx, prefs, resources.displayMetrics.density)
+            val box = desktopIconBoxPx(prefs) * span
+            val badgePad = baseOutset * span
+            iconBinding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
             iconBinding.icon.updateLayoutParams { width = box; height = box }
         }
         val displayLabel = override?.customLabel ?: item.label
@@ -5292,7 +5310,12 @@ class LauncherActivity :
         val lines = iconBinding.label.maxLines
         val pad = iconBinding.root.paddingTop
         val need = desktopIconNeedPx(prefs)
-        return WorkspaceCanvas.IconFit(need.width, need.height, desktopIconBoxPx(prefs), pad) { scale, size ->
+        val baseOuter = desktopIconBoxPx(prefs).coerceAtLeast(1)
+        val baseIconPx = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
+        val baseOutset = BadgeDrawable.reservedCornerOutsetPx(baseIconPx, prefs, resources.displayMetrics.density)
+        return WorkspaceCanvas.IconFit(need.width, need.height, baseOuter, pad) { scale, size ->
+            val badgePad = (baseOutset.toFloat() * size / baseOuter).roundToInt()
+            iconBinding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
             iconBinding.icon.updateLayoutParams { width = size; height = size }
             iconBinding.label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx * scale)
             iconBinding.label.maxLines = if (scale < 1f) 1 else lines

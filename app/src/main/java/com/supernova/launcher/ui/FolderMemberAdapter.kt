@@ -13,6 +13,7 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.databinding.ItemIconBinding
+import kotlin.math.roundToInt
 
 class FolderMemberAdapter(
     private val appCatalog: AppCatalog,
@@ -116,9 +117,16 @@ class FolderMemberAdapter(
             // measures what it draws, so the label sits below the icon. The
             // box stays inside the tile, so more columns than the icons fit
             // shrink them instead of clipping them.
-            var box = (baseIconPx * iconScale).toInt()
+            val density = binding.root.resources.displayMetrics.density
+            val outset = labelPrefs?.let {
+                BadgeDrawable.reservedCornerOutsetPx(baseIconPx, it, density)
+            } ?: 0
+            val baseOuter = baseIconPx + outset * 2
+            var box = (baseOuter * iconScale).toInt()
             val room = cellWidthPx - binding.root.paddingLeft - binding.root.paddingRight
             if (cellWidthPx > 0 && room > 0) box = box.coerceAtMost(room)
+            val badgePad = if (baseOuter > 0) (outset.toFloat() * box / baseOuter).roundToInt() else 0
+            binding.icon.setPadding(badgePad, badgePad, badgePad, badgePad)
             binding.icon.updateLayoutParams { width = box; height = box }
             val app = item.packageName?.let { pkg ->
                 item.className?.let { cls -> LaunchableApp(pkg, cls, item.label, item.userSerial) }

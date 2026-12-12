@@ -13,6 +13,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import com.supernova.launcher.data.SettingEnumSerializer
 import kotlin.math.min
+import kotlin.math.ceil
 
 // How a badge renders, in three styles: Dots (Android 8 style, the
 // app icon's color unless a color is set), Numeric dots (the count), and
@@ -198,6 +199,30 @@ class BadgeDrawable(
 
     companion object {
         const val DEFAULT_BADGE_COLOR = 0xFFE53935.toInt()
+
+        // Reserve the maximum corner-badge footprint even while its count is zero.
+        fun reservedCornerOutsetPx(iconSizePx: Int, prefs: com.supernova.launcher.data.LauncherPrefs, density: Float): Int {
+            if (!prefs.badges || !prefs.badgeOnCorner || iconSizePx <= 0) return 0
+            val style = BadgeStyle.effective(prefs)
+            val ratio = when (style) {
+                BadgeStyle.DOTS -> BADGE_RADIUS_DOT
+                BadgeStyle.NUMERIC -> BADGE_RADIUS_COUNT
+                BadgeStyle.DYNAMIC -> BADGE_RADIUS_FACE
+            }
+            val radius = iconSizePx * ratio * prefs.badgeScale.coerceAtLeast(0f)
+            val width = if (style == BadgeStyle.NUMERIC) {
+                val measure = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    isFakeBoldText = true
+                    textSize = radius * TEXT_SIZE_RATIO
+                }
+                maxOf(radius * 2f, measure.measureText("$MAX_COUNT+") + radius)
+            } else {
+                radius * 2f
+            }
+            val ring = if (prefs.badgeOutline) OUTLINE_WIDTH_DP * density else 0f
+            val inset = iconSizePx * CORNER_INSET
+            return ceil(maxOf(0f, width / 2f - inset + ring, radius - inset + ring)).toInt()
+        }
         const val DEFAULT_TEXT_COLOR = 0xFFFFFFFF.toInt()
         private const val OUTLINE_COLOR = 0xFF101418.toInt()
         private const val BADGE_RADIUS_DOT = 0.14f
