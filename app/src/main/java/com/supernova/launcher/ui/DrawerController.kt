@@ -1095,7 +1095,7 @@ class DrawerController(
             binding.drawerSheet.animate().cancel()
             progressAnimator?.cancel()
         }
-        return slides
+        return open
     }
 
     // velocityY in px/s, negative = upward. A fling decides; otherwise the
