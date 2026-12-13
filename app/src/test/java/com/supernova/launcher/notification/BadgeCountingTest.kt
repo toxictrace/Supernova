@@ -24,8 +24,22 @@ class BadgeCountingTest {
         assertEquals(mapOf("0/com.chat" to 1), BadgeCounting.counts(listOf(chat.copy(isGroupSummary = true))))
     }
 
-    @Test fun aSummaryOfChildrenThatDoNotBadgeStaysUncounted() {
-        assertTrue(BadgeCounting.badged(listOf(chat.copy(isGroupSummary = true), chat.copy(canShowBadge = false))).isEmpty())
+    @Test fun aSummaryCountsWhenItsChildrenCannotBadge() {
+        val summary = chat.copy(isGroupSummary = true)
+        val child = chat.copy(canShowBadge = false)
+        assertEquals(listOf(summary), BadgeCounting.badged(listOf(summary, child)))
+    }
+
+    @Test fun aSummaryCountsWhenItsChildrenAreSilentAndSilentBadgesAreDisabled() {
+        val summary = chat.copy(isGroupSummary = true)
+        val child = chat.copy(hasSound = false)
+        assertEquals(listOf(summary), BadgeCounting.badged(listOf(summary, child), includeSilent = false))
+    }
+
+    @Test fun anUngroupedNotificationDoesNotSuppressAGroupSummary() {
+        val summary = chat.copy(isGroupSummary = true, groupKey = "")
+        val unrelated = chat.copy(appKey = "0/com.mail", groupKey = "")
+        assertEquals(listOf(summary, unrelated), BadgeCounting.badged(listOf(summary, unrelated)))
     }
 
     @Test fun theAppsOwnNumberIsTheCount() {

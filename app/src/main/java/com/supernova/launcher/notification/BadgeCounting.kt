@@ -20,9 +20,12 @@ object BadgeCounting {
     )
 
     fun badged(candidates: List<Candidate>, includeSilent: Boolean = true): List<Candidate> {
-        val groupsWithChildren = candidates.filterNot { it.isGroupSummary }.mapTo(HashSet()) { it.groupKey }
-        return candidates.filter {
-            eligible(it, includeSilent) && (!it.isGroupSummary || it.groupKey !in groupsWithChildren)
+        val eligible = candidates.filter { eligible(it, includeSilent) }
+        val groupsWithEligibleChildren = eligible.asSequence()
+            .filter { !it.isGroupSummary && it.groupKey.isNotEmpty() }
+            .mapTo(HashSet()) { it.groupKey }
+        return eligible.filter {
+            !it.isGroupSummary || it.groupKey.isEmpty() || it.groupKey !in groupsWithEligibleChildren
         }
     }
 
