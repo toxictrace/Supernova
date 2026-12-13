@@ -95,6 +95,8 @@ class FolderIconDrawable(
             color = outlineColor
             this.style = Paint.Style.STROKE
             strokeWidth = outlineWidthPx
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
         }
     } else {
         null
@@ -108,6 +110,7 @@ class FolderIconDrawable(
 
     // Plate path rebuilt only when bounds change, never in draw().
     private var platePath = Path()
+    private var packOutlinePath: Path? = null
 
     override fun onBoundsChange(bounds: Rect) {
         val size = bounds.width().toFloat()
@@ -157,6 +160,11 @@ class FolderIconDrawable(
         } else {
             null
         }
+        packOutlinePath = if (usePackMask && outlinePaint != null) {
+            shapeMaskBitmap?.let { packMaskOutlinePath(it, bounds.left, bounds.top) }
+        } else {
+            null
+        }
     }
 
     override fun draw(canvas: Canvas) {
@@ -178,11 +186,77 @@ class FolderIconDrawable(
             canvas.withClip(platePath) { drawMembers(this) }
         }
 
-        outlinePaint?.let { canvas.drawPath(platePath, it) }
+        if (shapeMaskBitmap == null) {
+            outlinePaint?.let { canvas.drawPath(platePath, it) }
+        }
         shapeMaskBitmap?.let {
             canvas.drawBitmap(it, bounds.left.toFloat(), bounds.top.toFloat(), shapeMaskPaint)
             canvas.restoreToCount(layer)
+            packOutlinePath?.let { path -> outlinePaint?.let { paint -> canvas.drawPath(path, paint) } }
         }
+    }
+
+    // The icon-pack mask removes its opaque pixels with DST_OUT. Rebuild that
+    // same visible silhouette, then trace its boundary for the folder rim.
+    // This runs only when bounds change, never during a frame draw.
+    private fun packMaskOutlinePath(mask: Bitmap, left: Int, top: Int): Path {
+        val scale = 4
+        val width = mask.width * scale
+        val height = mask.height * scale
+        val scaledMask = createBitmap(width, height)
+        val scaledCanvas = Canvas(scaledMask)
+        scaledCanvas.drawBitmap(
+            mask,
+            null,
+            Rect(0, 0, width, height),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        )
+
+        val silhouette = createBitmap(width, height)
+        val silhouetteCanvas = Canvas(silhouette)
+        silhouetteCanvas.drawColor(Color.WHITE)
+        val cutoutPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+        }
+        silhouetteCanvas.drawBitmap(scaledMask, 0f, 0f, cutoutPaint)
+        scaledMask.recycle()
+
+        val pixels = IntArray(width * height)
+        silhouette.getPixels(pixels, 0, width, 0, 0, width, height)
+        silhouette.recycle()
+
+        fun inside(x: Int, y: Int): Boolean =
+            x in 0 until width && y in 0 until height &&
+                Color.alpha(pixels[y * width + x]) >= 128
+
+        val path = Path()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (!inside(x, y)) continue
+                val x0 = left + x.toFloat() / scale
+                val y0 = top + y.toFloat() / scale
+                val x1 = left + (x + 1).toFloat() / scale
+                val y1 = top + (y + 1).toFloat() / scale
+
+                if (!inside(x, y - 1)) {
+                    path.moveTo(x0, y0)
+                    path.lineTo(x1, y0)
+                }
+                if (!inside(x + 1, y)) {
+                    path.moveTo(x1, y0)
+                    path.lineTo(x1, y1)
+                }
+                if (!inside(x, y + 1)) {
+                    path.moveTo(x1, y1)
+                    path.lineTo(x0, y1)
+                }
+                if (!inside(x - 1, y)) {
+                    path.moveTo(x0, y1)
+                    path.lineTo(x0, y0)
+                }
+            }
+        }
+        return path
     }
 
     private fun drawMembers(canvas: Canvas) {
