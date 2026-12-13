@@ -1510,15 +1510,15 @@ object SettingsCatalogue {
                     preview = { p, v -> p.copy(folderIconScale = v / 100f) }
                 ).hiddenWhen { needsOff(R.string.dock_match_desktop, it.folderMatchDesktop) }.nested(),
                 SettingItem.Toggle(
-                    R.string.folder_labels,
-                    get = { it.folderLabels },
-                    set = { viewModel.set(Pref.folderLabels, it) }
-                ),
-                SettingItem.Toggle(
                     R.string.folder_badges,
                     get = { it.folderBadges },
                     set = { viewModel.set(Pref.folderBadges, it) }
                 ).waitsOn(R.string.badges, badgesOff),
+                SettingItem.Toggle(
+                    R.string.folder_labels,
+                    get = { it.folderLabels },
+                    set = { viewModel.set(Pref.folderLabels, it) }
+                ),
                 *labelOverrideItems(context, viewModel, actions, LabelContext.FOLDER) {
                     needsOn(R.string.folder_labels, !it.folderLabels)
                 }.toTypedArray(),
