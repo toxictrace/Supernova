@@ -348,7 +348,8 @@ class IconRenderer(context: Context) {
         picture: Bitmap,
         shape: IconShape,
         customShape: CustomShapeSpec?,
-        glass: IconGlass = IconGlass.OFF
+        glass: IconGlass = IconGlass.OFF,
+        packMask: Drawable? = null
     ): Drawable? {
         val side = picture.width
         // One that isn't square stays clear here, so it is no picture.
@@ -357,18 +358,41 @@ class IconRenderer(context: Context) {
         val box = PictureFrame.frame(pixels, side) ?: return null
         val size = iconSizePx
         val shapePath = shape.pathFor(size.toFloat(), customShape)
-        return if (shapePath == null && reshapeLegacy == ReshapeLegacy.OFF && glass == IconGlass.OFF) {
-            render(picture.toDrawable(resources), glass = IconGlass.OFF)
-        } else {
-            val mask = shapePath
-                ?: glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
-            val cover = if (PictureFrame.square(pixels, side, box)) {
-                1f
-            } else {
-                PictureFrame.reach(maskPixels(mask, size), size)
+        val usePackMask = shapePath == null && packMask != null
+        val mask = shapePath ?: if (usePackMask) {
+            Path().apply {
+                addRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), Path.Direction.CW)
             }
-            filledMask(picture, box, mask, cover, glass)
+        } else {
+            glassPainter.systemMask(AdaptiveIconDrawable(Color.BLACK.toDrawable(), null), size)
         }
+        val cover = if (PictureFrame.square(pixels, side, box)) {
+            1f
+        } else {
+            PictureFrame.reach(maskPixels(mask, size), size)
+        }
+        val rendered = filledMask(picture, box, mask, cover, glass)
+        if (!usePackMask) return rendered
+
+        val output = createBitmap(size, size)
+        val canvas = Canvas(output)
+        val oldBounds = Rect(rendered.bounds)
+        try {
+            rendered.setBounds(0, 0, size, size)
+            rendered.draw(canvas)
+        } finally {
+            rendered.bounds = oldBounds
+        }
+        val maskBitmap = drawableToBitmap(packMask!!)
+        canvas.drawBitmap(
+            maskBitmap,
+            null,
+            Rect(0, 0, size, size),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            }
+        )
+        return BitmapDrawable(resources, output)
     }
 
     // A folder's picked art under the icons' glass: a picture that fills its

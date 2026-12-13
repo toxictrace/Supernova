@@ -997,6 +997,15 @@ class AppCatalog(
         runLogged("render picked picture") { pickedPicture(picture, iconShape) }.getOrNull()
     }
 
+    // Tab photos follow the active pack's SYSTEM silhouette, not Android's
+    // adaptive mask. The pack mask is a DST_OUT cutout in the icon pipeline.
+    fun renderTabPicture(picture: android.graphics.Bitmap): Drawable? = synchronized(renderLock) {
+        val packMask = if (iconShape == IconShape.SYSTEM) iconPacks.decoration()?.mask else null
+        runLogged("render tab picture") {
+            iconRenderer.renderPicture(picture, iconShape, customShapeSpec, packMask = packMask)
+        }.getOrNull()
+    }
+
     // A picked picture is finished as it is: drawn across the icon shape when
     // it fills its frame, whatever its pixels are, and without glass either way.
     // One with a clear background goes through the shape pipeline like a pack's art.

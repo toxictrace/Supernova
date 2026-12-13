@@ -312,13 +312,18 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     // A tab icon follows the same live app-icon pipeline as drawer tiles.
     // Pack picks keep their pack artwork; app picks resolve through AppCatalog.
     fun customTabIcon(group: DrawerGroup): Drawable? {
+        val catalog = viewModel.appCatalog()
+        val picture = group.iconBase64?.takeIf { it.isNotEmpty() }?.let(GalleryIconCodec::decode)
+        if (picture != null) {
+            return catalog.renderTabPicture(picture) ?: picture.toDrawable(context.resources)
+        }
         val pack = group.iconPack
         val name = group.iconName
         if (AppIconSource.isAppIcon(pack)) {
             val sourceName = name ?: return null
-            if (group.iconRaw) return viewModel.appCatalog().packDrawable(pack!!, sourceName)
+            if (group.iconRaw) return catalog.packDrawable(pack!!, sourceName)
             val app = AppIconSource.appOf(sourceName) ?: return null
-            return viewModel.appCatalog().iconFor(app)
+            return catalog.iconFor(app)
         }
         return customFolderIcon(group.iconBase64, pack, name, group.iconRaw)
     }
