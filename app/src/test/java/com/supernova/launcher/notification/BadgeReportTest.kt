@@ -28,7 +28,9 @@ class BadgeReportTest {
         ranked = true,
         dndHidesBadge = dnd,
         notificationFlags = if (ongoing) android.app.Notification.FLAG_NO_CLEAR else 0,
-        hasTitle = true
+        hasTitle = true,
+        rankingCanShowBadge = canShowBadge,
+        channelCanShowBadge = true
     )
 
     @Test
@@ -51,6 +53,7 @@ class BadgeReportTest {
         assertTrue(report.contains("0/a.self: 1 seen, 1 badged\n"))
         assertTrue(report.contains("0/b.chat: 2 seen, 0 badged (system says no badge 2)"))
         assertTrue(report.contains("0/c.music: 1 seen, 0 badged (ongoing, no channel 1)"))
+        assertTrue(report.contains("rankingCanBadge=false channelCanBadge=true canBadge=false"))
     }
 
     @Test

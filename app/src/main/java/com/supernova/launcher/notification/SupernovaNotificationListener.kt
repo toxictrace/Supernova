@@ -166,6 +166,8 @@ class SupernovaNotificationListener : NotificationListenerService() {
                 channelId = notification.channelId,
                 importance = scratch.importance.takeIf { ranked },
                 channelHasSound = (scratch.channel?.sound != null).takeIf { ranked },
+                rankingCanShowBadge = scratch.canShowBadge().takeIf { ranked },
+                channelCanShowBadge = scratch.channel?.canShowBadge(),
                 hasTitle = !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank(),
                 hasText = !extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank()
             )

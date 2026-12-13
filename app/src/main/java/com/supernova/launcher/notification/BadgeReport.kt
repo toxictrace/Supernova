@@ -19,6 +19,8 @@ object BadgeReport {
         val channelId: String? = null,
         val importance: Int? = null,
         val channelHasSound: Boolean? = null,
+        val rankingCanShowBadge: Boolean? = null,
+        val channelCanShowBadge: Boolean? = null,
         val hasTitle: Boolean = false,
         val hasText: Boolean = false
     )
@@ -61,6 +63,8 @@ object BadgeReport {
                     append(" channel=").append(item.channelId ?: "none")
                     append(" importance=").append(item.importance?.toString() ?: "unknown")
                     append(" sound=").append(item.channelHasSound?.toString() ?: "unknown")
+                    append(" rankingCanBadge=").append(item.rankingCanShowBadge?.toString() ?: "unknown")
+                    append(" channelCanBadge=").append(item.channelCanShowBadge?.toString() ?: "unknown")
                     append(" canBadge=").append(c.canShowBadge)
                     append(" title=").append(item.hasTitle)
                     append(" text=").append(item.hasText)
