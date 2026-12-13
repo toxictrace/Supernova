@@ -1807,6 +1807,7 @@ class SettingsActivity : AppCompatActivity() {
                     ),
                     shape = com.supernova.launcher.ui.FolderIconDrawable.plateShape(shapeName, prefs),
                     customSpec = CustomShapeSpec.decode(prefs.iconShapeCustom),
+                    shapeMask = viewModel.appCatalog().folderShapeMask(),
                     outlineColor = if (dialogBinding.outlineCheck.isChecked) resolved.accent else 0,
                     outlineWidthPx = 2f * resources.displayMetrics.density,
                     prioritizeFirst = prefs.folderPrioritizeFirst,

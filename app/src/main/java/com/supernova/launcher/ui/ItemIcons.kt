@@ -329,6 +329,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
             ),
             shape = FolderIconDrawable.plateShape(prefs.folderIconShape, prefs),
             customSpec = CustomShapeSpec.decode(prefs.iconShapeCustom),
+            shapeMask = viewModel.appCatalog().folderShapeMask(),
             outlineColor = if (prefs.folderIconOutline) resolvedFolder.accent else 0,
             outlineWidthPx = 2f * context.resources.displayMetrics.density,
             prioritizeFirst = prefs.folderPrioritizeFirst,

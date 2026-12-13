@@ -918,6 +918,12 @@ class AppCatalog(
     fun packMatches(packPackage: String, packageName: String, className: String): List<String> =
         iconPacks.matchesFor(packPackage, packageName, className)
 
+    // The active pack's generic mask, used on the folder plate exactly as on app icons.
+    fun folderShapeMask(): Drawable? = synchronized(renderLock) {
+        val mask = iconPacks.decoration()?.mask ?: return@synchronized null
+        mask.constantState?.newDrawable(context.resources)?.mutate() ?: mask
+    }
+
     // A pack drawable pushed through the normal pipeline so it matches the
     // global shape; used for custom folder icons.
     fun renderPackDrawable(packPackage: String, drawableName: String): Drawable? = synchronized(renderLock) {

@@ -68,7 +68,8 @@ class FolderIconDrawable(
     // gets; OFF fills it with plateColor.
     private val glass: IconGlass = IconGlass.OFF,
     // The icons' drop shadow, cast by the plate's outline.
-    private val shadow: Boolean = false
+    private val shadow: Boolean = false,
+    private val shapeMask: Drawable? = null
 ) : Drawable() {
 
     private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -82,8 +83,12 @@ class FolderIconDrawable(
     // here every frame: a blur and a pane are too slow for draw(). It runs
     // `margin` past the bounds on every side, room for the shadow.
     private var plate: Bitmap? = null
+    private var shapeMaskBitmap: Bitmap? = null
     private var margin = 0
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val shapeMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
 
     private val outlinePaint: Paint? = if (outlineColor != 0 && outlineWidthPx > 0f) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -123,11 +128,31 @@ class FolderIconDrawable(
         }
         plate?.recycle()
         plate = null
+        shapeMaskBitmap?.recycle()
+        shapeMaskBitmap = shapeMask?.let { drawable ->
+            createBitmap(bounds.width(), bounds.height()).also { bitmap ->
+                val oldBounds = Rect(drawable.bounds)
+                try {
+                    drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+                    drawable.draw(Canvas(bitmap))
+                } finally {
+                    drawable.bounds = oldBounds
+                }
+            }
+        }
     }
 
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
         val painted = plate ?: paintPlate().also { plate = it }
+        val layer = if (shapeMaskBitmap != null) {
+            canvas.saveLayer(
+                (bounds.left - margin).toFloat(), (bounds.top - margin).toFloat(),
+                (bounds.right + margin).toFloat(), (bounds.bottom + margin).toFloat(), null
+            )
+        } else {
+            -1
+        }
         canvas.drawBitmap(
             painted, (bounds.left - margin).toFloat(), (bounds.top - margin).toFloat(), bitmapPaint
         )
@@ -137,6 +162,10 @@ class FolderIconDrawable(
         }
 
         outlinePaint?.let { canvas.drawPath(platePath, it) }
+        shapeMaskBitmap?.let {
+            canvas.drawBitmap(it, bounds.left.toFloat(), bounds.top.toFloat(), shapeMaskPaint)
+            canvas.restoreToCount(layer)
+        }
     }
 
     private fun drawMembers(canvas: Canvas) {
