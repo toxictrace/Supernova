@@ -109,21 +109,6 @@
             android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.settings" />
 
-        <!-- Puts a "Supernova Settings" entry in every launcher's drawer;
-             hideable via Hide apps. The target
-             activity stays non-exported - the alias carries its own export. -->
-        <activity-alias
-            android:name=".SettingsLauncherAlias"
-            android:targetActivity=".SettingsActivity"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_settings"
-            android:label="@string/settings_launcher_label">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
         <!-- First-run wizard. Mirrors SettingsActivity's declaration, plus:
              excluded from recents (it's a transient overlay on the launcher),
              singleTop so a re-launch while visible doesn't stack copies. The
@@ -208,6 +193,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Puts a "Supernova Settings" entry in every launcher's drawer;
+             hideable via Hide apps. The target
+             activity stays non-exported - the alias carries its own export. -->
+        <activity-alias
+            android:name=".SettingsLauncherAlias"
+            android:targetActivity=".SettingsActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_settings"
+            android:label="@string/settings_launcher_label">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Android restores app-widget host ids during device transfers. -->
         <receiver

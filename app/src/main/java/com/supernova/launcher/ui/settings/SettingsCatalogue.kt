@@ -2019,11 +2019,6 @@ object SettingsCatalogue {
                     look = SettingItem.RowLook(end = R.drawable.glyph_copy)
                 ).onLongPress { AboutLinks.copyDeviceDetails(context) },
                 SettingItem.Row(
-                    R.string.about_whats_new,
-                    subtitle = { context.getString(R.string.about_whats_new_summary) },
-                    onClick = actions.showWhatsNew
-                ).describedBy(R.string.about_whats_new_summary),
-                SettingItem.Row(
                     R.string.about_license,
                     subtitle = { context.getString(R.string.about_license_name) },
                     onClick = actions.showLicense
@@ -2038,11 +2033,6 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.about_privacy_summary) },
                     onClick = { AboutLinks.open(context, context.getString(R.string.about_privacy_url)) }
                 ).describedBy(R.string.about_privacy_summary),
-                SettingItem.Row(
-                    R.string.about_report_issue,
-                    subtitle = { context.getString(R.string.about_report_issue_summary) },
-                    onClick = { AboutLinks.open(context, AboutLinks.newIssueUrl(context)) }
-                ).describedBy(R.string.about_report_issue_summary),
                 SettingItem.Row(
                     R.string.crash_log,
                     subtitle = {

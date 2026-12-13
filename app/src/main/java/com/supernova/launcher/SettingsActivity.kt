@@ -1229,7 +1229,8 @@ class SettingsActivity : AppCompatActivity() {
     // Root-row blurbs. Long on purpose so they render under the
     // title instead of as value pills.
     private fun sectionSubtitle(@androidx.annotation.StringRes sectionTitle: Int): CharSequence? =
-        ROOT_SECTIONS[sectionTitle]?.second?.let(::getString)
+        if (sectionTitle == R.string.settings_section_app_search) null
+        else ROOT_SECTIONS[sectionTitle]?.second?.let(::getString)
 
     private fun languageHit(query: String): SettingItem.Row? {
         val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
