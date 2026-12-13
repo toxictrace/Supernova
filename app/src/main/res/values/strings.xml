@@ -339,6 +339,8 @@
     <string name="preview_grid_3x3">3 × 3 grid</string>
     <string name="folder_mode">Folder open style</string>
     <string name="folder_backdrop_opacity">Screen dimming when folder opens</string>
+    <string name="folder_backdrop_blur">Screen blur when folder opens</string>
+    <string name="folder_backdrop_blur_enabled">Use blur instead of dimming</string>
     <string name="folder_surface_transparency">Folder background transparency</string>
     <string name="folder_mode_window">Window</string>
     <string name="folder_mode_immersive">Full screen</string>

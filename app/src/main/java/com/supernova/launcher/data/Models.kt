@@ -410,8 +410,9 @@ data class LauncherPrefs(
     // Drop shadow under the folder card. Off flattens it onto the wallpaper,
     // which is what a translucent folder surface usually wants.
     val folderShadow: Boolean = true,
-    // Black overlay over the desaturated screen while a folder is open.
+    // Backdrop strength: opacity when dimming, blur radius when blur is enabled.
     val folderBackdropOpacity: Float = 0.7f,
+    val folderBackdropBlur: Boolean = false,
     // Transparency of the open folder card's background.
     val folderSurfaceTransparency: Float = 0f,
     // VERTICAL scrolls the folder grid; HORIZONTAL, the default, pages it

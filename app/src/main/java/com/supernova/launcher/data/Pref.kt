@@ -281,6 +281,7 @@ object Pref {
     val folderMode = choice("folder_mode", FolderMode.entries)
     val folderShadow = bool("folder_shadow")
     val folderBackdropOpacity = float("folder_backdrop_opacity", 0f..0.9f)
+    val folderBackdropBlur = bool("folder_backdrop_blur")
     val folderSurfaceTransparency = float("folder_surface_transparency", 0f..0.9f)
     val folderScroll = choice("folder_scroll", FolderScroll.entries)
     val folderIconShape = text("folder_icon_shape")

@@ -21,6 +21,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.databinding.PopupFolderBinding
 import kotlin.math.ceil
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 // Opens a folder in place over the workspace instead of in a modal dialog.
 // WINDOW mode is the classic anchored card; IMMERSIVE fills the screen over a
@@ -61,6 +62,8 @@ class FolderPopup(private val context: Context) {
         shadow: Boolean = true,
         // Opacity of the black backdrop behind the open folder.
         scrimOpacity: Float = 0.7f,
+        // Use the system's cross-window blur instead of the dimmed backdrop.
+        blurBackdrop: Boolean = false,
         // Animations.enabled: false skips the open/close transition.
         animate: Boolean = true,
         // Duration multiplier from the animation-speed pref.
@@ -233,8 +236,13 @@ class FolderPopup(private val context: Context) {
 
         // The root always fills the window so the card can expand from the
         // icon underneath it. Both folder modes use the same adjustable backdrop.
+        val windowManager = context.getSystemService(WindowManager::class.java)
+        val blurInitiallyAvailable = blurBackdrop && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            windowManager?.isCrossWindowBlurEnabled == true
         val scrimAlpha = (scrimOpacity.coerceIn(0f, 0.9f) * 255f).toInt()
-        binding.folderScrim.setBackgroundColor(android.graphics.Color.argb(scrimAlpha, 0, 0, 0))
+        binding.folderScrim.setBackgroundColor(
+            android.graphics.Color.argb(if (blurInitiallyAvailable) 0 else scrimAlpha, 0, 0, 0)
+        )
         binding.folderCard.layoutParams = FrameLayout.LayoutParams(
             if (immersive) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -304,15 +312,27 @@ class FolderPopup(private val context: Context) {
 
         val activityContent = anchor.rootView.findViewById<View>(android.R.id.content)
         val originalLayerType = activityContent?.layerType ?: View.LAYER_TYPE_NONE
-        if (activityContent != null && originalLayerType == View.LAYER_TYPE_NONE) {
-            val grayscale = android.graphics.ColorMatrix().apply { setSaturation(0f) }
-            val paint = android.graphics.Paint().apply {
-                colorFilter = android.graphics.ColorMatrixColorFilter(grayscale)
+        fun setBackdropGrayscale(enabled: Boolean) {
+            if (activityContent == null || originalLayerType != View.LAYER_TYPE_NONE) return
+            if (enabled) {
+                val grayscale = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+                val paint = android.graphics.Paint().apply {
+                    colorFilter = android.graphics.ColorMatrixColorFilter(grayscale)
+                }
+                activityContent.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+            } else {
+                activityContent.setLayerType(originalLayerType, null)
             }
-            activityContent.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
         }
+        setBackdropGrayscale(!blurInitiallyAvailable)
+        var blurListener: java.util.function.Consumer<Boolean>? = null
 
         popup.setOnDismissListener {
+            blurListener?.let { listener ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    windowManager?.removeCrossWindowBlurEnabledListener(listener)
+                }
+            }
             // Restore the activity rendering on every dismissal path.
             if (activityContent != null && originalLayerType == View.LAYER_TYPE_NONE) {
                 activityContent.setLayerType(originalLayerType, null)
@@ -375,7 +395,38 @@ class FolderPopup(private val context: Context) {
         if (immersive) layOutInScreen(popup, binding.root)
         popup.showAtLocation(anchor, Gravity.CENTER, 0, 0)
         if (immersive) layOutBehindBars(binding.root)
+        if (blurBackdrop && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && windowManager != null) {
+            val listener = java.util.function.Consumer<Boolean> { enabled ->
+                val applied = setBlurBehind(
+                    binding.root,
+                    enabled,
+                    (scrimOpacity.coerceIn(0f, 0.9f) * 100f).roundToInt()
+                )
+                val useBlur = enabled && applied
+                val alpha = if (useBlur) 0 else scrimAlpha
+                binding.folderScrim.setBackgroundColor(android.graphics.Color.argb(alpha, 0, 0, 0))
+                setBackdropGrayscale(!useBlur)
+            }
+            blurListener = listener
+            windowManager.addCrossWindowBlurEnabledListener(listener)
+        }
         return popup
+    }
+
+    // Apply blur-behind to the PopupWindow's own decor window. The listener
+    // only enables it while Android reports cross-window blur as available.
+    private fun setBlurBehind(root: View, enabled: Boolean, radiusPx: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val decor = root.rootView
+        val params = decor.layoutParams as? WindowManager.LayoutParams ?: return false
+        val windowManager = context.getSystemService(WindowManager::class.java) ?: return false
+        params.flags = if (enabled) {
+            params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        } else {
+            params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        }
+        params.setBlurBehindRadius(if (enabled) radiusPx.coerceAtLeast(0) else 0)
+        return runCatching { windowManager.updateViewLayout(decor, params) }.isSuccess && enabled
     }
 
     // A popup window fits inside the system bars by default, so the

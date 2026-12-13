@@ -351,6 +351,8 @@
     <string name="preview_grid_3x3">Сетка 3 × 3</string>
     <string name="folder_mode">Стиль открытия папки</string>
     <string name="folder_backdrop_opacity">Затемнение экрана при открытии папки</string>
+    <string name="folder_backdrop_blur">Блюр экрана при открытии папки</string>
+    <string name="folder_backdrop_blur_enabled">Вместо затемнения использовать блюр</string>
     <string name="folder_surface_transparency">Прозрачность подложки папки</string>
     <string name="folder_mode_window">Окно</string>
     <string name="folder_mode_immersive">На весь экран</string>

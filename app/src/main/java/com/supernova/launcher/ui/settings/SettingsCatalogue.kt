@@ -2,6 +2,8 @@ package com.supernova.launcher.ui.settings
 
 import androidx.core.graphics.toColorInt
 import android.content.Context
+import android.os.Build
+import android.view.WindowManager
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
 import com.supernova.launcher.data.IconGlass
@@ -55,6 +57,9 @@ import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.settings.groups.GroupListBuilder
 import com.supernova.launcher.ui.ScrollEffect
 
+private fun supportsCrossWindowBlur(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
 // The single registry of every setting, grouped into sections. Adding a
 // setting means adding one entry here once its pref field and setter exist.
 object SettingsCatalogue {
@@ -1485,7 +1490,24 @@ object SettingsCatalogue {
                     get = { (it.folderBackdropOpacity * 100f).roundToInt() },
                     set = { viewModel.set(Pref.folderBackdropOpacity, it / 100f) },
                     display = { context.getString(R.string.opacity_percent, it) },
-                    preview = { p, v -> p.copy(folderBackdropOpacity = v / 100f) }
+                    preview = { p, v -> p.copy(folderBackdropOpacity = v / 100f) },
+                    visibleIf = { !it.folderBackdropBlur || !supportsCrossWindowBlur(context) }
+                ),
+                SettingItem.Slider(
+                    R.string.folder_backdrop_blur,
+                    min = 0, max = 90,
+                    step = 5,
+                    get = { (it.folderBackdropOpacity * 100f).roundToInt() },
+                    set = { viewModel.set(Pref.folderBackdropOpacity, it / 100f) },
+                    display = { context.getString(R.string.opacity_percent, it) },
+                    preview = { p, v -> p.copy(folderBackdropOpacity = v / 100f) },
+                    visibleIf = { it.folderBackdropBlur && supportsCrossWindowBlur(context) }
+                ),
+                SettingItem.Toggle(
+                    R.string.folder_backdrop_blur_enabled,
+                    get = { it.folderBackdropBlur },
+                    set = { viewModel.set(Pref.folderBackdropBlur, it) },
+                    visibleIf = { supportsCrossWindowBlur(context) }
                 ),
                 SettingItem.Slider(
                     R.string.folder_columns,
