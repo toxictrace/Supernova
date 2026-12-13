@@ -196,10 +196,13 @@ class SupernovaNotificationListener : NotificationListenerService() {
     ): BadgeCounting.Candidate {
         val notification = sbn.notification
         val extras = notification.extras
-        val ranked = ranking == null || !ranking.getRanking(sbn.key, scratch)
-        val canShowBadge = ranked || scratch.canShowBadge()
-        val hasSound = ranked ||
-            (scratch.importance >= NotificationManager.IMPORTANCE_DEFAULT && scratch.channel?.sound != null)
+        val hasRanking = ranking?.getRanking(sbn.key, scratch) == true
+        val canShowBadge = !hasRanking || scratch.canShowBadge()
+        // Missing ranking data does not prove that a notification is audible.
+        // Treat sound as unknown/false rather than excluding persistent notifications.
+        val hasSound = hasRanking &&
+            scratch.importance >= NotificationManager.IMPORTANCE_DEFAULT &&
+            scratch.channel?.sound != null
         return BadgeCounting.Candidate(
             appKey = appKey(sbn),
             number = notification.number,
