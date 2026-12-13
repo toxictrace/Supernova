@@ -5,6 +5,7 @@ import android.graphics.drawable.Drawable
 import android.os.Process
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.toDrawable
+import com.supernova.launcher.data.AppIconSource
 import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.IconThread
@@ -306,6 +307,20 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
             isFolder -> catalog.renderFolderPack(pack, name)
             else -> catalog.renderPackDrawable(pack, name)
         }
+    }
+
+    // A tab icon follows the same live app-icon pipeline as drawer tiles.
+    // Pack picks keep their pack artwork; app picks resolve through AppCatalog.
+    fun customTabIcon(group: DrawerGroup): Drawable? {
+        val pack = group.iconPack
+        val name = group.iconName
+        if (AppIconSource.isAppIcon(pack)) {
+            val sourceName = name ?: return null
+            if (group.iconRaw) return viewModel.appCatalog().packDrawable(pack!!, sourceName)
+            val app = AppIconSource.appOf(sourceName) ?: return null
+            return viewModel.appCatalog().iconFor(app)
+        }
+        return customFolderIcon(group.iconBase64, pack, name, group.iconRaw)
     }
 
     // The one FolderIconDrawable factory: workspace/dock previews and drawer

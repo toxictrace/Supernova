@@ -1625,23 +1625,31 @@ class DrawerController(
             tabPageAdapters.values.forEach { it.notifyDataSetChanged() }
         }
         rebuildTabs(state.prefs)
+        val wasRepeatingTabIconShape = lastTabIconShapeConfig?.let { it != "OFF" }
         val tabIconShapeConfig = if (state.prefs.drawerTabsRepeatIconShape) {
             "${state.prefs.iconShape.name}|${state.prefs.iconShapeCustom}"
         } else {
             "OFF"
         }
-        if (tabIconShapeConfig != lastTabIconShapeConfig) {
-            val hadPreviousConfig = lastTabIconShapeConfig != null
-            lastTabIconShapeConfig = tabIconShapeConfig
-            if (hadPreviousConfig) refreshPackTabIcons(state.prefs)
-        }
+        val tabIconRepeatSettingChanged = wasRepeatingTabIconShape != null &&
+            wasRepeatingTabIconShape != state.prefs.drawerTabsRepeatIconShape
+        lastTabIconShapeConfig = tabIconShapeConfig
         // Work apps pausing or turning back on greys or restores their icons
         // in the list and the recents row alike.
         val pausedChanged = state.pausedApps != lastPaused
         lastPaused = state.pausedApps
         if (pausedChanged) frequentRowKey = null
-        val iconsChanged = state.iconGeneration != lastIconGeneration || pausedChanged
+        val iconGenerationChanged = state.iconGeneration != lastIconGeneration
+        val iconsChanged = iconGenerationChanged || pausedChanged
         lastIconGeneration = state.iconGeneration
+        // App-picked tabs use the live app renderer, including the active pack.
+        // Rebind them after its cache generation changes; pack picks follow the
+        // same shape switch as before.
+        if (tabIconRepeatSettingChanged ||
+            (iconGenerationChanged && state.prefs.drawerTabsRepeatIconShape)
+        ) {
+            refreshPackTabIcons(state.prefs)
+        }
         if (populated && !isVisible && !isPulling) {
             // Closed: nothing shows, so the rebuild waits for an idle moment
             // (or the next open, if that comes first). Every settings and

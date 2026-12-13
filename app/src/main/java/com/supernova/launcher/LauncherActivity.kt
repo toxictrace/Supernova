@@ -1684,9 +1684,7 @@ class LauncherActivity :
             onFolderLongPress = ::longPressDrawerFolder,
             onTabMenu = ::showDrawerTabMenu,
             onSelectTabApps = ::showDrawerGroupChecklist,
-            customTabIcon = { group ->
-                itemIcons.customFolderIcon(group.iconBase64, group.iconPack, group.iconName, group.iconRaw)
-            },
+            customTabIcon = itemIcons::customTabIcon,
             onSearchBarLongPress = ::showDrawerSearchBarMenu
         )
         // Covers every close path (back, close button, drag-dismiss); opening
