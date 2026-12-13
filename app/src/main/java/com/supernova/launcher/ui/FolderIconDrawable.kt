@@ -111,8 +111,21 @@ class FolderIconDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         val size = bounds.width().toFloat()
-        val shaped = if (shape == IconShape.SYSTEM) systemMask(bounds.width()) else shape?.pathFor(size, customSpec)
-        platePath = if (shaped != null) {
+        val usePackMask = shape == IconShape.SYSTEM && shapeMask != null
+        val shaped = when {
+            usePackMask -> null
+            shape == IconShape.SYSTEM -> systemMask(bounds.width())
+            else -> shape?.pathFor(size, customSpec)
+        }
+        platePath = if (usePackMask) {
+            Path().apply {
+                addRect(
+                    bounds.left.toFloat(), bounds.top.toFloat(),
+                    bounds.right.toFloat(), bounds.bottom.toFloat(),
+                    Path.Direction.CW
+                )
+            }
+        } else if (shaped != null) {
             shaped.apply { offset(bounds.left.toFloat(), bounds.top.toFloat()) }
         } else {
             Path().apply {
@@ -129,16 +142,20 @@ class FolderIconDrawable(
         plate?.recycle()
         plate = null
         shapeMaskBitmap?.recycle()
-        shapeMaskBitmap = shapeMask?.let { drawable ->
-            createBitmap(bounds.width(), bounds.height()).also { bitmap ->
-                val oldBounds = Rect(drawable.bounds)
-                try {
-                    drawable.setBounds(0, 0, bitmap.width, bitmap.height)
-                    drawable.draw(Canvas(bitmap))
-                } finally {
-                    drawable.bounds = oldBounds
+        shapeMaskBitmap = if (usePackMask) {
+            shapeMask?.let { drawable ->
+                createBitmap(bounds.width(), bounds.height()).also { bitmap ->
+                    val oldBounds = Rect(drawable.bounds)
+                    try {
+                        drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+                        drawable.draw(Canvas(bitmap))
+                    } finally {
+                        drawable.bounds = oldBounds
+                    }
                 }
             }
+        } else {
+            null
         }
     }
 
@@ -195,6 +212,42 @@ class FolderIconDrawable(
         val blur = size * SHADOW_BLUR / BASE_SIZE
         val drop = size * SHADOW_DROP / BASE_SIZE
         margin = if (shadow) ceil(blur + drop).toInt() else 0
+
+        if (shapeMaskBitmap != null) {
+            val shapedPlate = createBitmap(size, bounds.height())
+            val shapedCanvas = Canvas(shapedPlate)
+            if (glass == IconGlass.OFF) {
+                shapedCanvas.drawPath(local, platePaint)
+            } else {
+                shapedCanvas.withClip(local) {
+                    painter.drawPane(this, glass, paneColor, size, bounds.height())
+                }
+                painter.drawEdge(shapedCanvas, local, glass, size, bounds.height())
+            }
+            shapedCanvas.drawBitmap(shapeMaskBitmap!!, 0f, 0f, shapeMaskPaint)
+
+            val output = createBitmap(size + 2 * margin, bounds.height() + 2 * margin)
+            val outputCanvas = Canvas(output)
+            if (shadow && blur > 0f) {
+                val offsets = IntArray(2)
+                val blurPaint = Paint().apply {
+                    maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+                }
+                val alpha = shapedPlate.extractAlpha(blurPaint, offsets)
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SHADOW_COLOR }
+                outputCanvas.drawBitmap(
+                    alpha,
+                    margin + offsets[0].toFloat(),
+                    margin + offsets[1] + drop,
+                    shadowPaint
+                )
+                alpha.recycle()
+            }
+            outputCanvas.drawBitmap(shapedPlate, margin.toFloat(), margin.toFloat(), bitmapPaint)
+            shapedPlate.recycle()
+            return output
+        }
+
         val bitmap = createBitmap(size + 2 * margin, bounds.height() + 2 * margin)
         val canvas = Canvas(bitmap)
         canvas.withTranslation(margin.toFloat(), margin.toFloat()) {
