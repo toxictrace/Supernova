@@ -13,7 +13,14 @@ object BadgeReport {
         // Whether the system's ranking knew the notification at all.
         val ranked: Boolean,
         // Do Not Disturb set to hide badges, and this one was caught by it.
-        val dndHidesBadge: Boolean
+        val dndHidesBadge: Boolean,
+        val notificationFlags: Int = 0,
+        val clearable: Boolean = true,
+        val channelId: String? = null,
+        val importance: Int? = null,
+        val channelHasSound: Boolean? = null,
+        val hasTitle: Boolean = false,
+        val hasText: Boolean = false
     )
 
     private const val MAX_APPS = 30
@@ -47,6 +54,23 @@ object BadgeReport {
                     append(")")
                 }
                 append('\n')
+                list.take(MAX_DETAILS_PER_APP).forEach { item ->
+                    val c = item.candidate
+                    append("    flags=").append(flagNames(item.notificationFlags))
+                    append(" clearable=").append(item.clearable)
+                    append(" channel=").append(item.channelId ?: "none")
+                    append(" importance=").append(item.importance?.toString() ?: "unknown")
+                    append(" sound=").append(item.channelHasSound?.toString() ?: "unknown")
+                    append(" canBadge=").append(c.canShowBadge)
+                    append(" title=").append(item.hasTitle)
+                    append(" text=").append(item.hasText)
+                    append(" ranked=").append(item.ranked)
+                    append(" counted=").append(item.counted)
+                    append('\n')
+                }
+                if (list.size > MAX_DETAILS_PER_APP) {
+                    append("    ... ").append(list.size - MAX_DETAILS_PER_APP).append(" more notifications\n")
+                }
             }
         }
 
@@ -63,5 +87,15 @@ object BadgeReport {
         return out
     }
 
+    private fun flagNames(flags: Int): String {
+        val names = buildList {
+            if (flags and android.app.Notification.FLAG_ONGOING_EVENT != 0) add("ongoing")
+            if (flags and android.app.Notification.FLAG_NO_CLEAR != 0) add("no_clear")
+            if (flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) add("group_summary")
+        }
+        return "0x${flags.toString(16)}" + if (names.isEmpty()) "" else "[${names.joinToString(",")}]"
+    }
+
+    private const val MAX_DETAILS_PER_APP = 8
     private const val MS_PER_S = 1000
 }

@@ -26,7 +26,9 @@ class BadgeReportTest {
         ),
         counted = counted,
         ranked = true,
-        dndHidesBadge = dnd
+        dndHidesBadge = dnd,
+        notificationFlags = if (ongoing) android.app.Notification.FLAG_NO_CLEAR else 0,
+        hasTitle = true
     )
 
     @Test

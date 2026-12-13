@@ -151,6 +151,8 @@ class SupernovaNotificationListener : NotificationListenerService() {
         val previewEligible = active.filterIndexed { index, _ -> candidates[index] in allBadged }
         seen = active.mapIndexed { index, sbn ->
             val ranked = ranking?.getRanking(sbn.key, scratch) == true
+            val notification = sbn.notification
+            val extras = notification.extras
             BadgeReport.Seen(
                 packageName = sbn.packageName,
                 userId = sbn.user.hashCode(),
@@ -158,7 +160,14 @@ class SupernovaNotificationListener : NotificationListenerService() {
                 counted = candidates[index] in counted,
                 ranked = ranked,
                 dndHidesBadge = ranked &&
-                    (scratch.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_BADGE) != 0
+                    (scratch.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_BADGE) != 0,
+                notificationFlags = notification.flags,
+                clearable = sbn.isClearable,
+                channelId = notification.channelId,
+                importance = scratch.importance.takeIf { ranked },
+                channelHasSound = (scratch.channel?.sound != null).takeIf { ranked },
+                hasTitle = !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank(),
+                hasText = !extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank()
             )
         }
         refreshedAt = android.os.SystemClock.elapsedRealtime()
