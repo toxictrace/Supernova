@@ -47,7 +47,7 @@ object BadgeCounting {
     }
 
     private fun eligible(candidate: Candidate, includeSilent: Boolean): Boolean =
-        candidate.canShowBadge && (includeSilent || candidate.hasSound) &&
+        candidate.canShowBadge && (includeSilent || candidate.hasSound || candidate.ongoing) &&
             !(candidate.ongoing && candidate.defaultChannel && candidate.hasSound) &&
             (candidate.hasContent || candidate.ongoing)
 }
