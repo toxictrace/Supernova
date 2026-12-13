@@ -208,7 +208,9 @@ class SupernovaNotificationListener : NotificationListenerService() {
             number = notification.number,
             isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
             canShowBadge = canShowBadge,
-            ongoing = sbn.isOngoing,
+            // A notification can be persistent without FLAG_ONGOING_EVENT.
+            // FLAG_NO_CLEAR also marks notifications that must remain in the shade.
+            ongoing = sbn.isOngoing || (notification.flags and Notification.FLAG_NO_CLEAR) != 0,
             defaultChannel = notification.channelId == NotificationChannel.DEFAULT_CHANNEL_ID,
             hasContent = !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() ||
                 !extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank(),
