@@ -50,7 +50,7 @@ object BadgeCounting {
     // control the system launcher dot, not whether this launcher may count
     // the notification, so they must not veto our custom badge.
     private fun eligible(candidate: Candidate, includeSilent: Boolean): Boolean =
-        (includeSilent || candidate.hasSound || candidate.ongoing) &&
+        (includeSilent || candidate.hasSound) &&
             !(candidate.ongoing && candidate.defaultChannel && candidate.hasSound) &&
             (candidate.hasContent || candidate.ongoing)
 }

@@ -62,10 +62,10 @@ class BadgeCountingTest {
         assertEquals(mapOf("0/com.chat" to 1), BadgeCounting.counts(listOf(chat.copy(ongoing = true))))
     }
 
-    @Test fun silentOngoingOnDefaultChannelCountsWhenSilentBadgesAreEnabled() {
+    @Test fun silentOngoingNotificationsFollowTheSilentBadgeSetting() {
         val silent = chat.copy(ongoing = true, defaultChannel = true, hasSound = false)
         assertEquals(mapOf("0/com.chat" to 1), BadgeCounting.counts(listOf(silent), includeSilent = true))
-        assertEquals(mapOf("0/com.chat" to 1), BadgeCounting.counts(listOf(silent), includeSilent = false))
+        assertTrue(BadgeCounting.badged(listOf(silent), includeSilent = false).isEmpty())
     }
 
     @Test fun audibleOngoingOnDefaultChannelRemainsExcluded() {
