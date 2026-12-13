@@ -428,6 +428,9 @@ class LauncherActivity :
 
     private var appliedAccent: AccentColor = AccentColor.BLUE
     private var lastRenderedState: LauncherUiState? = null
+    // Where the pager first lands, once the layout can be bound; see startPageRule.
+    // Null once it has.
+    private var startPageFor: ((LauncherUiState) -> Int)? = null
     // What the dock currently shows; see dockSignature. Null forces a rebuild.
     private var renderedDock: List<Any?>? = null
     // The badge state the icons were last drawn from, so a replay of the same
@@ -701,6 +704,7 @@ class LauncherActivity :
         viewModel.onDisplayDensity(resources.displayMetrics.densityDpi)
         appliedAccent = viewModel.state.value.prefs.accentColor
         ThemeEngine.applyAccent(this, appliedAccent)
+        startPageFor = startPageRule(savedInstanceState)
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
         rememberConfiguration(resources.configuration)
@@ -1055,6 +1059,25 @@ class LauncherActivity :
             resetToHome(animate = false, keepDrawer = drawerKeptBehindLaunch, keepPage = keepPage)
             if (drawerKeptBehindLaunch && ::drawer.isInitialized) drawer.resetPosition()
         }
+    }
+
+    // A cold start must wait for the stored layout before choosing its page.
+    // A recreated activity keeps its current page; a process restart restores
+    // the saved page only when Return to default page is disabled.
+    private fun startPageRule(savedInstanceState: Bundle?): (LauncherUiState) -> Int {
+        val savedPage = savedInstanceState?.getInt(STATE_PAGE, -1) ?: -1
+        return when {
+            lastNonConfigurationInstance != null -> { state -> state.currentPage }
+            savedPage >= 0 -> { state ->
+                if (state.prefs.homeReturnToDefaultPage) state.model.defaultPage else savedPage
+            }
+            else -> { state -> state.model.defaultPage }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_PAGE, viewModel.state.value.currentPage)
     }
 
     override fun onStart() {
@@ -2130,7 +2153,7 @@ class LauncherActivity :
                     drag.carryOverToNewPage()
                     pendingPageAfterRemoval?.let { pending ->
                         pendingPageAfterRemoval = null
-                        if (workspaceAdapter.realPageCount == pending.pageCount) showPageAfterRemoval(pending.page)
+                        if (workspaceAdapter.realPageCount == pending.pageCount) landOnPage(pending.page)
                     }
                     // Edit mode's Remove page follows the page emptying or filling.
                     if (::editMode.isInitialized) editMode.onPageChanged()
@@ -2148,6 +2171,10 @@ class LauncherActivity :
                         ),
                         Animations.factor(state.prefs)
                     )
+                    startPageFor?.let { rule ->
+                        startPageFor = null
+                        landOnPage(rule(state).coerceIn(0, workspaceAdapter.realPageCount - 1))
+                    }
                     // Edit mode's "+" page asked for a page; it exists now, so
                     // leave edit mode on it. When not looping the pager already
                     // sits at its position - the slot became the page - so no
@@ -4302,7 +4329,7 @@ class LauncherActivity :
     // or not yet (then the emission bringing it does; see observeState).
     private fun followRemovedPages(pageCount: Int, page: Int) {
         if (workspaceAdapter.realPageCount == pageCount) {
-            showPageAfterRemoval(page)
+            landOnPage(page)
         } else {
             pendingPageAfterRemoval = PageAfterRemoval(pageCount, page)
         }
@@ -4317,7 +4344,8 @@ class LauncherActivity :
         pager.setCurrentItem(workspaceAdapter.centerPosition(page), Animations.scrollPages(viewModel.state.value.prefs))
     }
 
-    private fun showPageAfterRemoval(page: Int) {
+    // Puts the pager on a page at once, with the indicator and the wallpaper.
+    private fun landOnPage(page: Int) {
         binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(page), false)
         viewModel.setCurrentPage(page)
         binding.pageIndicator.onPageScrolled(page, 0f)
@@ -5672,6 +5700,7 @@ class LauncherActivity :
 
     companion object {
         private const val LISTENER_REBIND_CHECK_MS = 5000L
+        private const val STATE_PAGE = "workspace_page"
 
         // Every live launcher activity, for closeOtherLaunchers. Main thread
         // only.

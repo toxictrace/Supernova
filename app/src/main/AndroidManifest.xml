@@ -97,18 +97,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Supernova">
 
-        <!-- Its own task: a distinct
-             taskAffinity plus singleTask puts Settings in a separate recents
-             card instead of stacking on the home task (which recents never
-             shows), and reopening it resumes that card rather than starting
-             over. The label titles the card. -->
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:label="@string/settings_launcher_label"
-            android:launchMode="singleTask"
-            android:taskAffinity="${applicationId}.settings" />
-
         <!-- First-run wizard. Mirrors SettingsActivity's declaration, plus:
              excluded from recents (it's a transient overlay on the launcher),
              singleTop so a re-launch while visible doesn't stack copies. The
@@ -183,7 +171,7 @@
             android:resumeWhilePausing="true"
             android:stateNotNeeded="true"
             android:taskAffinity="">
-            <intent-filter android:priority="1">
+            <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
@@ -197,6 +185,18 @@
         <!-- Puts a "Supernova Settings" entry in every launcher's drawer;
              hideable via Hide apps. The target
              activity stays non-exported - the alias carries its own export. -->
+        <!-- Its own task: a distinct
+             taskAffinity plus singleTask puts Settings in a separate recents
+             card instead of stacking on the home task (which recents never
+             shows), and reopening it resumes that card rather than starting
+             over. The label titles the card. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_launcher_label"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.settings" />
+
         <activity-alias
             android:name=".SettingsLauncherAlias"
             android:targetActivity=".SettingsActivity"
