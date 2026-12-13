@@ -30,6 +30,12 @@ class BadgeCountingTest {
         assertEquals(listOf(summary), BadgeCounting.badged(listOf(summary, child)))
     }
 
+    @Test fun systemBadgeRestrictionDoesNotBlockLauncherBadge() {
+        val restricted = chat.copy(canShowBadge = false)
+        assertEquals(listOf(restricted), BadgeCounting.badged(listOf(restricted)))
+        assertEquals(mapOf("0/com.chat" to 1), BadgeCounting.counts(listOf(restricted)))
+    }
+
     @Test fun aSummaryCountsWhenItsChildrenAreSilentAndSilentBadgesAreDisabled() {
         val summary = chat.copy(isGroupSummary = true)
         val child = chat.copy(hasSound = false)
