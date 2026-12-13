@@ -4,7 +4,7 @@ package com.supernova.launcher.notification
 data class BadgeTarget(val appKey: String, val shortcutId: String? = null)
 
 // Which notifications count toward an app's badge, and how much each adds.
-// Ongoing notifications count on app-created channels, but not the default channel.
+// Audible ongoing notifications on the default channel do not count.
 object BadgeCounting {
     data class Candidate(
         val appKey: String,
@@ -45,5 +45,5 @@ object BadgeCounting {
 
     private fun eligible(candidate: Candidate, includeSilent: Boolean): Boolean =
         candidate.canShowBadge && (includeSilent || candidate.hasSound) &&
-            !(candidate.ongoing && candidate.defaultChannel) && candidate.hasContent
+            !(candidate.ongoing && candidate.defaultChannel && candidate.hasSound) && candidate.hasContent
 }
