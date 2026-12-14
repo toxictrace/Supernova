@@ -1,11 +1,16 @@
 package com.supernova.launcher.ui.settings.preview
 
+import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -81,6 +86,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     // a tick can move radius, shadow and the name without rebuilding.
     private var folderCard: View? = null
     private var folderCardBg: android.graphics.drawable.Drawable? = null
+    private var folderWallpaperView: ImageView? = null
     private var folderBackdropView: View? = null
     private var folderTitleView: TextView? = null
     // Search preview: the result rows keyed by the toggle that owns them, so a
@@ -141,6 +147,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         surfaceBg = null
         folderCard = null
         folderCardBg = null
+        folderWallpaperView = null
         folderBackdropView = null
         folderTitleView = null
         searchRows.clear()
@@ -347,6 +354,10 @@ class SettingsPreviewView @JvmOverloads constructor(
         return android.graphics.Color.argb(alpha, 0, 0, 0)
     }
 
+    private fun folderBlurAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
+
     private fun tickFolder(prefs: LauncherPrefs) {
         val scale = if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale
         // The cells grow with the icon size as the window's do.
@@ -364,7 +375,18 @@ class SettingsPreviewView @JvmOverloads constructor(
         folderCountView?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
         folderCard?.elevation = if (prefs.folderShadow) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
         folderCardBg?.alpha = ((1f - prefs.folderSurfaceTransparency.coerceIn(0f, 0.9f)) * OPAQUE).toInt()
-        folderBackdropView?.setBackgroundColor(folderBackdropColor(prefs))
+        val blurEnabled = prefs.folderBackdropBlur && folderBlurAvailable()
+        val blurRadius = prefs.folderBackdropOpacity.coerceIn(0f, 0.9f) * 100f
+        folderWallpaperView?.setRenderEffect(
+            if (blurEnabled && blurRadius > 0f) {
+                RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP)
+            } else {
+                null
+            }
+        )
+        folderBackdropView?.setBackgroundColor(
+            if (blurEnabled) android.graphics.Color.TRANSPARENT else folderBackdropColor(prefs)
+        )
         // Radius rides the style config, so the slider lands here too.
         val radius = StyleConfig.decode(prefs.styleConfig)
             .styleFor(SurfaceId.FOLDER).cornerRadii?.firstOrNull()
@@ -826,9 +848,13 @@ class SettingsPreviewView @JvmOverloads constructor(
     // setting in the section - icon appearance, window chrome, member grid -
     // shows up here.
     private fun buildFolder(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
-        folderBackdropView = View(context).apply {
-            setBackgroundColor(folderBackdropColor(prefs))
+        folderWallpaperView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            setImageDrawable(runCatching { WallpaperManager.getInstance(context).drawable }.getOrNull())
         }
+        addView(folderWallpaperView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        folderBackdropView = View(context)
         addView(folderBackdropView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val resolved = Styles.resolve(context, prefs).of(SurfaceId.FOLDER)
         surfaceRgb = resolved.surface and 0xFFFFFF
