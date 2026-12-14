@@ -390,19 +390,29 @@ class SettingsPreviewView @JvmOverloads constructor(
         folderNameRow?.visibility = if (prefs.folderShowName) VISIBLE else GONE
         folderCountView?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
         folderCard?.elevation = if (prefs.folderShadow) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
-        folderCardBg?.alpha = ((1f - prefs.folderSurfaceTransparency.coerceIn(0f, 0.9f)) * OPAQUE).toInt()
         val blurEnabled = prefs.folderBackdropBlur && folderBlurAvailable()
         val blurRadius = (prefs.folderBackdropOpacity.coerceIn(0f, 0.9f) * 100f).toInt()
         setFolderBackdropBlur(if (blurEnabled) blurRadius else 0)
         folderBackdropView?.setBackgroundColor(
             if (blurEnabled) android.graphics.Color.TRANSPARENT else folderBackdropColor(prefs)
         )
-        // Radius rides the style config, so the slider lands here too.
-        val radius = StyleConfig.decode(prefs.styleConfig)
-            .styleFor(SurfaceId.FOLDER).cornerRadii?.firstOrNull()
-            ?: DEFAULT_FOLDER_RADIUS_DP
-        (folderCardBg as? GradientDrawable)?.cornerRadius =
-            radius * resources.displayMetrics.density
+        // Match FolderPopup: the resolved surface already carries StyleConfig alpha.
+        // Apply all four style radii, not just the top-left value.
+        val folderStyle = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FOLDER)
+        val shape = folderCardBg as? GradientDrawable
+        if (shape != null) {
+            val density = resources.displayMetrics.density
+            val radii = folderStyle.cornerRadii
+            if (radii == null) {
+                shape.cornerRadius = DEFAULT_FOLDER_RADIUS_DP * density
+            } else {
+                val px = FloatArray(4) { radii.getOrElse(it) { 0f } * density }
+                shape.cornerRadii = floatArrayOf(
+                    px[0], px[0], px[1], px[1],
+                    px[2], px[2], px[3], px[3]
+                )
+            }
+        }
     }
 
     private fun tickSearch(prefs: LauncherPrefs) {
@@ -991,7 +1001,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             )
         }
 
-        card.addView(folderNameRow(resolved), matchWidth())
+        card.addView(folderNameRow(prefs, resolved), matchWidth())
 
         // IMMERSIVE fills the screen over a scrim; the stage shows that rather
         // than pretending the card just got wider.
@@ -1009,11 +1019,16 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     // The name under the grid, as the window has it (popup_folder.xml),
     // with the app count beside it when asked for.
-    private fun folderNameRow(resolved: com.supernova.launcher.ui.theme.ResolvedSurface): View {
+    private fun folderNameRow(
+        prefs: LauncherPrefs,
+        resolved: com.supernova.launcher.ui.theme.ResolvedSurface
+    ): View {
+        // FolderPopup uses the independent header-color preference for its title and count.
+        val headerText = LabelStyler.parseColor(prefs.folderHeaderTextColor, resolved.text)
         val title = TextView(context).apply {
             text = context.getString(R.string.folder)
             maxLines = 1
-            setTextColor(resolved.text)
+            setTextColor(headerText)
             textSizeOf(R.dimen.text_body)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(dp(FOLDER_TITLE_PAD_DP), dp(FOLDER_TITLE_PAD_DP), dp(FOLDER_TITLE_PAD_DP), 0)
@@ -1024,7 +1039,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             text = java.text.NumberFormat.getIntegerInstance().format(FOLDER_SAMPLE_APPS)
             maxLines = 1
             textSizeOf(R.dimen.text_secondary)
-            setTextColor((FOLDER_COUNT_ALPHA shl 24) or (resolved.text and 0xFFFFFF))
+            setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(headerText, FOLDER_COUNT_ALPHA))
             setPadding(dp(FOLDER_COUNT_PAD_DP), dp(FOLDER_TITLE_PAD_DP), dp(FOLDER_COUNT_PAD_DP), 0)
         }
         folderCountView = count
