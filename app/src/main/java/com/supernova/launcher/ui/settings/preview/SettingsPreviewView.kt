@@ -350,7 +350,7 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     private var folderBackdropOpacity = 0f
     private var folderBlurRadiusPx = 0
-    private var folderBlurApplied = false
+    private var folderBlurActive = false
     private var folderBlurListener: java.util.function.Consumer<Boolean>? = null
 
     private fun folderBackdropColor(): Int {
@@ -363,15 +363,25 @@ class SettingsPreviewView @JvmOverloads constructor(
         val activity = context as? Activity ?: return false
         val window = activity.window
         val params = window.attributes
-        params.flags = if (enabled) {
-            params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        } else {
-            params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-        }
+        // Keep the capability flag stable while this preview is attached.
+        // Toggle blur by changing its radius, as in Android's window-blur example.
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         params.setBlurBehindRadius(if (enabled) radiusPx.coerceAtLeast(0) else 0)
         val updated = runCatching { window.attributes = params }.isSuccess
-        if (updated) folderBlurApplied = enabled
         return updated && enabled
+    }
+
+    private fun clearFolderBackdropWindowBlur() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val activity = context as? Activity
+            val window = activity?.window
+            if (window != null) {
+                val params = window.attributes
+                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                params.setBlurBehindRadius(0)
+                runCatching { window.attributes = params }
+            }
+        }
     }
 
     private fun updateFolderBackdropAppearance(useBlur: Boolean) {
@@ -395,14 +405,18 @@ class SettingsPreviewView @JvmOverloads constructor(
 
         // Keep the system listener for the lifetime of this attached preview.
         // Removing and re-adding it on every toggle can leave the window blur stale.
+        folderBlurActive = true
         if (folderBlurListener == null) {
             val listener = java.util.function.Consumer<Boolean> { enabled ->
-                val applied = enabled && folderBlurRadiusPx > 0 &&
-                    applyFolderBackdropBlur(true, folderBlurRadiusPx)
-                if (!enabled || folderBlurRadiusPx <= 0) {
-                    applyFolderBackdropBlur(false, 0)
+                if (!folderBlurActive) {
+                    clearFolderBackdropWindowBlur()
+                    updateFolderBackdropAppearance(false)
+                } else {
+                    val applied = enabled && folderBlurRadiusPx > 0 &&
+                        applyFolderBackdropBlur(true, folderBlurRadiusPx)
+                    if (!applied) applyFolderBackdropBlur(false, 0)
+                    updateFolderBackdropAppearance(applied)
                 }
-                updateFolderBackdropAppearance(applied)
             }
             folderBlurListener = listener
             windowManager.addCrossWindowBlurEnabledListener(listener)
@@ -410,22 +424,21 @@ class SettingsPreviewView @JvmOverloads constructor(
 
         val applied = radiusPx > 0 && windowManager.isCrossWindowBlurEnabled &&
             applyFolderBackdropBlur(true, radiusPx)
-        if (radiusPx <= 0 || !windowManager.isCrossWindowBlurEnabled) {
-            applyFolderBackdropBlur(false, 0)
-        }
+        if (!applied) applyFolderBackdropBlur(false, 0)
         updateFolderBackdropAppearance(applied)
     }
 
     fun clearFolderBackdropBlur() {
+        folderBlurActive = false
         folderBlurRadiusPx = 0
-        if (folderBlurApplied) applyFolderBackdropBlur(false, 0)
+        clearFolderBackdropWindowBlur()
         updateFolderBackdropAppearance(false)
     }
 
     // Activity windows can lose transient blur state while backgrounded.
-    // Reapply the current preview radius after the settings window resumes.
+    // Reapply only while the folder preview still owns the window blur.
     fun refreshFolderBackdropBlur() {
-        if (kind != PreviewKind.FOLDER) return
+        if (kind != PreviewKind.FOLDER || !folderBlurActive) return
         setFolderBackdropBlur(folderBlurRadiusPx)
     }
 
