@@ -78,14 +78,14 @@ enum class GestureAction {
 // pre-phase-4 configurations keep behaving identically.
 object HomeButtonAction {
 
-    // Curated subset that makes sense for a home re-press (no payload actions,
-    // nothing that needs the accessibility service).
+    // Curated subset that makes sense for a home re-press (no payload actions).
     val choices = listOf(
         GestureAction.NONE,
         GestureAction.OPEN_SEARCH,
         GestureAction.OPEN_APP_SEARCH,
         GestureAction.OPEN_DRAWER,
         GestureAction.EXPAND_NOTIFICATIONS,
+        GestureAction.RECENTS,
         GestureAction.DEFAULT_PAGE
     )
 
