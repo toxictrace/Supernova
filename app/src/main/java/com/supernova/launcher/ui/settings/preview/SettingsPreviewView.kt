@@ -383,13 +383,7 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     private fun setFolderBackdropBlur(radiusPx: Int) {
         folderBlurRadiusPx = radiusPx
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radiusPx <= 0) {
-            folderBlurListener?.let { listener ->
-                context.getSystemService(WindowManager::class.java)
-                    ?.removeCrossWindowBlurEnabledListener(listener)
-            }
-            folderBlurListener = null
-            if (folderBlurApplied) applyFolderBackdropBlur(false, 0)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             updateFolderBackdropAppearance(false)
             return
         }
@@ -399,25 +393,45 @@ class SettingsPreviewView @JvmOverloads constructor(
             updateFolderBackdropAppearance(false)
             return
         }
+
+        // Keep the system listener for the lifetime of this attached preview.
+        // Removing and re-adding it on every toggle can leave the window blur stale.
         if (folderBlurListener == null) {
             val listener = java.util.function.Consumer<Boolean> { enabled ->
-                val applied = applyFolderBackdropBlur(enabled, folderBlurRadiusPx)
+                val applied = enabled && folderBlurRadiusPx > 0 &&
+                    applyFolderBackdropBlur(true, folderBlurRadiusPx)
+                if (!enabled || folderBlurRadiusPx <= 0) {
+                    applyFolderBackdropBlur(false, 0)
+                }
                 updateFolderBackdropAppearance(applied)
             }
             folderBlurListener = listener
             windowManager.addCrossWindowBlurEnabledListener(listener)
         }
-        val applied = windowManager.isCrossWindowBlurEnabled &&
+
+        val applied = radiusPx > 0 && windowManager.isCrossWindowBlurEnabled &&
             applyFolderBackdropBlur(true, radiusPx)
+        if (radiusPx <= 0 || !windowManager.isCrossWindowBlurEnabled) {
+            applyFolderBackdropBlur(false, 0)
+        }
         updateFolderBackdropAppearance(applied)
     }
 
     fun clearFolderBackdropBlur() {
-        setFolderBackdropBlur(0)
+        folderBlurRadiusPx = 0
+        if (folderBlurApplied) applyFolderBackdropBlur(false, 0)
+        updateFolderBackdropAppearance(false)
     }
 
     override fun onDetachedFromWindow() {
         clearFolderBackdropBlur()
+        folderBlurListener?.let { listener ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.getSystemService(WindowManager::class.java)
+                    ?.removeCrossWindowBlurEnabledListener(listener)
+            }
+        }
+        folderBlurListener = null
         super.onDetachedFromWindow()
     }
 
