@@ -1,10 +1,8 @@
 package com.supernova.launcher.ui.settings.preview
 
-import android.app.WallpaperManager
+import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.Drawable
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.AttributeSet
@@ -86,7 +84,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     // a tick can move radius, shadow and the name without rebuilding.
     private var folderCard: View? = null
     private var folderCardBg: android.graphics.drawable.Drawable? = null
-    private var folderWallpaperView: ImageView? = null
+    private var folderWallpaperView: View? = null
     private var folderBackdropView: View? = null
     private var folderTitleView: TextView? = null
     // Search preview: the result rows keyed by the toggle that owns them, so a
@@ -137,6 +135,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     private var styleAlpha: Float? = null
 
     fun bind(kind: PreviewKind, prefs: LauncherPrefs, viewModel: LauncherViewModel) {
+        if (kind != PreviewKind.FOLDER) clearFolderBackdropBlur()
         this.kind = kind
         removeAllViews()
         // The pinned card reuses this view across pages.
@@ -358,6 +357,23 @@ class SettingsPreviewView @JvmOverloads constructor(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
 
+    private fun setFolderBackdropBlur(radiusPx: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val activity = context as? Activity ?: return
+        val window = activity.window
+        if (radiusPx > 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { setBlurBehindRadius(radiusPx) }
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { setBlurBehindRadius(0) }
+        }
+    }
+
+    fun clearFolderBackdropBlur() {
+        setFolderBackdropBlur(0)
+    }
+
     private fun tickFolder(prefs: LauncherPrefs) {
         val scale = if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale
         // The cells grow with the icon size as the window's do.
@@ -376,14 +392,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         folderCard?.elevation = if (prefs.folderShadow) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
         folderCardBg?.alpha = ((1f - prefs.folderSurfaceTransparency.coerceIn(0f, 0.9f)) * OPAQUE).toInt()
         val blurEnabled = prefs.folderBackdropBlur && folderBlurAvailable()
-        val blurRadius = prefs.folderBackdropOpacity.coerceIn(0f, 0.9f) * 100f
-        folderWallpaperView?.setRenderEffect(
-            if (blurEnabled && blurRadius > 0f) {
-                RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP)
-            } else {
-                null
-            }
-        )
+        val blurRadius = (prefs.folderBackdropOpacity.coerceIn(0f, 0.9f) * 100f).toInt()
+        setFolderBackdropBlur(if (blurEnabled) blurRadius else 0)
         folderBackdropView?.setBackgroundColor(
             if (blurEnabled) android.graphics.Color.TRANSPARENT else folderBackdropColor(prefs)
         )
@@ -848,10 +858,8 @@ class SettingsPreviewView @JvmOverloads constructor(
     // setting in the section - icon appearance, window chrome, member grid -
     // shows up here.
     private fun buildFolder(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
-        folderWallpaperView = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+        folderWallpaperView = View(context).apply {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            setImageDrawable(runCatching { WallpaperManager.getInstance(context).drawable }.getOrNull())
         }
         addView(folderWallpaperView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         folderBackdropView = View(context)
@@ -902,6 +910,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 ),
                 shape = FolderIconDrawable.plateShape(prefs.folderIconShape, prefs),
                 customSpec = com.supernova.launcher.data.CustomShapeSpec.decode(prefs.iconShapeCustom),
+                shapeMask = viewModel.appCatalog().folderShapeMask(),
                 outlineColor = if (prefs.folderIconOutline) resolved.accent else 0,
                 outlineWidthPx = 2f * resources.displayMetrics.density,
                 prioritizeFirst = prefs.folderPrioritizeFirst,

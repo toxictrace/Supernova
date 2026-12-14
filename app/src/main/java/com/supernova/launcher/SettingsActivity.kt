@@ -1186,6 +1186,7 @@ class SettingsActivity : AppCompatActivity() {
         if (preview == null || searchActive || currentTab != Tab.SETTINGS) {
             binding.previewFrame.visibility = View.GONE
             binding.previewPane.showsWallpaper = false
+            paneView?.clearFolderBackdropBlur()
             return false
         }
         binding.previewFrame.visibility = View.VISIBLE
@@ -1194,7 +1195,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.previewPane.showsWallpaper =
             preview.kind == PreviewKind.HOME || preview.kind == PreviewKind.SEARCH_BAR ||
             preview.kind == PreviewKind.DRAWER || preview.kind == PreviewKind.DOCK ||
-            preview.kind == PreviewKind.SEARCH
+            preview.kind == PreviewKind.SEARCH || preview.kind == PreviewKind.FOLDER
         // Same guard as the in-list holder: never rebuild mid slider drag.
         if (!previews.isTracking) {
             val view = paneView ?: com.supernova.launcher.ui.settings.preview.SettingsPreviewView(this).also {
