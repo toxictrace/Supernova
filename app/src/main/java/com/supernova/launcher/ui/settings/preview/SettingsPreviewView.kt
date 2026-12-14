@@ -361,16 +361,15 @@ class SettingsPreviewView @JvmOverloads constructor(
     private fun applyFolderBackdropBlur(enabled: Boolean, radiusPx: Int): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         val activity = context as? Activity ?: return false
-        val decor = activity.window.decorView
-        val params = decor.layoutParams as? WindowManager.LayoutParams ?: return false
-        val windowManager = context.getSystemService(WindowManager::class.java) ?: return false
+        val window = activity.window
+        val params = window.attributes
         params.flags = if (enabled) {
             params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         } else {
             params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
         }
         params.setBlurBehindRadius(if (enabled) radiusPx.coerceAtLeast(0) else 0)
-        val updated = runCatching { windowManager.updateViewLayout(decor, params) }.isSuccess
+        val updated = runCatching { window.attributes = params }.isSuccess
         if (updated) folderBlurApplied = enabled
         return updated && enabled
     }
