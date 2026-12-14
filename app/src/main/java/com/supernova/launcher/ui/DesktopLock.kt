@@ -18,7 +18,7 @@ object DesktopLock {
     private var lastInteractionAt = 0L
     private var onExpired: (() -> Unit)? = null
 
-    private val expiry = Runnable {
+    private val expiry: Runnable = Runnable {
         val now = SystemClock.elapsedRealtime()
         val deadline = minOf(lastInteractionAt + INACTIVITY_TIMEOUT_MS, startedAt + MAX_UNLOCK_MS)
         val remaining = deadline - now
