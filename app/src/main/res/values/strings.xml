@@ -669,6 +669,9 @@
     <string name="widget_overlap">Allow placing items over widgets</string>
     <string name="widget_padding">Widget padding</string>
     <string name="desktop_locked_toast">Layout is locked</string>
+    <string name="desktop_temporary_unlock">Temporarily unlock layout</string>
+    <string name="desktop_temporarily_unlocked">Layout temporarily unlocked</string>
+    <string name="desktop_temporary_unlock_expired">Temporary unlock ended</string>
     <string name="page_indicator">Page indicator</string>
     <string name="page_indicator_auto_hide">Auto-hide page indicator</string>
     <string name="page_indicator_auto_hide_summary">Show it only while changing pages</string>

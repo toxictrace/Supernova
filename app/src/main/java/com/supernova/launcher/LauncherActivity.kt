@@ -97,6 +97,7 @@ import com.supernova.launcher.notification.SupernovaNotificationListener
 import com.supernova.launcher.ui.Animations
 import com.supernova.launcher.ui.AppEditSheet
 import com.supernova.launcher.ui.DesktopPreviewsOverlay
+import com.supernova.launcher.ui.DesktopLock
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupExtraRow
 import com.supernova.launcher.ui.PopupRows
@@ -1017,6 +1018,7 @@ class LauncherActivity :
         if (::googleDiscover.isInitialized) googleDiscover.onDestroy()
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColorsListener)
         runCatching { unregisterReceiver(screenOffReceiver) }
+        DesktopLock.clear()
         // It takes itself off once the dock has settled; a destroy can come
         // first, and the window it is on may be handed to the next instance.
         if (::binding.isInitialized) binding.root.viewTreeObserver.removeOnPreDrawListener(dockChromeWatch)
@@ -1054,6 +1056,7 @@ class LauncherActivity :
     // Return to default page is on.
     private val screenOffReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) {
+            DesktopLock.lockNow()
             privateSpaceCard.cancelPending()
             val keepPage = !viewModel.state.value.prefs.homeReturnToDefaultPage
             resetToHome(animate = false, keepDrawer = drawerKeptBehindLaunch, keepPage = keepPage)
@@ -1209,6 +1212,7 @@ class LauncherActivity :
     }
 
     private fun dispatchTouchEventMeasured(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) DesktopLock.onInteraction()
         // Ahead of every route below: it has to see each stream's lift.
         if (::binding.isInitialized) pageSwipeGuard.onTouch(ev)
         // A press on the home screen: a home press after it is the user's
@@ -4998,7 +5002,7 @@ class LauncherActivity :
     }
 
     private val desktopLocked: Boolean
-        get() = viewModel.state.value.prefs.desktopLocked
+        get() = DesktopLock.isLocked(viewModel.state.value.prefs)
 
     // ---- LiveDragController.Host: what the drag engine asks of the activity
     // beyond the functions above that it shares with the rest of the screen.
@@ -5502,14 +5506,31 @@ class LauncherActivity :
         if (editMode.isOpen) editMode.exit()
     }
 
-    // Empty-home actions: Widgets, Wallpapers, Settings. Page
-    // management (add/remove/reorder/default) is the pinch/overview
-    // (DESKTOP_PREVIEWS); backup lives in Settings.
-    // Empty-space long-press: edit mode (zoomed page, home marker,
-    // Wallpapers/Settings chips, peeking add sheet).
+    // Empty-space long-press on a locked layout offers safe actions and a temporary unlock.
     override fun onCanvasLongPress() {
         if (editMode.isOpen) {
             startPageDrag()
+            return
+        }
+        if (desktopLocked) {
+            val menu = newItemPopup()
+            menu.addRow(getString(R.string.home_action_wallpaper), R.drawable.ic_wallpaper) {
+                showWallpaperSources()
+            }
+            menu.addRow(getString(R.string.settings), R.drawable.ic_action_settings) {
+                startActivity(Intent(this@LauncherActivity, SettingsActivity::class.java))
+            }
+            menu.addRow(getString(R.string.desktop_temporary_unlock), R.drawable.ic_action_lock) {
+                DesktopLock.unlockTemporarily {
+                    if (::editMode.isInitialized && editMode.isOpen) editMode.exit()
+                    if (::drag.isInitialized) drag.cancel()
+                    Toast.makeText(this@LauncherActivity, R.string.desktop_temporary_unlock_expired, Toast.LENGTH_SHORT).show()
+                }
+                Toast.makeText(this, R.string.desktop_temporarily_unlocked, Toast.LENGTH_SHORT).show()
+                editMode.enter()
+            }
+            menu.show(binding.workspacePager, menuTouchX)
+            menu.makeModal()
             return
         }
         editMode.enter()
