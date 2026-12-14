@@ -62,7 +62,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     // the card's (SettingsActivity sizes the card around them).
     val fillsPane: Boolean
         get() = kind == PreviewKind.DRAWER || kind == PreviewKind.DRAWER_SEARCH_BAR || kind == PreviewKind.DOCK ||
-            (kind == PreviewKind.SEARCH && searchFillsScreen)
+            kind == PreviewKind.FOLDER || (kind == PreviewKind.SEARCH && searchFillsScreen)
 
     // The full-screen search window, which paints the whole card rather
     // than sitting in it with a band of the card above and below (#334).
@@ -348,30 +348,77 @@ class SettingsPreviewView @JvmOverloads constructor(
         }
     }
 
-    private fun folderBackdropColor(prefs: LauncherPrefs): Int {
-        val alpha = (prefs.folderBackdropOpacity.coerceIn(0f, 0.9f) * OPAQUE).toInt()
+    private var folderBackdropOpacity = 0f
+    private var folderBlurRadiusPx = 0
+    private var folderBlurApplied = false
+    private var folderBlurListener: java.util.function.Consumer<Boolean>? = null
+
+    private fun folderBackdropColor(): Int {
+        val alpha = (folderBackdropOpacity.coerceIn(0f, 0.9f) * OPAQUE).toInt()
         return android.graphics.Color.argb(alpha, 0, 0, 0)
     }
 
-    private fun folderBlurAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
+    private fun applyFolderBackdropBlur(enabled: Boolean, radiusPx: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val activity = context as? Activity ?: return false
+        val decor = activity.window.decorView
+        val params = decor.layoutParams as? WindowManager.LayoutParams ?: return false
+        val windowManager = context.getSystemService(WindowManager::class.java) ?: return false
+        params.flags = if (enabled) {
+            params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        } else {
+            params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        }
+        params.setBlurBehindRadius(if (enabled) radiusPx.coerceAtLeast(0) else 0)
+        val updated = runCatching { windowManager.updateViewLayout(decor, params) }.isSuccess
+        if (updated) folderBlurApplied = enabled
+        return updated && enabled
+    }
+
+    private fun updateFolderBackdropAppearance(useBlur: Boolean) {
+        folderBackdropView?.setBackgroundColor(
+            if (useBlur) android.graphics.Color.TRANSPARENT else folderBackdropColor()
+        )
+    }
 
     private fun setFolderBackdropBlur(radiusPx: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val activity = context as? Activity ?: return
-        val window = activity.window
-        if (radiusPx > 0) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.attributes = window.attributes.apply { setBlurBehindRadius(radiusPx) }
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.attributes = window.attributes.apply { setBlurBehindRadius(0) }
+        folderBlurRadiusPx = radiusPx
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radiusPx <= 0) {
+            folderBlurListener?.let { listener ->
+                context.getSystemService(WindowManager::class.java)
+                    ?.removeCrossWindowBlurEnabledListener(listener)
+            }
+            folderBlurListener = null
+            if (folderBlurApplied) applyFolderBackdropBlur(false, 0)
+            updateFolderBackdropAppearance(false)
+            return
         }
+
+        val windowManager = context.getSystemService(WindowManager::class.java)
+        if (windowManager == null) {
+            updateFolderBackdropAppearance(false)
+            return
+        }
+        if (folderBlurListener == null) {
+            val listener = java.util.function.Consumer<Boolean> { enabled ->
+                val applied = applyFolderBackdropBlur(enabled, folderBlurRadiusPx)
+                updateFolderBackdropAppearance(applied)
+            }
+            folderBlurListener = listener
+            windowManager.addCrossWindowBlurEnabledListener(listener)
+        }
+        val applied = windowManager.isCrossWindowBlurEnabled &&
+            applyFolderBackdropBlur(true, radiusPx)
+        updateFolderBackdropAppearance(applied)
     }
 
     fun clearFolderBackdropBlur() {
         setFolderBackdropBlur(0)
+    }
+
+    override fun onDetachedFromWindow() {
+        clearFolderBackdropBlur()
+        super.onDetachedFromWindow()
     }
 
     private fun tickFolder(prefs: LauncherPrefs) {
@@ -390,12 +437,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         folderNameRow?.visibility = if (prefs.folderShowName) VISIBLE else GONE
         folderCountView?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
         folderCard?.elevation = if (prefs.folderShadow) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
-        val blurEnabled = prefs.folderBackdropBlur && folderBlurAvailable()
-        val blurRadius = (prefs.folderBackdropOpacity.coerceIn(0f, 0.9f) * 100f).toInt()
-        setFolderBackdropBlur(if (blurEnabled) blurRadius else 0)
-        folderBackdropView?.setBackgroundColor(
-            if (blurEnabled) android.graphics.Color.TRANSPARENT else folderBackdropColor(prefs)
-        )
+        folderBackdropOpacity = prefs.folderBackdropOpacity.coerceIn(0f, 0.9f)
+        val blurRadius = (folderBackdropOpacity * 100f).toInt()
+        setFolderBackdropBlur(if (prefs.folderBackdropBlur) blurRadius else 0)
         // Match FolderPopup: the resolved surface already carries StyleConfig alpha.
         // Apply all four style radii, not just the top-left value.
         val folderStyle = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FOLDER)
