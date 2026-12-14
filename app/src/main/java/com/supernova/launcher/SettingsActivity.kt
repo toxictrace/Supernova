@@ -840,6 +840,11 @@ class SettingsActivity : AppCompatActivity() {
         // The default-home row depends on role state that can change while
         // the activity is backgrounded.
         render()
+        // Reapply folder blur after the window has resumed and preview binding
+        // has settled; the system may have dropped the transient window flag.
+        binding.previewPane.post {
+            paneView?.refreshFolderBackdropBlur()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

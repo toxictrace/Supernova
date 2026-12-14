@@ -422,6 +422,13 @@ class SettingsPreviewView @JvmOverloads constructor(
         updateFolderBackdropAppearance(false)
     }
 
+    // Activity windows can lose transient blur state while backgrounded.
+    // Reapply the current preview radius after the settings window resumes.
+    fun refreshFolderBackdropBlur() {
+        if (kind != PreviewKind.FOLDER) return
+        setFolderBackdropBlur(folderBlurRadiusPx)
+    }
+
     override fun onDetachedFromWindow() {
         clearFolderBackdropBlur()
         folderBlurListener?.let { listener ->
