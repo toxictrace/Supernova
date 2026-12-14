@@ -70,7 +70,8 @@ class DockSlotLayoutTest {
     fun pagesAreArrangedIndependently() {
         val slots = DockSlotLayout.placements(listOf(item(7), item(13)), 7, 7, spread = true)
 
-        assertEquals(7, slots.first().rank)
-        assertEquals(13, slots.last().rank)
+        assertEquals(7, slots[1].rank)
+        assertEquals(13, slots[5].rank)
+        assertEquals((7..13).toSet(), slots.map { it.rank }.toSet())
     }
 }
