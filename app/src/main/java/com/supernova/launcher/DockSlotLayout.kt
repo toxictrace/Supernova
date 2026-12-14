@@ -35,10 +35,10 @@ internal object DockSlotLayout {
 
         val slots = arrayOfNulls<DockSlotPlacement>(capacity)
         occupied.forEachIndexed { index, item ->
-            val idealPosition = if (occupied.size == 1) {
-                (capacity - 1) / 2f
-            } else {
-                index * (capacity - 1f) / (occupied.size - 1)
+            val idealPosition = when {
+                occupied.size == 1 -> (capacity - 1) / 2f
+                occupied.size == 2 && capacity >= 4 -> 1f + index * (capacity - 3f)
+                else -> index * (capacity - 1f) / (occupied.size - 1)
             }
             val slotIndex = idealPosition.roundToInt().coerceIn(0, capacity - 1)
             slots[slotIndex] = DockSlotPlacement(item.rank, idealPosition - slotIndex)

@@ -2355,11 +2355,14 @@ class LauncherActivity :
         val slotPlacements = DockSlotLayout.placements(
             pageItems, rankBase, prefs.dockCount, prefs.dockSpreadIcons
         )
-        // What each icon column has to work with, so the icon can be sized to
-        // its slot rather than overflowing it. The dock's laid-out width is
-        // authoritative once there is one; before that the window minus the
-        // dock's own margins is the same number.
+        // Apply width and padding before measuring slots. Otherwise the icon
+        // size can use the previous dock geometry for one full render.
+        applyDockChrome(prefs)
         dockSlotWidthPx = dockContentWidth(prefs) / prefs.dockCount.coerceAtLeast(1)
+        // Fractional placement shifts an icon inside its slot. Let it draw
+        // across the slot boundary instead of clipping its translated edges.
+        binding.dockBar.clipChildren = false
+        binding.dockBar.clipToPadding = false
         // An empty dock still has to be a drop target, so it never collapses
         // below a bare icon column even with every slot empty.
         binding.dockBar.minimumHeight = dockIconBoxPx(prefs) +
@@ -2369,6 +2372,10 @@ class LauncherActivity :
             val placement = slotPlacements[slotIndex]
             val rank = placement.rank
             val slot = FrameLayout(this).apply {
+                // A spread icon can be translated fractionally inside this
+                // slot. Do not crop the part that crosses its slot boundary.
+                clipChildren = false
+                clipToPadding = false
                 // No horizontal inset: the LinearLayout already spaces the
                 // slots evenly, so padding here only narrowed the label - the
                 // reason "Chrome" used to render as "Chro".
@@ -2403,9 +2410,7 @@ class LauncherActivity :
         }
         // The slots go in at MATCH_PARENT under a wrap_content dock, so they
         // come out uniform at the tallest column's height and every icon lines
-        // up whether or not its neighbour's label wrapped. The chrome goes on
-        // after the slots: the height it spaces from is theirs.
-        applyDockChrome(prefs)
+        // up whether or not its neighbour's label wrapped.
         leaving?.let { dockSlide.play(it, slide, Animations.duration(prefs, DOCK_SLIDE_MS)) }
     }
 
@@ -2524,26 +2529,17 @@ class LauncherActivity :
     // Width the dock has for its slots: its laid-out width once it has one,
     // else the window minus the margins applyDockChrome is about to give it.
     private fun dockContentWidth(prefs: LauncherPrefs): Int {
-        val laidOut = binding.dockBar.width - binding.dockBar.paddingLeft - binding.dockBar.paddingRight
-        // A landscape dock's width follows its icon count and size, so the
-        // last layout's width is stale the moment one of those changes.
-        if (laidOut > 0 && !isLandscape) return laidOut
-        val sideMargins = 2 * (dockSideMarginPx(prefs, false) + dp(prefs.dockPaddingH)) +
-            systemInsets.left + systemInsets.right
-        val prefsBar = SearchBarConfig.decode(prefs.searchBarConfig).desktop
-        val barShown = SearchBarPlacement.fromName(prefsBar.placement).let {
-            it != SearchBarPlacement.NONE && it != SearchBarPlacement.WIDGET && it != SearchBarPlacement.TOP
-        }
-        val shared = if (barShown && phoneSideBySide(prefs)) sharedRowPx(prefs) else null
-        val content = if (shared != null) {
-            shared.dock - 2 * dp(prefs.dockPaddingH)
+        // Use the target layout width and margins, not the previous measured
+        // width. applyDockChrome may have changed either during this render.
+        val params = binding.dockBar.layoutParams as ViewGroup.MarginLayoutParams
+        val parentWidth = binding.root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val outerWidth = if (params.width == ViewGroup.LayoutParams.MATCH_PARENT) {
+            parentWidth - params.leftMargin - params.rightMargin
         } else {
-            val window = landscapeChromeWidthPx().takeIf { it > 0 && !prefs.dockSpreadIcons }
-                ?.let { stackedDockWidthPx(prefs, it) + systemInsets.left + systemInsets.right }
-                ?: resources.displayMetrics.widthPixels
-            window - sideMargins
+            params.width
         }
-        return content.coerceAtLeast(1)
+        return (outerWidth - binding.dockBar.paddingLeft - binding.dockBar.paddingRight)
+            .coerceAtLeast(1)
     }
 
     // The icon box a dock item draws in. The scale rides in the box size

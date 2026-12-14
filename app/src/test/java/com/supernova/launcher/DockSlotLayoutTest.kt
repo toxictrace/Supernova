@@ -25,13 +25,14 @@ class DockSlotLayoutTest {
     }
 
     @Test
-    fun twoIconsOccupyOppositeEnds() {
+    fun twoIconsAreEvenlySpacedAwayFromEdges() {
         val slots = DockSlotLayout.placements(listOf(item(1), item(4)), 0, 7, spread = true)
 
-        assertEquals(1, slots.first().rank)
-        assertEquals(4, slots.last().rank)
-        assertEquals(0f, slots.first().offsetFraction, 0f)
-        assertEquals(0f, slots.last().offsetFraction, 0f)
+        assertEquals(1, slots[1].rank)
+        assertEquals(4, slots[5].rank)
+        assertEquals(0f, slots[1].offsetFraction, 0f)
+        assertEquals(0f, slots[5].offsetFraction, 0f)
+        assertEquals((0..6).toSet(), slots.map { it.rank }.toSet())
     }
 
     @Test
