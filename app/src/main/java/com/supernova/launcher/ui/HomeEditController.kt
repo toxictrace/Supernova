@@ -200,10 +200,11 @@ class HomeEditController(
                 exit()
                 host.openSettings()
             }
-            inflated.editChipTemporaryUnlock.setOnClickListener {
-                val action = temporaryUnlockAction ?: return@setOnClickListener
+            inflated.editLockedAction.setOnLongClickListener {
+                val action = temporaryUnlockAction ?: return@setOnLongClickListener
                 exit()
                 action()
+                true
             }
         }
 
@@ -235,6 +236,8 @@ class HomeEditController(
 
     private fun configureEditChips(ov: ViewEditModeBinding) {
         ov.editPageButtons.visibility = View.VISIBLE
+        ov.editLockedPanel.visibility = View.GONE
+        ov.editChips.visibility = View.VISIBLE
         ov.editChipTemporaryUnlock.visibility = View.GONE
         ov.editChips.layoutParams = (ov.editChips.layoutParams as FrameLayout.LayoutParams).apply {
             width = FrameLayout.LayoutParams.WRAP_CONTENT
@@ -252,28 +255,40 @@ class HomeEditController(
             }
     }
 
-    private fun configureLockedChips(ov: ViewEditModeBinding) {
+    private fun configureLockedPanel(ov: ViewEditModeBinding) {
         ov.editPageButtons.visibility = View.GONE
-        ov.editChipTemporaryUnlock.visibility = View.VISIBLE
-        ov.editChips.layoutParams = FrameLayout.LayoutParams(
+        ov.editChips.visibility = View.GONE
+        ov.editLockedPanel.visibility = View.VISIBLE
+        val panelHeight = (binding.root.height * PEEK_FRACTION).toInt() + barInsets.bottom
+        ov.editLockedPanel.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
-        ).apply {
-            leftMargin = activity.dp(8)
-            rightMargin = activity.dp(8)
-            bottomMargin = (binding.root.height * PEEK_FRACTION).toInt() +
-                barInsets.bottom + activity.dp(12)
-        }
-        listOf(ov.editChipWallpapers, ov.editChipSettings, ov.editChipTemporaryUnlock)
-            .forEachIndexed { index, chip ->
-                val weight = if (index == 2) 1.4f else 1f
-                chip.layoutParams = android.widget.LinearLayout.LayoutParams(
-                    0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, weight
-                ).apply {
-                    marginStart = if (index == 0) 0 else activity.dp(4)
-                }
+            panelHeight,
+            android.view.Gravity.BOTTOM
+        )
+        val style = com.supernova.launcher.ui.theme.Styles.resolve(
+            activity, viewModel.state.value.prefs
+        ).of(com.supernova.launcher.ui.theme.SurfaceId.WIDGET_PICKER)
+        (ov.editLockedPanel.background?.mutate() as? android.graphics.drawable.GradientDrawable)
+            ?.setColor(style.surface)
+        ov.editLockedLabel.setTextColor(style.text)
+        ov.editLockedLabel.setShadowLayer(
+            activity.dp(1.25f).toFloat(), 0f, 0f, android.graphics.Color.BLACK
+        )
+        ov.editLockedIcon.imageTintList = null
+        ov.editLockedIcon.setLayerType(
+            View.LAYER_TYPE_SOFTWARE,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                setShadowLayer(activity.dp(1.5f).toFloat(), 0f, 0f, android.graphics.Color.BLACK)
             }
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            activity.window.isNavigationBarContrastEnforced = false
+        }
+        activity.window.navigationBarColor = style.surface
+        binding.navBarBand.setBackgroundColor(style.surface)
+        androidx.core.view.WindowInsetsControllerCompat(activity.window, binding.root)
+            .isAppearanceLightNavigationBars =
+            androidx.core.graphics.ColorUtils.calculateLuminance(style.surface) > LIGHT_SURFACE
     }
 
     fun enterLockedActions(onUnlock: () -> Unit) {
@@ -283,7 +298,7 @@ class HomeEditController(
         temporaryUnlockAction = onUnlock
         val ov = overlay ?: inflateOverlay()
         applyOverlayInsets(ov)
-        configureLockedChips(ov)
+        configureLockedPanel(ov)
         ov.root.visibility = View.VISIBLE
         applyChipColors(ov)
     }
@@ -397,7 +412,17 @@ class HomeEditController(
         if (lockedActionsOnly) {
             lockedActionsOnly = false
             temporaryUnlockAction = null
+            overlay?.editLockedPanel?.visibility = View.GONE
             overlay?.root?.visibility = View.GONE
+            val prefs = viewModel.state.value.prefs
+            activity.window.navigationBarColor =
+                if (prefs.transparentNav) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
+            binding.navBarBand.setBackgroundColor(android.graphics.Color.BLACK)
+            androidx.core.view.WindowInsetsControllerCompat(activity.window, binding.root)
+                .isAppearanceLightNavigationBars = SystemBarIcons.lightNavBar(activity, prefs)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                activity.window.isNavigationBarContrastEnforced = !prefs.transparentNav
+            }
             return
         }
         temporaryUnlockAction = null
@@ -437,7 +462,7 @@ class HomeEditController(
     fun pressOnChrome(ev: android.view.MotionEvent): Boolean {
         if (ev.actionMasked != android.view.MotionEvent.ACTION_DOWN) return false
         val chrome = listOfNotNull(
-            binding.editWidgetSheet, overlay?.editChips, overlay?.editHomeMarker, overlay?.editRemovePage
+            binding.editWidgetSheet, overlay?.editChips, overlay?.editLockedPanel, overlay?.editHomeMarker, overlay?.editRemovePage
         )
         return chrome.any { view ->
             view.isShown && view.getGlobalVisibleRect(chromeRect) &&
