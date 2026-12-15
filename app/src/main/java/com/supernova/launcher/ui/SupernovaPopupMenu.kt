@@ -442,20 +442,6 @@ class SupernovaPopupMenu(
         rowCount++
     }
 
-    // This action is intentionally available only after a deliberate long-press.
-    fun addLongPressRow(label: CharSequence, @DrawableRes icon: Int, onLongPress: () -> Unit) {
-        beginGroup(Group.MAIN)
-        val row = buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick = null)
-        row.setOnLongClickListener { view ->
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            dismiss()
-            onLongPress()
-            true
-        }
-        content.addView(row)
-        rowCount++
-    }
-
     // The icon row a menu's actions go into with popupActionIcons on. Past
     // ACTION_ICONS_PER_ROW they wrap onto another.
     private var actionStrip: LinearLayout? = null
@@ -776,7 +762,7 @@ class SupernovaPopupMenu(
         label: CharSequence,
         icon: ImageView,
         sub: Boolean,
-        onClick: (() -> Unit)?,
+        onClick: () -> Unit,
         autoScroll: Boolean = false
     ): View {
         val row = LinearLayout(context).apply {
@@ -805,11 +791,9 @@ class SupernovaPopupMenu(
                     bottomMargin = context.dp(2)
                 }
             }
-            onClick?.let { action ->
-                setOnClickListener {
-                    dismiss()
-                    action()
-                }
+            setOnClickListener {
+                dismiss()
+                onClick()
             }
         }
         row.addView(icon)

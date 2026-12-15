@@ -5522,27 +5522,18 @@ class LauncherActivity :
         Toast.makeText(this, R.string.desktop_temporary_unlock_expired, Toast.LENGTH_SHORT).show()
     }
 
-    // Empty-space long-press on a locked layout opens the existing workspace menu.
+    // A locked layout shows the same action chips as edit mode, without edit controls.
     override fun onCanvasLongPress() {
         if (editMode.isOpen) {
             startPageDrag()
             return
         }
         if (desktopLocked) {
-            val menu = newItemPopup()
-            menu.addRow(getString(R.string.home_action_wallpaper), R.drawable.ic_wallpaper) {
-                showWallpaperSources()
-            }
-            menu.addRow(getString(R.string.settings), R.drawable.ic_action_settings) {
-                startActivity(Intent(this@LauncherActivity, SettingsActivity::class.java))
-            }
-            menu.addLongPressRow(getString(R.string.desktop_temporary_unlock), R.drawable.ic_action_lock) {
+            editMode.enterLockedActions {
                 DesktopLock.unlockTemporarily(viewModel.state.value.prefs, ::onTemporaryUnlockExpired)
                 Toast.makeText(this, R.string.desktop_temporarily_unlocked, Toast.LENGTH_SHORT).show()
                 editMode.enter()
             }
-            menu.show(binding.workspacePager, menuTouchX)
-            menu.makeModal()
             return
         }
         editMode.enter()

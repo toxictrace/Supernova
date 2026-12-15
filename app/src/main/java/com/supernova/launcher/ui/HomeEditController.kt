@@ -62,6 +62,9 @@ class HomeEditController(
     var isOpen = false
         private set
 
+    private var lockedActionsOnly = false
+    private var temporaryUnlockAction: (() -> Unit)? = null
+
     // Inflated on first use; the overlay carries the marker and the chips.
     private var overlay: ViewEditModeBinding? = null
 
@@ -175,20 +178,14 @@ class HomeEditController(
         ov.editPageButtons.requestLayout()
     }
 
-    fun enter() {
-        if (isOpen) return
-        isOpen = true
-        val ov = overlay ?: ViewEditModeBinding.bind(binding.editModeStub.inflate()).also { inflated ->
+    private fun inflateOverlay(): ViewEditModeBinding =
+        ViewEditModeBinding.bind(binding.editModeStub.inflate()).also { inflated ->
             overlay = inflated
             inflated.editHomeMarker.setOnClickListener {
-                // The slot isn't a page to make home.
                 if (host.onAddPage()) return@setOnClickListener
                 if (DesktopLock.refused(activity, viewModel)) return@setOnClickListener
                 host.setDefaultPage(host.currentPage())
                 it.announceForAccessibility(activity.getString(R.string.edit_home_page_set))
-                // Saved in the background, so the stored home page is still
-                // the old one here: the marker lights for the page just set,
-                // where before it stayed dim until a swipe away and back.
                 showMarker(isDefault = true)
             }
             inflated.editRemovePage.setOnClickListener {
@@ -203,8 +200,88 @@ class HomeEditController(
                 exit()
                 host.openSettings()
             }
+            inflated.editChipTemporaryUnlock.setOnClickListener {
+                val action = temporaryUnlockAction ?: return@setOnClickListener
+                exit()
+                action()
+            }
         }
+
+    private fun applyChipColors(ov: ViewEditModeBinding) {
+        val color = WallpaperStatusIcons.contentColor(activity, viewModel.state.value.prefs)
+        val tint = android.content.res.ColorStateList.valueOf(color)
+        ov.editWallpaperIcon.imageTintList = tint
+        ov.editWallpaperLabel.setTextColor(color)
+        ov.editSettingsIcon.imageTintList = tint
+        ov.editSettingsLabel.setTextColor(color)
+        ov.editTemporaryUnlockIcon.imageTintList = tint
+        ov.editTemporaryUnlockLabel.setTextColor(color)
+    }
+
+    private fun configureEditChips(ov: ViewEditModeBinding) {
+        ov.editPageButtons.visibility = View.VISIBLE
+        ov.editChipTemporaryUnlock.visibility = View.GONE
+        ov.editChips.layoutParams = (ov.editChips.layoutParams as FrameLayout.LayoutParams).apply {
+            width = FrameLayout.LayoutParams.WRAP_CONTENT
+            leftMargin = 0
+            rightMargin = 0
+        }
+        listOf(ov.editChipWallpapers, ov.editChipSettings, ov.editChipTemporaryUnlock)
+            .forEachIndexed { index, chip ->
+                chip.layoutParams = android.widget.LinearLayout.LayoutParams(
+                    activity.dp(150), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    weight = 0f
+                    marginStart = if (index == 1) activity.dp(32) else 0
+                }
+            }
+    }
+
+    private fun configureLockedChips(ov: ViewEditModeBinding) {
+        ov.editPageButtons.visibility = View.GONE
+        ov.editChipTemporaryUnlock.visibility = View.VISIBLE
+        ov.editChips.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        ).apply {
+            leftMargin = activity.dp(8)
+            rightMargin = activity.dp(8)
+            bottomMargin = activity.dp(24)
+        }
+        listOf(ov.editChipWallpapers, ov.editChipSettings, ov.editChipTemporaryUnlock)
+            .forEachIndexed { index, chip ->
+                chip.layoutParams = android.widget.LinearLayout.LayoutParams(
+                    0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                ).apply {
+                    marginStart = if (index == 0) 0 else activity.dp(4)
+                }
+            }
+    }
+
+    fun enterLockedActions(onUnlock: () -> Unit) {
+        if (isOpen) exit()
+        isOpen = true
+        lockedActionsOnly = true
+        temporaryUnlockAction = onUnlock
+        val ov = overlay ?: inflateOverlay()
         applyOverlayInsets(ov)
+        configureLockedChips(ov)
+        ov.root.visibility = View.VISIBLE
+        applyChipColors(ov)
+    }
+
+    fun enter() {
+        if (isOpen) {
+            if (!lockedActionsOnly) return
+            exit()
+        }
+        isOpen = true
+        lockedActionsOnly = false
+        temporaryUnlockAction = null
+        val ov = overlay ?: inflateOverlay()
+        applyOverlayInsets(ov)
+        configureEditChips(ov)
         ov.root.visibility = View.VISIBLE
         host.setAddPageSlot(true)
 
@@ -248,12 +325,7 @@ class HomeEditController(
 
         // The edit-mode sheet uses the same independent style as the
         // standalone widget picker.
-        val editActionColor = WallpaperStatusIcons.contentColor(activity, prefs)
-        val editActionTint = android.content.res.ColorStateList.valueOf(editActionColor)
-        ov.editWallpaperIcon.imageTintList = editActionTint
-        ov.editWallpaperLabel.setTextColor(editActionColor)
-        ov.editSettingsIcon.imageTintList = editActionTint
-        ov.editSettingsLabel.setTextColor(editActionColor)
+        applyChipColors(ov)
 
         val pickerStyle = com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
             .of(com.supernova.launcher.ui.theme.SurfaceId.WIDGET_PICKER)
@@ -305,6 +377,13 @@ class HomeEditController(
         if (!isOpen) return
         isOpen = false
         host.cancelPageDrag()
+        if (lockedActionsOnly) {
+            lockedActionsOnly = false
+            temporaryUnlockAction = null
+            overlay?.root?.visibility = View.GONE
+            return
+        }
+        temporaryUnlockAction = null
         // The search field would keep the window's focus on the home screen,
         // and the keyboard would come back with it on every return home.
         if (binding.editWidgetSearch.hasFocus()) {
@@ -351,10 +430,11 @@ class HomeEditController(
 
     // The marker reflects whether the page under it is the home page.
     fun onPageChanged() {
-        if (isOpen) refreshMarker()
+        if (isOpen && !lockedActionsOnly) refreshMarker()
     }
 
     private fun refreshMarker() {
+        if (lockedActionsOnly) return
         showMarker(!host.onAddPage() && host.currentPage() == host.defaultPage())
         overlay?.editRemovePage?.visibility =
             if (!host.onAddPage() && host.canRemoveCurrentPage()) View.VISIBLE else View.GONE
