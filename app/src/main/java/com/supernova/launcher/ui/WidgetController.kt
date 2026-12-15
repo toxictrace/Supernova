@@ -175,6 +175,9 @@ class WidgetController(
             viewModel.pendingWidgetAdd = value
         }
 
+    val hasPendingWidgetAdd: Boolean
+        get() = pendingWidget != null
+
     private val lastReportedSizes = mutableMapOf<Int, SizeF>()
     // Feed and search cards' featured widgets, by widget id.
     private val cardWidgetViews = mutableMapOf<Int, View>()

@@ -217,6 +217,8 @@ data class LauncherPrefs(
     val desktopPaddingH: Int = 0,
     val desktopPaddingV: Int = 12,
     val desktopLocked: Boolean = false,
+    val desktopUnlockIdleMinutes: Int = 5,
+    val desktopUnlockMaxMinutes: Int = 15,
     // Allow a workspace folder to be dropped inside another workspace folder.
     val desktopFolderNesting: Boolean = true,
     val dockEnabled: Boolean = true,

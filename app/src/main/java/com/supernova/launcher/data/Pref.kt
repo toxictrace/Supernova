@@ -189,6 +189,8 @@ object Pref {
     val desktopPaddingH = int("desktop_padding_h", 0..DESKTOP_PADDING_MAX)
     val desktopPaddingV = int("desktop_padding_v", 0..DESKTOP_PADDING_MAX)
     val desktopLocked = bool("desktop_locked")
+    val desktopUnlockIdleMinutes = int("desktop_unlock_idle_minutes", 1..15)
+    val desktopUnlockMaxMinutes = int("desktop_unlock_max_minutes", 15..60)
     val desktopFolderNesting = bool("desktop_folder_nesting")
     val dockEnabled = bool("dock_enabled")
     val dockFolderNesting = bool("dock_folder_nesting")

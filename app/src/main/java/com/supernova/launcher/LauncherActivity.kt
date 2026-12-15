@@ -1018,7 +1018,7 @@ class LauncherActivity :
         if (::googleDiscover.isInitialized) googleDiscover.onDestroy()
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColorsListener)
         runCatching { unregisterReceiver(screenOffReceiver) }
-        DesktopLock.clear()
+        if (isChangingConfigurations) DesktopLock.setOnExpired(null) else DesktopLock.clear()
         // It takes itself off once the dock has settled; a destroy can come
         // first, and the window it is on may be handed to the next instance.
         if (::binding.isInitialized) binding.root.viewTreeObserver.removeOnPreDrawListener(dockChromeWatch)
@@ -1116,6 +1116,14 @@ class LauncherActivity :
         // the lifted icon comes back.
         launchPrelude.clear()
         if (::drag.isInitialized) drag.cancel()
+        when {
+            isChangingConfigurations -> {
+                DesktopLock.setOnExpired(null)
+                DesktopLock.pauseInactivity()
+            }
+            ::widgets.isInitialized && widgets.hasPendingWidgetAdd -> DesktopLock.pauseInactivity()
+            else -> DesktopLock.lockNow()
+        }
         if (!viewModel.state.value.prefs.dockRememberPosition) showMainDockPage(animate = false)
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
@@ -1127,6 +1135,8 @@ class LauncherActivity :
 
     override fun onResume() {
         super.onResume()
+        DesktopLock.setOnExpired(::onTemporaryUnlockExpired)
+        DesktopLock.resumeInactivity()
         PerformanceLogger.mark("launcher.onResume")
         googleDiscoverVisible = false
         if (::googleDiscover.isInitialized) googleDiscover.onResume()
@@ -5506,7 +5516,13 @@ class LauncherActivity :
         if (editMode.isOpen) editMode.exit()
     }
 
-    // Empty-space long-press on a locked layout offers safe actions and a temporary unlock.
+    private fun onTemporaryUnlockExpired() {
+        if (::editMode.isInitialized && editMode.isOpen) editMode.exit()
+        if (::drag.isInitialized) drag.cancel()
+        Toast.makeText(this, R.string.desktop_temporary_unlock_expired, Toast.LENGTH_SHORT).show()
+    }
+
+    // Empty-space long-press on a locked layout opens the existing workspace menu.
     override fun onCanvasLongPress() {
         if (editMode.isOpen) {
             startPageDrag()
@@ -5520,12 +5536,8 @@ class LauncherActivity :
             menu.addRow(getString(R.string.settings), R.drawable.ic_action_settings) {
                 startActivity(Intent(this@LauncherActivity, SettingsActivity::class.java))
             }
-            menu.addRow(getString(R.string.desktop_temporary_unlock), R.drawable.ic_action_lock) {
-                DesktopLock.unlockTemporarily {
-                    if (::editMode.isInitialized && editMode.isOpen) editMode.exit()
-                    if (::drag.isInitialized) drag.cancel()
-                    Toast.makeText(this@LauncherActivity, R.string.desktop_temporary_unlock_expired, Toast.LENGTH_SHORT).show()
-                }
+            menu.addLongPressRow(getString(R.string.desktop_temporary_unlock), R.drawable.ic_action_lock) {
+                DesktopLock.unlockTemporarily(viewModel.state.value.prefs, ::onTemporaryUnlockExpired)
                 Toast.makeText(this, R.string.desktop_temporarily_unlocked, Toast.LENGTH_SHORT).show()
                 editMode.enter()
             }

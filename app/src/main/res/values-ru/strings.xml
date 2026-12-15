@@ -662,6 +662,12 @@
     <string name="desktop_padding_v">Вертикальный отступ страницы</string>
     <string name="padding_dp_value">%1$d dp</string>
     <string name="desktop_locked">Заблокировать расположение</string>
+    <string name="desktop_locked_summary">Блокировка после бездействия, запуска приложения или выключения экрана</string>
+    <string name="desktop_unlock_idle_timeout">Блокировать после бездействия</string>
+    <string name="desktop_unlock_idle_timeout_note">Любое касание в лаунчере сбрасывает этот таймер</string>
+    <string name="desktop_unlock_max_timeout">Максимальное время разблокировки</string>
+    <string name="desktop_unlock_max_timeout_note">По достижении лимита рабочий стол блокируется даже при активности</string>
+    <string name="duration_minutes_value">%1$d мин</string>
     <string name="desktop_folder_nesting">Разрешить вложение папок</string>
     <string name="dock_folder_nesting">Разрешить вложение папок в доке</string>
     <string name="widget_overlap">Разрешить размещение поверх виджетов</string>

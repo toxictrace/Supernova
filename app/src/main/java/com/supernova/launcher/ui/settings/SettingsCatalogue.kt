@@ -616,8 +616,25 @@ object SettingsCatalogue {
                 SettingItem.Toggle(
                     R.string.desktop_locked,
                     get = { it.desktopLocked },
-                    set = { viewModel.set(Pref.desktopLocked, it) }
+                    set = { viewModel.set(Pref.desktopLocked, it) },
+                    subtitle = R.string.desktop_locked_summary
                 ),
+                SettingItem.Slider(
+                    R.string.desktop_unlock_idle_timeout,
+                    min = 1, max = 15,
+                    get = { it.desktopUnlockIdleMinutes },
+                    set = { viewModel.set(Pref.desktopUnlockIdleMinutes, it) },
+                    display = { context.getString(R.string.duration_minutes_value, it) },
+                    note = { context.getString(R.string.desktop_unlock_idle_timeout_note) }
+                ).hiddenWhen { needsOn(R.string.desktop_locked, !it.desktopLocked) }.nested(),
+                SettingItem.Slider(
+                    R.string.desktop_unlock_max_timeout,
+                    min = 15, max = 60,
+                    get = { it.desktopUnlockMaxMinutes },
+                    set = { viewModel.set(Pref.desktopUnlockMaxMinutes, it) },
+                    display = { context.getString(R.string.duration_minutes_value, it) },
+                    note = { context.getString(R.string.desktop_unlock_max_timeout_note) }
+                ).hiddenWhen { needsOn(R.string.desktop_locked, !it.desktopLocked) }.nested(),
                 SettingItem.Toggle(
                     R.string.desktop_folder_nesting,
                     get = { it.desktopFolderNesting },
