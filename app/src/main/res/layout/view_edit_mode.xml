@@ -135,7 +135,7 @@
                 android:shadowColor="#80000000"
                 android:shadowRadius="6"
                 android:text="@string/desktop_temporary_unlock"
-                android:textSize="@dimen/text_secondary" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
