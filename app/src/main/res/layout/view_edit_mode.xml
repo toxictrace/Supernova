@@ -47,6 +47,8 @@
 
     <LinearLayout
         android:id="@+id/editChips"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
@@ -110,6 +112,8 @@
 
         <LinearLayout
             android:id="@+id/editChipTemporaryUnlock"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:layout_width="150dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_lg"
@@ -128,14 +132,15 @@
 
             <TextView
                 android:id="@+id/editTemporaryUnlockLabel"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
+                android:layout_gravity="center_horizontal"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_sm"
                 android:gravity="center"
                 android:shadowColor="#80000000"
                 android:shadowRadius="6"
                 android:text="@string/desktop_temporary_unlock"
-                android:textSize="12sp" />
+                android:textSize="@dimen/text_body" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
