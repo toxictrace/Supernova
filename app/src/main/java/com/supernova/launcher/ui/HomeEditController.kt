@@ -227,11 +227,9 @@ class HomeEditController(
         listOf(ov.editWallpaperLabel, ov.editSettingsLabel, ov.editTemporaryUnlockLabel).forEach { label ->
             label.setTextColor(color)
             label.setShadowLayer(activity.dp(1.25f).toFloat(), 0f, 0f, android.graphics.Color.BLACK)
-            label.textSize = 11f
             label.maxLines = 1
             label.isSingleLine = true
             label.ellipsize = android.text.TextUtils.TruncateAt.END
-            label.includeFontPadding = false
         }
     }
 
@@ -260,11 +258,10 @@ class HomeEditController(
         ov.editChips.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
-            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+            android.view.Gravity.CENTER
         ).apply {
             leftMargin = activity.dp(8)
             rightMargin = activity.dp(8)
-            bottomMargin = activity.dp(24)
         }
         listOf(ov.editChipWallpapers, ov.editChipSettings, ov.editChipTemporaryUnlock)
             .forEachIndexed { index, chip ->
