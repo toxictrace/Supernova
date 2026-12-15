@@ -267,8 +267,9 @@ class HomeEditController(
         }
         listOf(ov.editChipWallpapers, ov.editChipSettings, ov.editChipTemporaryUnlock)
             .forEachIndexed { index, chip ->
+                val weight = if (index == 2) 1.4f else 1f
                 chip.layoutParams = android.widget.LinearLayout.LayoutParams(
-                    0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, weight
                 ).apply {
                     marginStart = if (index == 0) 0 else activity.dp(4)
                 }
