@@ -256,10 +256,14 @@ class HomeEditController(
     }
 
     private fun configureLockedPanel(ov: ViewEditModeBinding) {
+        // Keep Wallpapers and Settings in their usual positions above the lock panel.
+        configureEditChips(ov)
         ov.editPageButtons.visibility = View.GONE
-        ov.editChips.visibility = View.GONE
         ov.editLockedPanel.visibility = View.VISIBLE
         val panelHeight = (binding.root.height * PEEK_FRACTION).toInt() + barInsets.bottom
+        (ov.editChips.layoutParams as FrameLayout.LayoutParams).bottomMargin =
+            panelHeight + activity.dp(12)
+        ov.editChips.requestLayout()
         ov.editLockedPanel.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             panelHeight,
