@@ -201,7 +201,7 @@ class HomeEditController(
                 host.openSettings()
             }
             inflated.editLockedAction.setOnLongClickListener {
-                val action = temporaryUnlockAction ?: return@setOnLongClickListener
+                val action = temporaryUnlockAction ?: return@setOnLongClickListener false
                 exit()
                 action()
                 true
