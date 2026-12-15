@@ -258,10 +258,12 @@ class HomeEditController(
         ov.editChips.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
-            android.view.Gravity.CENTER
+            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
         ).apply {
             leftMargin = activity.dp(8)
             rightMargin = activity.dp(8)
+            bottomMargin = (binding.root.height * PEEK_FRACTION).toInt() +
+                barInsets.bottom + activity.dp(12)
         }
         listOf(ov.editChipWallpapers, ov.editChipSettings, ov.editChipTemporaryUnlock)
             .forEachIndexed { index, chip ->
