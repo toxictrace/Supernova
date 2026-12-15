@@ -124,7 +124,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_action_lock" />
+                android:src="@drawable/ic_temporary_unlock" />
 
             <TextView
                 android:id="@+id/editTemporaryUnlockLabel"

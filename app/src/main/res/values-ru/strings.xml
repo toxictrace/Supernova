@@ -673,7 +673,7 @@
     <string name="widget_overlap">Разрешить размещение поверх виджетов</string>
     <string name="widget_padding">Отступ виджета</string>
     <string name="desktop_locked_toast">Расположение заблокировано</string>
-    <string name="desktop_temporary_unlock">Временная разблокировка</string>
+    <string name="desktop_temporary_unlock">Разблокировать</string>
     <string name="desktop_temporarily_unlocked">Рабочий стол временно разблокирован</string>
     <string name="desktop_temporary_unlock_expired">Временная разблокировка завершена</string>
     <string name="page_indicator">Индикатор страниц</string>

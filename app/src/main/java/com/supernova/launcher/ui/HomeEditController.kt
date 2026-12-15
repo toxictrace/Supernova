@@ -214,8 +214,25 @@ class HomeEditController(
         ov.editWallpaperLabel.setTextColor(color)
         ov.editSettingsIcon.imageTintList = tint
         ov.editSettingsLabel.setTextColor(color)
-        ov.editTemporaryUnlockIcon.imageTintList = tint
-        ov.editTemporaryUnlockLabel.setTextColor(color)
+        // Preserve the lock glyph's black contour; the other icons keep the selected tint.
+        ov.editTemporaryUnlockIcon.imageTintList = null
+        listOf(ov.editWallpaperIcon, ov.editSettingsIcon, ov.editTemporaryUnlockIcon).forEach { icon ->
+            icon.setLayerType(
+                View.LAYER_TYPE_SOFTWARE,
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    setShadowLayer(activity.dp(1.5f).toFloat(), 0f, 0f, android.graphics.Color.BLACK)
+                }
+            )
+        }
+        listOf(ov.editWallpaperLabel, ov.editSettingsLabel, ov.editTemporaryUnlockLabel).forEach { label ->
+            label.setTextColor(color)
+            label.setShadowLayer(activity.dp(1.25f).toFloat(), 0f, 0f, android.graphics.Color.BLACK)
+            label.textSize = 11f
+            label.maxLines = 1
+            label.isSingleLine = true
+            label.ellipsize = android.text.TextUtils.TruncateAt.END
+            label.includeFontPadding = false
+        }
     }
 
     private fun configureEditChips(ov: ViewEditModeBinding) {
