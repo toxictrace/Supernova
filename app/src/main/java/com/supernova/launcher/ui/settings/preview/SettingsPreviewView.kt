@@ -3,9 +3,12 @@ package com.supernova.launcher.ui.settings.preview
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -346,24 +349,75 @@ class SettingsPreviewView @JvmOverloads constructor(
     }
 
     private var folderBackdropOpacity = 0f
+    private var folderBlurEnabled = false
+    private var folderBlurRadiusPx = 0
+    private var folderBlurWindow: Window? = null
+    private var folderBlurListener: java.util.function.Consumer<Boolean>? = null
 
     private fun folderBackdropColor(): Int {
         val alpha = (folderBackdropOpacity.coerceIn(0f, 0.9f) * OPAQUE).toInt()
         return android.graphics.Color.argb(alpha, 0, 0, 0)
     }
 
-    // A settings preview cannot use FLAG_BLUR_BEHIND: Android blurs the
-    // entire window behind a popup, not only this preview card.
-    // Keep the preview interactive and use the configured dim overlay.
-    private fun updateFolderBackdrop() {
-        folderBackdropView?.setBackgroundColor(folderBackdropColor())
+    fun setFolderBackdropBlurWindow(window: Window?) {
+        if (folderBlurWindow === window) {
+            updateFolderBackdropBlur()
+            return
+        }
+        clearFolderBackdropBlurWindow()
+        folderBlurWindow = window
+        if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val listener = java.util.function.Consumer<Boolean> {
+                updateFolderBackdropBlur()
+            }
+            folderBlurListener = listener
+            context.getSystemService(WindowManager::class.java)
+                ?.addCrossWindowBlurEnabledListener(listener)
+        }
+        updateFolderBackdropBlur()
+    }
+
+    private fun updateFolderBackdropBlur() {
+        val window = folderBlurWindow
+        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(WindowManager::class.java)
+        } else null
+        val useBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            folderBlurEnabled && folderBlurRadiusPx > 0 &&
+            window != null && manager?.isCrossWindowBlurEnabled == true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window?.setBackgroundBlurRadius(if (useBlur) folderBlurRadiusPx else 0)
+        }
+        folderBackdropView?.setBackgroundColor(
+            if (useBlur) android.graphics.Color.TRANSPARENT else folderBackdropColor()
+        )
+    }
+
+    private fun clearFolderBackdropBlurWindow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            folderBlurWindow?.setBackgroundBlurRadius(0)
+            folderBlurListener?.let { listener ->
+                context.getSystemService(WindowManager::class.java)
+                    ?.removeCrossWindowBlurEnabledListener(listener)
+            }
+        }
+        folderBlurListener = null
+        folderBlurWindow = null
     }
 
     fun clearFolderBackdropBlur() {
+        folderBlurEnabled = false
+        folderBlurRadiusPx = 0
+        clearFolderBackdropBlurWindow()
         folderBackdropView?.setBackgroundColor(folderBackdropColor())
     }
 
+    fun refreshFolderBackdropBlur() {
+        updateFolderBackdropBlur()
+    }
+
     override fun onDetachedFromWindow() {
+        clearFolderBackdropBlur()
         super.onDetachedFromWindow()
     }
 
@@ -384,8 +438,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         folderCountView?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
         folderCard?.elevation = if (prefs.folderShadow) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
         folderBackdropOpacity = prefs.folderBackdropOpacity.coerceIn(0f, 0.9f)
-        val blurRadius = (folderBackdropOpacity * 100f + 0.5f).toInt()
-        updateFolderBackdrop()
+        folderBlurEnabled = prefs.folderBackdropBlur
+        folderBlurRadiusPx = (folderBackdropOpacity * 100f + 0.5f).toInt()
+        updateFolderBackdropBlur()
         // Match FolderPopup: the resolved surface already carries StyleConfig alpha.
         // Apply all four style radii, not just the top-left value.
         val folderStyle = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FOLDER)

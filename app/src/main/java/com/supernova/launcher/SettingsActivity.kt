@@ -144,6 +144,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var previews: PreviewController
     // The one view living in previewPane; created on first use.
     private var paneView: com.supernova.launcher.ui.settings.preview.SettingsPreviewView? = null
+    // The folder preview uses a non-interactive floating window so Android
+    // can blur only the wallpaper beneath this card.
+    private var folderPreviewDialog: android.app.Dialog? = null
     // The accent colour this activity was themed with (ThemeEngine.
     // applySettingsAccent); a different one recreates it, but not while a
     // style sheet is open, which the recreate would close mid-pick.
@@ -840,11 +843,7 @@ class SettingsActivity : AppCompatActivity() {
         // The default-home row depends on role state that can change while
         // the activity is backgrounded.
         render()
-        // Reapply folder blur after the window has resumed and preview binding
-        // has settled; the system may have dropped the transient window flag.
-        binding.previewPane.post {
-            paneView?.refreshFolderBackdropBlur()
-        }
+        binding.previewPane.post { updateFolderPreviewDialogPosition() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -856,6 +855,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        dismissFolderPreviewDialog()
         super.onStop()
         saveOpenAccordions()
     }
@@ -1181,6 +1181,96 @@ class SettingsActivity : AppCompatActivity() {
     private fun sectionIcon(@androidx.annotation.StringRes sectionTitle: Int): Int =
         ROOT_SECTIONS[sectionTitle]?.first ?: 0
 
+    private fun dismissFolderPreviewDialog() {
+        val dialog = folderPreviewDialog ?: return
+        folderPreviewDialog = null
+        paneView?.setFolderBackdropBlurWindow(null)
+        dialog.dismiss()
+        paneView?.let { view ->
+            if (view.parent !== binding.previewPane) {
+                (view.parent as? ViewGroup)?.removeView(view)
+                binding.previewPane.addView(
+                    view,
+                    android.widget.FrameLayout.LayoutParams(
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                        android.view.Gravity.CENTER_VERTICAL
+                    )
+                )
+            }
+        }
+    }
+
+    private fun showFolderPreviewDialog(
+        view: com.supernova.launcher.ui.settings.preview.SettingsPreviewView
+    ) {
+        val pane = binding.previewPane
+        pane.post {
+            if (isFinishing || isDestroyed ||
+                !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ||
+                paneView !== view ||
+                currentSection?.title != R.string.settings_section_folders ||
+                searchActive || currentTab != Tab.SETTINGS ||
+                !binding.previewFrame.isShown || !pane.isAttachedToWindow ||
+                pane.width <= 0 || pane.height <= 0
+            ) return@post
+
+            if (view.parent === pane) pane.removeView(view)
+            val dialog = folderPreviewDialog ?: android.app.Dialog(
+                this, R.style.Theme_Supernova_PreviewBlur
+            ).apply {
+                setCancelable(false)
+                setCanceledOnTouchOutside(false)
+            }.also { folderPreviewDialog = it }
+
+            if (!dialog.isShowing) {
+                dialog.setContentView(view)
+                dialog.show()
+            }
+
+            val window = dialog.window ?: return@post
+            val radius = 20f * resources.displayMetrics.density
+            window.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(android.graphics.Color.TRANSPARENT)
+            })
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.addFlags(
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            )
+            window.setDimAmount(0f)
+            view.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(android.graphics.Color.TRANSPARENT)
+            }
+            view.clipToOutline = true
+            view.setFolderBackdropBlurWindow(window)
+            updateFolderPreviewDialogPosition()
+        }
+    }
+
+    private fun updateFolderPreviewDialogPosition() {
+        val dialog = folderPreviewDialog ?: return
+        if (!dialog.isShowing) return
+        val pane = binding.previewPane
+        if (!pane.isAttachedToWindow || pane.width <= 0 || pane.height <= 0) return
+        val window = dialog.window ?: return
+        val location = IntArray(2)
+        pane.getLocationOnScreen(location)
+        window.setLayout(pane.width, pane.height)
+        val params = window.attributes
+        params.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        params.x = location[0]
+        params.y = location[1]
+        window.attributes = params
+        pane.post { paneView?.refreshFolderBackdropBlur() }
+    }
+
     // Parks the section's first visible Preview in the pinned pane. Returns
     // whether the pane took it; false hides the pane (root, search, Style).
     private fun bindPreviewPane(section: SettingsSection?): Boolean {
@@ -1189,25 +1279,30 @@ class SettingsActivity : AppCompatActivity() {
             ?.firstOrNull { it is SettingItem.Preview && it.visibleIf(prefs) }
             as? SettingItem.Preview
         if (preview == null || searchActive || currentTab != Tab.SETTINGS) {
+            dismissFolderPreviewDialog()
             binding.previewFrame.visibility = View.GONE
             binding.previewPane.showsWallpaper = false
             paneView?.clearFolderBackdropBlur()
             return false
         }
+
         binding.previewFrame.visibility = View.VISIBLE
-        // Clipped to its rounded card, the wallpaper's hole included.
         binding.previewPane.clipToOutline = true
         binding.previewPane.showsWallpaper =
             preview.kind == PreviewKind.HOME || preview.kind == PreviewKind.SEARCH_BAR ||
             preview.kind == PreviewKind.DRAWER || preview.kind == PreviewKind.DOCK ||
             preview.kind == PreviewKind.SEARCH || preview.kind == PreviewKind.FOLDER
-        // Same guard as the in-list holder: never rebuild mid slider drag.
-        if (!previews.isTracking) {
-            val view = paneView ?: com.supernova.launcher.ui.settings.preview.SettingsPreviewView(this).also {
-                paneView = it
+
+        val view = paneView ?: com.supernova.launcher.ui.settings.preview.SettingsPreviewView(this).also {
+            paneView = it
+        }
+
+        if (preview.kind != PreviewKind.FOLDER) {
+            dismissFolderPreviewDialog()
+            if (view.parent !== binding.previewPane) {
+                (view.parent as? ViewGroup)?.removeView(view)
                 binding.previewPane.addView(
-                    it,
-                    // Centred in its card, however short the preview is.
+                    view,
                     android.widget.FrameLayout.LayoutParams(
                         android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                         android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -1215,9 +1310,13 @@ class SettingsActivity : AppCompatActivity() {
                     )
                 )
             }
+        }
+
+        if (!previews.isTracking) {
             previews.attach(view, preview.kind)
             fitPaneTo(view)
         }
+        if (preview.kind == PreviewKind.FOLDER) showFolderPreviewDialog(view)
         return true
     }
 
