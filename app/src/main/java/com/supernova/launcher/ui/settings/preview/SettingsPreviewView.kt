@@ -417,7 +417,9 @@ class SettingsPreviewView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        clearFolderBackdropBlur()
+        // Detaching the preview while its dialog is dismissed must not erase
+        // the user's blur preference; the next dialog reuses these settings.
+        clearFolderBackdropBlurWindow()
         super.onDetachedFromWindow()
     }
 
