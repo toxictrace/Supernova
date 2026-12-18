@@ -16,23 +16,31 @@ class DrawerTileFitTest {
 
     @Test
     fun autoKeepsTheTilesOwnHeight() {
-        assertEquals(0, DrawerTileFit.rowHeight(heightPx = 2000, rows = 0, compactPx = compact, landscape = false))
+        assertEquals(
+            0,
+            DrawerTileFit.rowHeight(
+                heightPx = 2000,
+                rows = 0,
+                contentPx = content,
+                verticalPaddingPx = pad
+            )
+        )
         assertEquals(DrawerTileFit(pad, false, 1f), DrawerTileFit.of(0, pad, content, compact))
     }
 
     @Test
-    fun everyRowSetFitsTheList() {
-        // 12 rows in a 1900px list: none held back by the tile's own height.
+    fun denseGridRowsReserveTheMeasuredTileHeight() {
         for (rows in listOf(4, 8, 12, 20)) {
-            val row = DrawerTileFit.rowHeight(1900, rows, compact, landscape = false)
-            assertEquals(rows, 1900 / row)
+            val shared = 1900 / rows
+            val expected = maxOf(shared, content + pad)
+            assertEquals(expected, DrawerTileFit.rowHeight(1900, rows, content, pad))
         }
     }
 
     @Test
-    fun landscapeStopsAtOneLineTiles() {
-        assertEquals(compact, DrawerTileFit.rowHeight(800, 12, compact, landscape = true))
-        assertEquals(400, DrawerTileFit.rowHeight(800, 2, compact, landscape = true))
+    fun rowHeightUsesContentAndPaddingForAnyGridDensity() {
+        assertEquals(content + pad, DrawerTileFit.rowHeight(800, 12, content, pad))
+        assertEquals(400, DrawerTileFit.rowHeight(800, 2, content, pad))
     }
 
     @Test
