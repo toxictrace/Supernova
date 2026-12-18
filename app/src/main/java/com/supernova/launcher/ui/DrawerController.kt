@@ -89,9 +89,8 @@ class DrawerController(
         get() = if (currentStyle == DrawerStyle.PAGED_GRID || binding.drawerTabs.tabCount == 0) binding.drawerRecycler
         else tabPageRecyclers[binding.drawerTabPager.currentItem] ?: binding.drawerRecycler
     private val drawerTabsPagerAdapter by lazy { DrawerTabsPagerAdapter() }
-    // Tab pages share holders. A separate pool per RecyclerView forced each
-    // newly visited tab to inflate another screenful of identical tiles.
-    private val tabPageRecycledViewPool = RecyclerView.RecycledViewPool()
+    // Each tab adapter owns its tile holders. Sharing a RecyclerView pool
+    // across adapters can bind a holder through the wrong adapter instance.
     private var tabPagerStructureKey: String? = null
     private var cubePageLayerTransition = false
 
@@ -2758,7 +2757,6 @@ class DrawerController(
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                setRecycledViewPool(tabPageRecycledViewPool)
                 itemAnimator = null
                 clipToPadding = false
                 isNestedScrollingEnabled = true
