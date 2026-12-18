@@ -2556,7 +2556,12 @@ class DrawerController(
             DrawerStyle.VERTICAL_GRID -> {
                 styleAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
                 val columns = columnCount(prefs)
-                styleAdapter.tileWidthPx = gridWidthPx() / columns
+                val tileWidth = gridWidthPx() / columns
+                val tileWidthChanged = styleAdapter.tileWidthPx != tileWidth
+                styleAdapter.tileWidthPx = tileWidth
+                if (tileWidthChanged) {
+                    styleAdapter.notifyItemRangeChanged(0, styleAdapter.itemCount)
+                }
                 styleAdapter.sizePool(recycler.recycledViewPool, columns)
                 styleAdapter.prefillPool(recycler, columns)
                 refreshGridRows(prefs)
@@ -3216,10 +3221,7 @@ class DrawerController(
     private fun refreshGridRows(prefs: LauncherPrefs) {
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
         val recycler = drawerRecycler
-        // Measure against the complete drawer list, not the selected tab.
-        // Tab contents have different label lengths; measuring the active tab
-        // made DrawerTileFit change every icon size when the user switched tabs.
-        val activeAdapter = fallbackAdapter
+        val activeAdapter = adapter
         val rows = setRows(prefs)
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
