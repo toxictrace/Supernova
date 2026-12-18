@@ -105,6 +105,11 @@ class SettingsPreviewView @JvmOverloads constructor(
     private var drawerItems: View? = null
     // The recent-apps row above the drawer's list, as on the real drawer.
     private var drawerFrequentRow: com.supernova.launcher.ui.FrequentAppsRowView? = null
+    private var drawerFrequentEntries: List<com.supernova.launcher.ui.FrequentAppsRowView.Entry> = emptyList()
+    private var drawerFrequentTextColor = android.graphics.Color.WHITE
+    private var drawerFrequentColumns = 0
+    private var drawerFrequentIconBaseDp = ICON_BASE_DP
+    private var drawerFrequentSidePaddingDp = 12
     // The drawer's tab bar, null without one, and whether it sits below the
     // list: the vertical padding goes outside it (applyDrawerPadding).
     private var drawerTabsView: View? = null
@@ -159,6 +164,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         drawerFieldIcon = null
         drawerItems = null
         drawerFrequentRow = null
+        drawerFrequentEntries = emptyList()
+        drawerFrequentColumns = 0
         drawerTabsView = null
         listIconViews.clear()
         homeRow = null
@@ -486,10 +493,17 @@ class SettingsPreviewView @JvmOverloads constructor(
         // The list always names its rows; the switch is the grid's.
         val list = prefs.drawerStyle == com.supernova.launcher.ui.DrawerStyle.VERTICAL_LIST
         styleLabels(prefs, visible = list || prefs.drawerLabels, context = LabelContext.DRAWER)
-        drawerFrequentRow?.apply {
-            visibility = if (prefs.drawerFrequentRow) VISIBLE else GONE
-            val side = dp(prefs.drawerFrequentRowPaddingH)
-            setPadding(side, paddingTop, side, paddingBottom)
+        drawerFrequentRow?.let { row ->
+            row.visibility = if (prefs.drawerFrequentRow) VISIBLE else GONE
+            drawerFrequentSidePaddingDp = prefs.drawerFrequentRowPaddingH
+            val size = frequentRowIconSize(prefs)
+            if (size != lastFrequentIconSizePx) {
+                bindFrequentRow(prefs, row)
+                lastFrequentIconSizePx = size
+            } else {
+                val side = dp(prefs.drawerFrequentRowPaddingH)
+                row.setPadding(side, row.paddingTop, side, row.paddingBottom)
+            }
         }
         applyDrawerPadding(prefs)
         styleDrawerField(prefs)
@@ -1347,6 +1361,31 @@ class SettingsPreviewView @JvmOverloads constructor(
     // then one row of the grid (or a few of the list) inside the drawer's
     // padding, at its column count. It shows on the real wallpaper, so the
     // background opacity reads as it will.
+    private object WORK_TAB_TAG
+    private object PRIVATE_TAB_TAG
+    private var lastFrequentIconSizePx = -1
+
+    private fun frequentRowIconSize(prefs: LauncherPrefs): Int {
+        val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
+        val screen = resources.displayMetrics.widthPixels
+        return (dp(drawerFrequentIconBaseDp) * scale).toInt()
+            .coerceAtMost((screen / drawerFrequentColumns.coerceAtLeast(1) - dp(8)).coerceAtLeast(1))
+    }
+
+    private fun bindFrequentRow(prefs: LauncherPrefs, row: com.supernova.launcher.ui.FrequentAppsRowView) {
+        if (drawerFrequentEntries.isEmpty() || drawerFrequentColumns <= 0) return
+        row.bindLabeled(
+            drawerFrequentEntries,
+            drawerFrequentTextColor,
+            drawerFrequentColumns,
+            sidePaddingDp = drawerFrequentSidePaddingDp,
+            look = com.supernova.launcher.ui.FrequentAppsRowView.CellLook(frequentRowIconSize(prefs)) { label ->
+                LabelStyler.apply(label, prefs, onWallpaper = false, context = LabelContext.DRAWER)
+                label.visibility = if (prefs.drawerLabels) VISIBLE else GONE
+            }
+        )
+    }
+
     private fun buildDrawer(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
         val resolved = Styles.resolve(context, prefs).of(SurfaceId.DRAWER)
         surfaceRgb = resolved.surface and 0xFFFFFF
@@ -1387,25 +1426,19 @@ class SettingsPreviewView @JvmOverloads constructor(
         // horizontal padding as the real drawer's FrequentAppsRowView.
         val frequentApps = viewModel.recentApps(columns)
         val catalog = viewModel.appCatalog()
-        val frequentIconBase = if (list) DRAWER_LIST_ICON_DP else ICON_BASE_DP
-        val frequentIconSize = (dp(frequentIconBase) * scale).toInt()
-            .coerceAtMost((screen / columns - dp(8)).coerceAtLeast(1))
+        drawerFrequentIconBaseDp = if (list) DRAWER_LIST_ICON_DP else ICON_BASE_DP
+        drawerFrequentColumns = columns
+        drawerFrequentSidePaddingDp = prefs.drawerFrequentRowPaddingH
+        drawerFrequentTextColor = resolved.text
+        drawerFrequentEntries = frequentApps.map { app ->
+            com.supernova.launcher.ui.FrequentAppsRowView.Entry(app.label, catalog.iconFor(app)) {}
+        }
         val frequentRow = com.supernova.launcher.ui.FrequentAppsRowView(context).apply {
-            bindLabeled(
-                frequentApps.map { app ->
-                    com.supernova.launcher.ui.FrequentAppsRowView.Entry(app.label, catalog.iconFor(app)) {}
-                },
-                resolved.text,
-                columns,
-                sidePaddingDp = prefs.drawerFrequentRowPaddingH,
-                look = com.supernova.launcher.ui.FrequentAppsRowView.CellLook(frequentIconSize) { label ->
-                    LabelStyler.apply(label, prefs, onWallpaper = false, context = LabelContext.DRAWER)
-                    label.visibility = if (prefs.drawerLabels) VISIBLE else GONE
-                }
-            )
+            bindFrequentRow(prefs, this)
             visibility = if (prefs.drawerFrequentRow) VISIBLE else GONE
         }.takeIf { frequentApps.isNotEmpty() }
         drawerFrequentRow = frequentRow
+        lastFrequentIconSizePx = frequentRowIconSize(prefs)
 
         // Top to bottom as DrawerController stacks the sheet: search row,
         // tabs, recent apps, sort controls and the app list.
@@ -1422,8 +1455,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         val sortBar = drawerSortBar(prefs, resolved)
         val parts = listOfNotNull(
             searchRow.takeIf { searchTop },
-            tabs.takeIf { !tabsBottom },
             frequentRow,
+            tabs.takeIf { !tabsBottom },
             sortBar,
             listFrame,
             tabs.takeIf { tabsBottom },
@@ -1485,28 +1518,72 @@ class SettingsPreviewView @JvmOverloads constructor(
         resolved: com.supernova.launcher.ui.theme.ResolvedSurface
     ): View? {
         val groups = viewModel.drawerTabGroups()
-        val work = prefs.drawerWorkTab && viewModel.hasWorkApps()
-        val off = prefs.drawerTabBar == com.supernova.launcher.ui.DrawerTabBar.NONE
-        if (off || (groups.isEmpty() && !work)) return null
+        val work = viewModel.workTabActive()
+        val privateSpace = viewModel.privateSpace()
+        val privateActive = privateSpace != null && !(privateSpace.locked && privateSpace.hiddenWhenLocked)
+        val privateSection = privateActive &&
+            (prefs.drawerTabBar == com.supernova.launcher.ui.DrawerTabBar.NONE ||
+                (groups.isEmpty() && !work)) &&
+            prefs.drawerStyle != com.supernova.launcher.ui.DrawerStyle.PAGED_GRID
+        val privateTab = privateActive && !privateSection
+        val tabsOff = prefs.drawerTabBar == com.supernova.launcher.ui.DrawerTabBar.NONE
+        val hideAll = prefs.drawerHideAllTab && groups.isNotEmpty() && !tabsOff
+        if ((tabsOff && !privateTab) || (groups.isEmpty() && !work && !privateTab)) return null
+
         val tabs = android.view.LayoutInflater.from(context)
             .inflate(R.layout.preview_drawer_tabs, this, false) as com.google.android.material.tabs.TabLayout
         styleTabs(tabs, prefs, resolved)
-        // All, Work and the group tabs, each with the group id it stands for.
-        val all = !prefs.drawerHideAllTab || groups.isEmpty()
+
+        data class TabEntry(val tag: Any?, val label: String, val icon: Drawable?, val untinted: Boolean = false)
+        val icons = com.supernova.launcher.ui.ItemIcons(context, viewModel)
         val glyph = com.supernova.launcher.ui.TabIcons
+        fun customIcon(group: com.supernova.launcher.data.DrawerGroup): Drawable? {
+            val packIcon = group.iconPack != null && group.iconName != null
+            val source = if (packIcon) group.copy(iconRaw = !prefs.drawerTabsRepeatIconShape) else group
+            return icons.customTabIcon(source)
+        }
         val entries = buildList {
-            if (all) add(Triple(null, context.getString(R.string.drawer_all)) { glyph.glyph(context, glyph.ALL) })
-            if (work) add(Triple(null, context.getString(R.string.drawer_work)) { glyph.glyph(context, glyph.WORK) })
-            groups.forEach { group -> add(Triple(group.id, group.name) { glyph.groupGlyph(context, group.name) }) }
+            if (!hideAll) {
+                val allGroup = com.supernova.launcher.data.DrawerGroup(
+                    name = prefs.drawerAllTabName.trim().ifEmpty { context.getString(R.string.drawer_all) },
+                    members = emptySet(),
+                    iconPack = prefs.drawerAllTabIconPack.takeIf { it.isNotEmpty() },
+                    iconName = prefs.drawerAllTabIconName.takeIf { it.isNotEmpty() },
+                    iconBase64 = prefs.drawerAllTabIconBase64.takeIf { it.isNotEmpty() }
+                )
+                val picked = if (allGroup.iconPack != null || allGroup.iconName != null || allGroup.iconBase64 != null) {
+                    customIcon(allGroup)
+                } else null
+                add(TabEntry(null, allGroup.name, picked ?: glyph.glyph(context, glyph.ALL), picked != null))
+            }
+            if (work && !tabsOff) {
+                add(TabEntry(WORK_TAB_TAG, context.getString(R.string.drawer_work), glyph.glyph(context, glyph.WORK)))
+            }
+            if (!tabsOff) groups.forEach { group ->
+                val picked = customIcon(group)
+                add(TabEntry(group, group.name, picked ?: glyph.groupGlyph(context, group.name), picked != null))
+            }
+            if (privateTab) {
+                add(TabEntry(PRIVATE_TAB_TAG, context.getString(R.string.drawer_private), glyph.glyph(context, glyph.PRIVATE)))
+            }
         }
         val content = prefs.drawerTabContent
-        entries.forEach { (_, label, icon) ->
+        entries.forEach { entry ->
             val tab = tabs.newTab()
-            tab.text = if (content.showsLabel) label else null
-            if (content.showsIcon) tab.icon = icon()
+            tab.tag = entry.tag
+            tab.text = if (content.showsLabel) entry.label else null
+            if (content.showsIcon) {
+                tab.icon = entry.icon?.let { icon ->
+                    if (entry.untinted) glyph.Untinted(icon) else icon
+                }
+            }
             tabs.addTab(tab, false)
         }
-        val selected = entries.indexOfFirst { it.first != null && it.first == prefs.drawerDefaultTab }.coerceAtLeast(0)
+        val defaultId = prefs.drawerDefaultTab.takeIf { it.isNotEmpty() }
+        val selected = defaultId?.let { id ->
+            entries.indexOfFirst { (it.tag as? com.supernova.launcher.data.DrawerGroup)?.id == id }
+                .takeIf { it >= 0 }
+        } ?: 0
         tabs.getTabAt(selected)?.select()
         return tabs
     }
