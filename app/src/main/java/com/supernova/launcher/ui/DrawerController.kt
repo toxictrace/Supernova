@@ -3226,8 +3226,9 @@ class DrawerController(
         val measured = if (rows > 0 && height > 0) activeAdapter.measureTile(recycler) else null
         val content = measured?.get(0) ?: 0
         val compact = measured?.get(1) ?: 0
-        val floored = isLandscape()
-        val rowHeight = if (measured == null) 0 else DrawerTileFit.rowHeight(height, rows, compact, floored)
+        val verticalPadding = context.dp(AppDrawerAdapter.TILE_PADDING_V_DP * 2)
+        val rowHeight = if (measured == null) 0 else
+            DrawerTileFit.rowHeight(height, rows, content, verticalPadding)
         val targets = if (binding.drawerTabs.tabCount > 0) {
             (tabPageAdapters.values + fallbackAdapter).distinct()
         } else {

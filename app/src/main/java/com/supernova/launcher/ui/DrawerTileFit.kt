@@ -31,16 +31,15 @@ data class DrawerTileFit(
     val labelScale: Float = iconScale
 ) {
     companion object {
-        // A grid row's height when the list's `heightPx` is shared out
-        // between `rows`; 0 (the tiles' own height) for Auto. A count the
-        // user set is a portrait one, as the paged style's is, so in
-        // `landscape` a row never gets shorter than `compactPx`, a tile with
-        // its label on one line: the list scrolls there rather than shrinking
-        // icons into rows a short window has no room for.
-        fun rowHeight(heightPx: Int, rows: Int, compactPx: Int, landscape: Boolean): Int {
+        // A grid row shares the list height between `rows`, but never
+        // becomes shorter than the tile's measured content and vertical
+        // padding. The list scrolls when the requested rows need more space.
+        // 0 keeps each tile at its natural height (Auto).
+        fun rowHeight(heightPx: Int, rows: Int, contentPx: Int, verticalPaddingPx: Int): Int {
             if (rows <= 0 || heightPx <= 0) return 0
             val shared = heightPx / rows
-            return if (landscape) maxOf(shared, compactPx) else shared
+            val required = contentPx + verticalPaddingPx
+            return maxOf(shared, required)
         }
 
         // rowPx: the row's height, 0 for the tile's own. paddingPx: the tile's
