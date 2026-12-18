@@ -2556,12 +2556,7 @@ class DrawerController(
             DrawerStyle.VERTICAL_GRID -> {
                 styleAdapter.displayMode = AppDrawerAdapter.DisplayMode.TILE
                 val columns = columnCount(prefs)
-                val tileWidth = gridWidthPx() / columns
-                val tileWidthChanged = styleAdapter.tileWidthPx != tileWidth
-                styleAdapter.tileWidthPx = tileWidth
-                if (tileWidthChanged) {
-                    styleAdapter.notifyItemRangeChanged(0, styleAdapter.itemCount)
-                }
+                styleAdapter.tileWidthPx = gridWidthPx() / columns
                 styleAdapter.sizePool(recycler.recycledViewPool, columns)
                 styleAdapter.prefillPool(recycler, columns)
                 refreshGridRows(prefs)
@@ -3221,14 +3216,17 @@ class DrawerController(
     private fun refreshGridRows(prefs: LauncherPrefs) {
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
         val recycler = drawerRecycler
-        val activeAdapter = adapter
+        // Measure against the complete drawer list, not the selected tab.
+        // Tab contents have different label lengths; measuring the active tab
+        // made DrawerTileFit change every icon size when the user switched tabs.
+        val activeAdapter = fallbackAdapter
         val rows = setRows(prefs)
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
         val measured = if (rows > 0 && height > 0) activeAdapter.measureTile(recycler) else null
         val content = measured?.get(0) ?: 0
         val compact = measured?.get(1) ?: 0
-        val floored = isLandscape() && !landRowsSet(prefs)
+        val floored = isLandscape()
         val rowHeight = if (measured == null) 0 else DrawerTileFit.rowHeight(height, rows, compact, floored)
         val targets = if (binding.drawerTabs.tabCount > 0) {
             (tabPageAdapters.values + fallbackAdapter).distinct()
