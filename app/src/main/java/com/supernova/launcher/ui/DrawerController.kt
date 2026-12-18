@@ -2712,11 +2712,36 @@ class DrawerController(
     // them are announced by a prefs emission.
     fun onWindowResized() {
         appliedStyle = null
-        applyStyle(viewModel.state.value.prefs)
-        applyInsetPadding()
-        binding.drawerSheet.doOnLayout {
-            appliedStyle = null
-            applyStyle(viewModel.state.value.prefs)
+        gridInnerHeightPx = 0
+        keyboardFreeHeightPx = 0
+        binding.drawerSheet.doOnPreDraw {
+            val prefs = viewModel.state.value.prefs
+            applyStyle(prefs)
+            updateTabPageGeometry(prefs)
+            if (currentStyle == DrawerStyle.VERTICAL_GRID) {
+                refreshGridRows(prefs)
+            }
+        }
+    }
+
+    // ViewPager2 keeps attached tab pages and their adapters across a window
+    // resize. Reconfigure every attached page: its span lookup captures the
+    // old column count, and its adapter otherwise keeps the old tile width.
+    private fun updateTabPageGeometry(prefs: LauncherPrefs) {
+        if (prefs.drawerStyle != DrawerStyle.VERTICAL_GRID) return
+        val columns = columnCount(prefs)
+        val width = gridWidthPx() / columns
+        tabPageRecyclers.forEach { (position, recycler) ->
+            val pageAdapter = tabPageAdapters[position] ?: return@forEach
+            pageAdapter.tileWidthPx = width
+            pageAdapter.sizePool(recycler.recycledViewPool, columns)
+            val layout = recycler.layoutManager as? GridLayoutManager ?: return@forEach
+            if (layout.spanCount != columns) layout.spanCount = columns
+            layout.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int =
+                    pageAdapter.spanSizeAt(position, columns)
+            }
+            pageAdapter.notifyItemRangeChanged(0, pageAdapter.itemCount)
         }
     }
 
