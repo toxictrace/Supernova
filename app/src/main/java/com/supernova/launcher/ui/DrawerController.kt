@@ -2761,6 +2761,17 @@ class DrawerController(
             if (count == 0) return
             val tabPosition = position % count
             PageTransformers.resetTransforms(holder.itemView)
+            // ViewPager2 can rebind a holder to another absolute position.
+            // Drop its previous positional mapping before publishing the new one.
+            val previousPosition = holder.pagePosition
+            if (previousPosition != RecyclerView.NO_POSITION && previousPosition != position) {
+                if (tabPageAdapters[previousPosition] === holder.pageAdapter) {
+                    tabPageAdapters.remove(previousPosition)
+                }
+                if (tabPageRecyclers[previousPosition] === holder.recycler) {
+                    tabPageRecyclers.remove(previousPosition)
+                }
+            }
             holder.pagePosition = position
             val pageKey = tabScrollKey(tabPosition)
             holder.pageKey = pageKey
