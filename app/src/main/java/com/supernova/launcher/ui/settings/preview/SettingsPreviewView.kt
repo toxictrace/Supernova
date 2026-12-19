@@ -1044,13 +1044,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         ).coerceIn(1, FOLDER_SAMPLE_APPS)
         folderColumnCount = columns
         val apps = sampleApps(viewModel, FOLDER_SAMPLE_APPS)
-        // Keep the preview's cell width stable while the icon grows.
-        // Otherwise FitWidthFrame shrinks the entire card and the labels
-        // appear to shrink instead of the icon row expanding.
-        val previewWidth = (resources.displayMetrics.widthPixels - dp(112))
-            .coerceAtLeast(dp(columns * 48))
-        val cellWidth = (previewWidth / columns).coerceAtLeast(dp(48))
-        val gridWidth = cellWidth * columns
+        // Build the real folder grid, then scale the complete card as one unit.
+        val gridWidth = com.supernova.launcher.ui.FolderPopup.gridWidthPx(context, columns, scale)
+        val cellWidth = (gridWidth / columns).coerceAtLeast(dp(48))
         val grid = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1079,8 +1075,12 @@ class SettingsPreviewView @JvmOverloads constructor(
         )
         card.addView(folderNameRow(prefs, resolved), matchWidth())
 
-        if (!immersive) return FitWidthFrame(context, keepsHeight = false).apply { addView(card) }
-        val stage = FrameLayout(context)
+        if (!immersive) return FitWidthFrame(
+            context, keepsHeight = false, scaleCap = FOLDER_PREVIEW_SCALE
+        ).apply { addView(card) }
+        val stage = FrameLayout(context).apply {
+            minimumWidth = resources.displayMetrics.widthPixels
+        }
         stage.addView(
             card,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
@@ -1088,7 +1088,9 @@ class SettingsPreviewView @JvmOverloads constructor(
                 setMargins(inset, inset, inset, inset)
             }
         )
-        return FitWidthFrame(context).apply { addView(stage) }
+        return FitWidthFrame(
+            context, keepsHeight = false, scaleCap = FOLDER_PREVIEW_SCALE
+        ).apply { addView(stage) }
     }
 
     // The name under the grid, as the window has it (popup_folder.xml),
@@ -1894,7 +1896,11 @@ class SettingsPreviewView @JvmOverloads constructor(
     // The frame keeps the child's unscaled height, so a change that only
     // widens it (more folder columns) never moves the list under the
     // finger tapping the columns bar.
-    private class FitWidthFrame(context: Context, private val keepsHeight: Boolean = true) : FrameLayout(context) {
+    private class FitWidthFrame(
+        context: Context,
+        private val keepsHeight: Boolean = true,
+        private val scaleCap: Float = 1f
+    ) : FrameLayout(context) {
         init {
             clipChildren = false
             clipToPadding = false
@@ -1906,7 +1912,8 @@ class SettingsPreviewView @JvmOverloads constructor(
             child.measure(unspecified, unspecified)
             val room = MeasureSpec.getSize(widthMeasureSpec)
             val fits = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED || child.measuredWidth <= room
-            val scale = if (fits) 1f else room / child.measuredWidth.toFloat()
+            val fitScale = if (fits) 1f else room / child.measuredWidth.toFloat()
+            val scale = minOf(scaleCap.coerceIn(0.01f, 1f), fitScale)
             child.pivotX = 0f
             child.pivotY = 0f
             child.scaleX = scale
@@ -2000,6 +2007,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         const val FOLDER_TITLE_PAD_DP = 8
         const val FOLDER_ELEVATION_DP = 8
         const val FOLDER_PREVIEW_MIN_HEIGHT_DP = 240
+        const val FOLDER_PREVIEW_SCALE = 0.75f
         // bg_folder's built-in radius, the fallback the real window uses.
         const val DEFAULT_FOLDER_RADIUS_DP = 24f
         const val SEARCH_DEMO_COLS = 5

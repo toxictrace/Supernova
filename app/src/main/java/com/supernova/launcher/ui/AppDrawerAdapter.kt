@@ -561,7 +561,7 @@ class AppDrawerAdapter(
     }
 
     private fun iconBoxPx(basePx: Int, paddingLeft: Int, paddingRight: Int, keepInsideTile: Boolean): Int {
-        val box = (basePx * iconScale).toInt()
+        val box = scaledIconBoxPx(basePx, iconScale)
         val room = tileWidthPx - paddingLeft - paddingRight
         return if (keepInsideTile && tileWidthPx > 0 && room > 0) box.coerceAtMost(room) else box
     }

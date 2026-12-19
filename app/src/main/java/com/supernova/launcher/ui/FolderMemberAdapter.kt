@@ -13,6 +13,10 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.databinding.ItemIconBinding
+import kotlin.math.roundToInt
+
+internal fun scaledIconBoxPx(basePx: Int, scale: Float): Int =
+    (basePx * scale).roundToInt().coerceAtLeast(1)
 
 class FolderMemberAdapter(
     private val appCatalog: AppCatalog,
@@ -120,7 +124,7 @@ class FolderMemberAdapter(
             // Match the drawer's icon box exactly: both use the same 48dp
             // base and the same scale. FolderPopup guarantees enough cell
             // width for this box and the tile's horizontal padding.
-            val box = (baseIconPx * iconScale).toInt().coerceAtLeast(1)
+            val box = scaledIconBoxPx(baseIconPx, iconScale)
             binding.icon.updateLayoutParams { width = box; height = box }
             val app = item.packageName?.let { pkg ->
                 item.className?.let { cls -> LaunchableApp(pkg, cls, item.label, item.userSerial) }
