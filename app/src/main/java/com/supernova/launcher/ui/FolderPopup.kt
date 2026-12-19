@@ -565,7 +565,15 @@ class FolderPopup(private val context: Context) {
         // How many columns a folder of `count` apps opens with. The preview
         // asks too, to show the window's top-left corner.
         fun columnsFor(context: Context, count: Int, columnsOverride: Int, immersive: Boolean, iconScale: Float): Int {
-            if (columnsOverride > 0) return columnsOverride
+            val metrics = context.resources.displayMetrics
+            // A fixed column count used to bypass the width limit entirely.
+            // The grid then narrowed each cell and FolderMemberAdapter shrank
+            // the icon below the same 48dp box used by the drawer.
+            val iconCellWidth = (context.dp(48) * iconScale.coerceAtLeast(0.7f)).roundToInt() +
+                2 * context.dp(4)
+            val iconFitColumns = ((metrics.widthPixels - context.dp(48)) / iconCellWidth.coerceAtLeast(1))
+                .coerceAtLeast(1)
+            if (columnsOverride > 0) return columnsOverride.coerceAtMost(iconFitColumns)
             val portraitColumns = when {
                 immersive -> 4
                 count <= 4 -> 2
@@ -577,7 +585,6 @@ class FolderPopup(private val context: Context) {
             // it has shown four apps, so the members lay out wider instead.
             // Capped by what the window can actually hold, and never wider
             // than the folder has members to fill.
-            val metrics = context.resources.displayMetrics
             return if (metrics.widthPixels <= metrics.heightPixels) {
                 portraitColumns
             } else {
