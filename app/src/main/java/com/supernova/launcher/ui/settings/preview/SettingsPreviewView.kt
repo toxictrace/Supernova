@@ -1374,9 +1374,6 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     private fun frequentRowIconSize(prefs: LauncherPrefs): Int {
         val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
-        val screen = resources.displayMetrics.widthPixels
-        val gridWidth = (screen - dp(prefs.drawerPaddingH * 2)).coerceAtLeast(1)
-        val cellWidth = gridWidth / drawerFrequentColumns.coerceAtLeast(1)
         // The preview demonstrates the configured scale, rather than
         // applying the drawer tile's narrow-cell cap a second time.
         return (dp(drawerFrequentIconBaseDp) * scale).toInt().coerceAtLeast(1)
