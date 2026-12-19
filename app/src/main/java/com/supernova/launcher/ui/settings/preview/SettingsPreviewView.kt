@@ -949,23 +949,25 @@ class SettingsPreviewView @JvmOverloads constructor(
         surfaceRgb = resolved.surface and 0xFFFFFF
         styleAlpha = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FOLDER).alpha
 
-        // The open-folder preview needs the pane's full width. Placing it
-        // beside the closed icon forced FitWidthFrame to scale the whole
-        // window down, making its members much smaller than the real folder.
+        // Keep the closed folder at the left, as in the actual launcher.
+        // The open window takes the remaining width and scales as one unit.
         val preview = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
             clipToPadding = false
         }
         preview.addView(
             folderIconView(prefs, viewModel),
-            LinearLayout.LayoutParams(dp(64), dp(64))
+            LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+                marginStart = dp(10)
+                marginEnd = dp(14)
+            }
         )
         preview.addView(
             folderWindowView(prefs, viewModel, resolved),
-            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(8)
+            LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(10)
             }
         )
         addView(

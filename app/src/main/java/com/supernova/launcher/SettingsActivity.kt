@@ -1327,29 +1327,13 @@ class SettingsActivity : AppCompatActivity() {
         val pad = if (view.fillsPane) 0 else resources.getDimensionPixelSize(R.dimen.space_sm)
         binding.previewPane.setPadding(binding.previewPane.paddingLeft, pad, binding.previewPane.paddingRight, pad)
         val paneMin = resources.getDimensionPixelSize(R.dimen.settings_preview_min_height)
-        val folderContentHeight = if (view.minimumPaneHeightPx > 0 && binding.previewPane.width > 0) {
-            view.measure(
-                android.view.View.MeasureSpec.makeMeasureSpec(
-                    binding.previewPane.width,
-                    android.view.View.MeasureSpec.EXACTLY
-                ),
-                android.view.View.MeasureSpec.makeMeasureSpec(
-                    0,
-                    android.view.View.MeasureSpec.UNSPECIFIED
-                )
-            )
-            view.measuredHeight
-        } else {
-            0
-        }
-        val targetPaneHeight = maxOf(paneMin, view.minimumPaneHeightPx, folderContentHeight)
+        // Folder preview height is fixed. Measuring its live content here
+        // made the settings page grow with the selected row count and pushed
+        // controls below the reachable area.
+        val targetPaneHeight = maxOf(paneMin, view.minimumPaneHeightPx)
         binding.previewPane.minimumHeight =
             if (view.fillsPane && !view.keepsPaneHeight) 0 else targetPaneHeight
-        view.minimumHeight = if (view.keepsPaneHeight) {
-            maxOf(paneMin, view.minimumPaneHeightPx, folderContentHeight)
-        } else {
-            0
-        }
+        view.minimumHeight = if (view.keepsPaneHeight) targetPaneHeight else 0
     }
 
     // Root-row blurbs. Long on purpose so they render under the

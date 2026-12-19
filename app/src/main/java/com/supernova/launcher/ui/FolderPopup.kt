@@ -556,11 +556,16 @@ class FolderPopup(private val context: Context) {
         // The member grid's width: a cell per column, as wide as the icon
         // size needs, held inside the screen. The settings preview draws
         // its window at this width too.
-        fun gridWidthPx(context: Context, columns: Int, iconScale: Float): Int =
-            min(
-                columns * cellWidthPx(context, iconScale),
-                context.resources.displayMetrics.widthPixels - context.dp(48)
-            )
+        private fun iconCellWidthPx(context: Context, iconScale: Float): Int =
+            (context.dp(48) * iconScale.coerceAtLeast(0.7f)).roundToInt() +
+                2 * context.resources.getDimensionPixelSize(com.supernova.launcher.R.dimen.space_xs)
+
+        fun gridWidthPx(context: Context, columns: Int, iconScale: Float): Int {
+            val required = columns * iconCellWidthPx(context, iconScale)
+            val preferred = columns * cellWidthPx(context, iconScale)
+            val available = context.resources.displayMetrics.widthPixels - context.dp(48)
+            return min(maxOf(required, preferred), available.coerceAtLeast(required))
+        }
 
         // How many columns a folder of `count` apps opens with. The preview
         // asks too, to show the window's top-left corner.
@@ -569,8 +574,7 @@ class FolderPopup(private val context: Context) {
             // A fixed column count used to bypass the width limit entirely.
             // The grid then narrowed each cell and FolderMemberAdapter shrank
             // the icon below the same 48dp box used by the drawer.
-            val iconCellWidth = (context.dp(48) * iconScale.coerceAtLeast(0.7f)).roundToInt() +
-                2 * context.dp(4)
+            val iconCellWidth = iconCellWidthPx(context, iconScale)
             val iconFitColumns = ((metrics.widthPixels - context.dp(48)) / iconCellWidth.coerceAtLeast(1))
                 .coerceAtLeast(1)
             if (columnsOverride > 0) return columnsOverride.coerceAtMost(iconFitColumns)

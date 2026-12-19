@@ -117,15 +117,10 @@ class FolderMemberAdapter(
             binding.label.visibility = if (showLabels && own?.hideLabel != true) View.VISIBLE else View.GONE
             binding.root.contentDescription = label
             binding.icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            // Sized, not scaled, as on the desktop: scaleX/scaleY drew a big
-            // icon out past its box, where the tile's padding cut it square
-            // and the label, drawn after it, covered its bottom. The tile now
-            // measures what it draws, so the label sits below the icon. The
-            // box stays inside the tile, so more columns than the icons fit
-            // shrink them instead of clipping them.
-            var box = (baseIconPx * iconScale).toInt()
-            val room = cellWidthPx - binding.root.paddingLeft - binding.root.paddingRight
-            if (cellWidthPx > 0 && room > 0) box = box.coerceAtMost(room)
+            // Match the drawer's icon box exactly: both use the same 48dp
+            // base and the same scale. FolderPopup guarantees enough cell
+            // width for this box and the tile's horizontal padding.
+            val box = (baseIconPx * iconScale).toInt().coerceAtLeast(1)
             binding.icon.updateLayoutParams { width = box; height = box }
             val app = item.packageName?.let { pkg ->
                 item.className?.let { cls -> LaunchableApp(pkg, cls, item.label, item.userSerial) }
