@@ -935,7 +935,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                     android.app.WallpaperManager.getInstance(context).drawable
                 }.getOrNull()
             )
-            setBackgroundColor(android.graphics.Color.rgb(42, 48, 58))
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(folderWallpaperView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -1038,23 +1038,39 @@ class SettingsPreviewView @JvmOverloads constructor(
         ).coerceIn(1, FOLDER_SAMPLE_APPS)
         folderColumnCount = columns
         val apps = sampleApps(viewModel, FOLDER_SAMPLE_APPS)
+        // Keep the preview's cell width stable while the icon grows.
+        // Otherwise FitWidthFrame shrinks the entire card and the labels
+        // appear to shrink instead of the icon row expanding.
+        val previewWidth = (resources.displayMetrics.widthPixels - dp(112))
+            .coerceAtLeast(dp(columns * 48))
+        val cellWidth = (previewWidth / columns).coerceAtLeast(dp(48))
+        val gridWidth = cellWidth * columns
         val grid = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             clipChildren = false
+            clipToPadding = false
         }
         apps.chunked(columns).forEach { rowApps ->
             val row = newRow()
             rowApps.forEach { (app, icon) ->
                 val tile = iconColumn(icon, app.label, labelLines = 1, keepInsideSlot = true)
-                row.addView(tile, slotParams())
+                row.addView(tile, LinearLayout.LayoutParams(cellWidth, LayoutParams.WRAP_CONTENT))
             }
             repeat(columns - rowApps.size) {
-                row.addView(View(context), slotParams())
+                row.addView(View(context), LinearLayout.LayoutParams(cellWidth, LayoutParams.WRAP_CONTENT))
             }
-            grid.addView(row, matchWidth())
+            grid.addView(
+                row,
+                LinearLayout.LayoutParams(gridWidth, LayoutParams.WRAP_CONTENT)
+            )
         }
-        card.addView(grid, matchWidth())
+        card.addView(
+            grid,
+            LinearLayout.LayoutParams(gridWidth, LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        )
         card.addView(folderNameRow(prefs, resolved), matchWidth())
 
         if (!immersive) return FitWidthFrame(context).apply { addView(card) }
@@ -1361,8 +1377,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         val screen = resources.displayMetrics.widthPixels
         val gridWidth = (screen - dp(prefs.drawerPaddingH * 2)).coerceAtLeast(1)
         val cellWidth = gridWidth / drawerFrequentColumns.coerceAtLeast(1)
-        return (dp(drawerFrequentIconBaseDp) * scale).toInt()
-            .coerceAtMost((cellWidth - dp(8)).coerceAtLeast(1))
+        // The preview demonstrates the configured scale, rather than
+        // applying the drawer tile's narrow-cell cap a second time.
+        return (dp(drawerFrequentIconBaseDp) * scale).toInt().coerceAtLeast(1)
     }
 
     private fun bindFrequentRow(prefs: LauncherPrefs, row: com.supernova.launcher.ui.FrequentAppsRowView) {
