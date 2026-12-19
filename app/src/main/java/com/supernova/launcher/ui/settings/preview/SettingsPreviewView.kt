@@ -445,23 +445,16 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     private fun tickFolder(prefs: LauncherPrefs) {
         val scale = if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale
-        if (folderColumnCount > 0) {
-            val cell = com.supernova.launcher.ui.FolderPopup
-                .gridWidthPx(context, folderColumnCount, scale) / folderColumnCount
-            folderMemberAdapter?.let { adapter ->
-                adapter.cellWidthPx = cell
-                adapter.updateDisplay(scale, prefs.folderLabels, prefs)
-            }
-        }
-        folderNameRow?.visibility = if (prefs.folderShowName) VISIBLE else GONE
+        sizeIcons(scale)
+        styleLabels(prefs, visible = prefs.folderLabels, context = LabelContext.FOLDER)
+        folderNameRow?.visibility = if (prefs.folderShowName || prefs.folderShowCount) VISIBLE else GONE
+        folderTitleView?.visibility = if (prefs.folderShowName) VISIBLE else GONE
         folderCountView?.visibility = if (prefs.folderShowCount) VISIBLE else GONE
         folderCard?.elevation = if (prefs.folderShadow) dp(FOLDER_ELEVATION_DP).toFloat() else 0f
         folderBackdropOpacity = prefs.folderBackdropOpacity.coerceIn(0f, 0.9f)
         folderBlurEnabled = prefs.folderBackdropBlur
         folderBlurRadiusPx = (folderBackdropOpacity * 100f + 0.5f).toInt()
         updateFolderBackdropBlur()
-        // Match FolderPopup: the resolved surface already carries StyleConfig alpha.
-        // Apply all four style radii, not just the top-left value.
         val folderStyle = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FOLDER)
         val shape = folderCardBg as? GradientDrawable
         if (shape != null) {
@@ -497,26 +490,8 @@ class SettingsPreviewView @JvmOverloads constructor(
             surfaceBg, withAlpha(storedAlpha(prefs, SurfaceId.DRAWER) ?: prefs.drawerBgOpacity)
         )
         val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
-        val list = prefs.drawerStyle == com.supernova.launcher.ui.DrawerStyle.VERTICAL_LIST
-        val columns = drawerColumns(prefs, scale)
-        drawerAdapter?.let { adapter ->
-            adapter.displayMode = if (list) {
-                com.supernova.launcher.ui.AppDrawerAdapter.DisplayMode.ROW
-            } else {
-                com.supernova.launcher.ui.AppDrawerAdapter.DisplayMode.TILE
-            }
-            adapter.tileWidthPx = if (list) 0 else (resources.displayMetrics.widthPixels / columns).coerceAtLeast(1)
-            adapter.setDisplay(scale, list || prefs.drawerLabels, prefs)
-            drawerRecycler?.layoutManager = if (list) {
-                androidx.recyclerview.widget.LinearLayoutManager(context)
-            } else {
-                androidx.recyclerview.widget.GridLayoutManager(context, columns).apply {
-                    spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
-                        override fun getSpanSize(position: Int): Int = adapter.spanSizeAt(position, columns)
-                    }
-                }
-            }
-        }
+        sizeIcons(scale)
+        styleLabels(prefs, visible = prefs.drawerLabels, context = LabelContext.DRAWER)
         drawerFrequentRow?.let { row ->
             row.visibility = if (prefs.drawerFrequentRow) VISIBLE else GONE
             drawerFrequentSidePaddingDp = prefs.drawerFrequentRowPaddingH
@@ -1039,16 +1014,15 @@ class SettingsPreviewView @JvmOverloads constructor(
         viewModel: LauncherViewModel,
         resolved: com.supernova.launcher.ui.theme.ResolvedSurface
     ): View {
-        val density = resources.displayMetrics.density
         val style = StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FOLDER)
-        val radiiPx = resolved.cornerRadiiDp?.let { dpArr -> FloatArray(4) { dpArr[it] * density } }
+        val density = resources.displayMetrics.density
+        val radiiPx = resolved.cornerRadiiDp?.let { values -> FloatArray(4) { values[it] * density } }
         val background = com.supernova.launcher.ui.theme.SurfaceShapes.background(
             resolved.surface,
             radiiPx,
             (style.cornerRadii?.firstOrNull() ?: DEFAULT_FOLDER_RADIUS_DP) * density
         )
         folderCardBg = background
-
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackground(background)
@@ -1057,56 +1031,32 @@ class SettingsPreviewView @JvmOverloads constructor(
         }
         folderCard = card
 
-        // The grid the window opens with for a folder of this many apps, at
-        // its real cell width, so icons sit as far apart as they will
-        // (FolderPopup). Two rows of it: the window's top.
         val immersive = prefs.folderMode == com.supernova.launcher.ui.FolderMode.IMMERSIVE
         val scale = if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale
         val columns = com.supernova.launcher.ui.FolderPopup.columnsFor(
             context, FOLDER_SAMPLE_APPS, prefs.folderColumns, immersive, scale
-        )
-        val cell = com.supernova.launcher.ui.FolderPopup.gridWidthPx(context, columns, scale) / columns
+        ).coerceIn(1, FOLDER_SAMPLE_APPS)
         folderColumnCount = columns
         val apps = sampleApps(viewModel, FOLDER_SAMPLE_APPS)
-        val members = apps.map { (app, _) ->
-            com.supernova.launcher.data.LauncherItem(
-                id = "preview/${app.userSerial}/${app.packageName}/${app.className}",
-                itemType = ItemType.APP,
-                label = app.label,
-                packageName = app.packageName,
-                className = app.className,
-                userSerial = app.userSerial
-            )
-        }
-        val memberAdapter = com.supernova.launcher.ui.FolderMemberAdapter(
-            viewModel.appCatalog(),
-            prefs.folderLabels,
-            prefs,
-            scale,
-            onClick = {},
-            onLongPress = { _, _ -> }
-        )
-        memberAdapter.cellWidthPx = cell
-        memberAdapter.submit(members)
-        folderMemberAdapter = memberAdapter
-        val grid = androidx.recyclerview.widget.RecyclerView(context).apply {
-            layoutManager = androidx.recyclerview.widget.GridLayoutManager(context, columns)
-            adapter = memberAdapter
-            isNestedScrollingEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
+        val grid = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             clipChildren = false
-            clipToPadding = false
         }
-        card.addView(
-            grid,
-            LinearLayout.LayoutParams(cell * columns, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { gravity = Gravity.CENTER_HORIZONTAL }
-        )
-
+        apps.chunked(columns).forEach { rowApps ->
+            val row = newRow()
+            rowApps.forEach { (app, icon) ->
+                val tile = iconColumn(icon, app.label, labelLines = 1, keepInsideSlot = true)
+                row.addView(tile, slotParams())
+            }
+            repeat(columns - rowApps.size) {
+                row.addView(View(context), slotParams())
+            }
+            grid.addView(row, matchWidth())
+        }
+        card.addView(grid, matchWidth())
         card.addView(folderNameRow(prefs, resolved), matchWidth())
 
-        // IMMERSIVE fills the screen over a scrim; the stage shows that rather
-        // than pretending the card just got wider.
         if (!immersive) return FitWidthFrame(context).apply { addView(card) }
         val stage = FrameLayout(context)
         stage.addView(
@@ -1432,9 +1382,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     private fun buildDrawer(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
         val resolved = Styles.resolve(context, prefs).of(SurfaceId.DRAWER)
         surfaceRgb = resolved.surface and 0xFFFFFF
-        // Square: the pinned card rounds it.
         background = surfaceDrawable(resolved, 0f)
-
         val screen = resources.displayMetrics.widthPixels
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -1444,51 +1392,54 @@ class SettingsPreviewView @JvmOverloads constructor(
         val list = prefs.drawerStyle == com.supernova.launcher.ui.DrawerStyle.VERTICAL_LIST
         val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
         val columns = drawerColumns(prefs, scale)
-        val items = androidx.recyclerview.widget.RecyclerView(context).apply {
+        val apps = viewModel.visibleApps().take(if (list) DRAWER_LIST_ROWS else columns * 2)
+        val catalog = viewModel.appCatalog()
+        val items = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             clipChildren = false
-            clipToPadding = false
-            isNestedScrollingEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
         }
-        val appAdapter = com.supernova.launcher.ui.AppDrawerAdapter(
-            viewModel.appCatalog(),
-            iconGeneration = { 0 },
-            decorateIcon = { icon, _ -> icon },
-            onClick = { _, _ -> },
-            onLongPress = { _, _ -> },
-            onWebSearch = {}
-        )
-        appAdapter.displayMode = if (list) {
-            com.supernova.launcher.ui.AppDrawerAdapter.DisplayMode.ROW
-        } else {
-            com.supernova.launcher.ui.AppDrawerAdapter.DisplayMode.TILE
-        }
-        appAdapter.setDisplay(scale, list || prefs.drawerLabels, prefs)
-        appAdapter.submit(viewModel.visibleApps().take(if (list) DRAWER_LIST_ROWS else columns))
-        if (!list) {
-            appAdapter.tileWidthPx = (screen / columns).coerceAtLeast(1)
-            items.layoutManager = androidx.recyclerview.widget.GridLayoutManager(context, columns).apply {
-                spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int = appAdapter.spanSizeAt(position, columns)
+        if (list) {
+            apps.forEach { app ->
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    clipChildren = false
+                    val pad = dp(DRAWER_LIST_PAD_V_DP)
+                    setPadding(dp(8), pad, dp(8), pad)
                 }
+                val icon = PreviewIcon(context, dp(DRAWER_LIST_ICON_DP), false)
+                catalog.iconFor(app)?.let(icon::setImageDrawable)
+                iconViews += icon
+                row.addView(icon, LinearLayout.LayoutParams(dp(DRAWER_LIST_ICON_DP), dp(DRAWER_LIST_ICON_DP)))
+                val label = TextView(context).apply {
+                    text = app.label
+                    maxLines = 1
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), 0, dp(4), 0)
+                }
+                labelViews += label
+                row.addView(label, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                items.addView(row, matchWidth())
             }
         } else {
-            items.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(context)
+            apps.chunked(columns).forEach { rowApps ->
+                val row = newRow()
+                rowApps.forEach { app ->
+                    val icon = catalog.iconFor(app)
+                    if (icon != null) {
+                        val tile = iconColumn(icon, app.label, keepInsideSlot = true)
+                        row.addView(tile, slotParams())
+                    } else {
+                        row.addView(View(context), slotParams())
+                    }
+                }
+                repeat(columns - rowApps.size) { row.addView(View(context), slotParams()) }
+                items.addView(row, matchWidth())
+            }
         }
-        items.adapter = appAdapter
-        drawerAdapter = appAdapter
-        drawerRecycler = items
         drawerItems = items
-        val listFrame = drawerListFrame(prefs, resolved, items)
-
-        // The recent-apps row uses the same ordering, columns, labels and
-        // horizontal padding as the real drawer's FrequentAppsRowView.
         val recentApps = viewModel.recentApps(columns)
-        // Keep the preview representative before the user has launch history.
-        val frequentApps = recentApps.ifEmpty {
-            viewModel.visibleApps().take(columns)
-        }
-        val catalog = viewModel.appCatalog()
+        val frequentApps = recentApps.ifEmpty { viewModel.visibleApps().take(columns) }
         drawerFrequentIconBaseDp = if (list) DRAWER_LIST_ICON_DP else ICON_BASE_DP
         drawerFrequentColumns = columns
         drawerFrequentSidePaddingDp = prefs.drawerFrequentRowPaddingH
@@ -1503,8 +1454,6 @@ class SettingsPreviewView @JvmOverloads constructor(
         drawerFrequentRow = frequentRow
         lastFrequentIconSizePx = frequentRowIconSize(prefs)
 
-        // Top to bottom as DrawerController stacks the sheet: search row,
-        // tabs, recent apps, sort controls and the app list.
         val placement = com.supernova.launcher.ui.DrawerBarPlacement.fromConfig(
             SearchBarConfig.decode(prefs.searchBarConfig).drawer
         )
@@ -1516,7 +1465,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         drawerTabsView = tabs
         drawerTabsBelow = tabsBottom
         val sortBar = drawerSortBar(prefs, resolved)
-        val parts = listOfNotNull(
+        val listFrame = drawerListFrame(prefs, resolved, items)
+        listOfNotNull(
             searchRow.takeIf { searchTop },
             frequentRow,
             tabs.takeIf { !tabsBottom },
@@ -1524,8 +1474,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             listFrame,
             tabs.takeIf { tabsBottom },
             searchRow.takeIf { !searchTop }
-        )
-        parts.forEach { content.addView(it, matchWidth()) }
+        ).forEach { content.addView(it, matchWidth()) }
         applyDrawerPadding(prefs)
         addView(
             FitWidthFrame(context, keepsHeight = false).apply { addView(content) },
