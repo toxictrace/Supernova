@@ -84,7 +84,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     // a tick can move radius, shadow and the name without rebuilding.
     private var folderCard: View? = null
     private var folderCardBg: android.graphics.drawable.Drawable? = null
-    private var folderWallpaperView: View? = null
+    private var folderWallpaperView: ImageView? = null
     private var folderBackdropView: View? = null
     private var folderTitleView: TextView? = null
     // Search preview: the result rows keyed by the toggle that owns them, so a
@@ -394,6 +394,15 @@ class SettingsPreviewView @JvmOverloads constructor(
             window != null && manager?.isCrossWindowBlurEnabled == true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window?.setBackgroundBlurRadius(if (useBlur) folderBlurRadiusPx else 0)
+            folderWallpaperView?.setRenderEffect(
+                if (useBlur) {
+                    android.graphics.RenderEffect.createBlurEffect(
+                        folderBlurRadiusPx.toFloat(),
+                        folderBlurRadiusPx.toFloat(),
+                        android.graphics.Shader.TileMode.CLAMP
+                    )
+                } else null
+            )
         }
         folderBackdropView?.setBackgroundColor(
             if (useBlur) android.graphics.Color.TRANSPARENT else folderBackdropColor()
@@ -416,6 +425,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         folderBlurEnabled = false
         folderBlurRadiusPx = 0
         clearFolderBackdropBlurWindow()
+        folderWallpaperView?.setRenderEffect(null)
         folderBackdropView?.setBackgroundColor(folderBackdropColor())
     }
 
@@ -929,7 +939,14 @@ class SettingsPreviewView @JvmOverloads constructor(
     // setting in the section - icon appearance, window chrome, member grid -
     // shows up here.
     private fun buildFolder(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
-        folderWallpaperView = View(context).apply {
+        folderWallpaperView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageDrawable(
+                runCatching {
+                    android.app.WallpaperManager.getInstance(context).drawable
+                }.getOrNull()
+            )
+            setBackgroundColor(android.graphics.Color.rgb(42, 48, 58))
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(folderWallpaperView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -1036,8 +1053,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         )
         val cell = com.supernova.launcher.ui.FolderPopup.gridWidthPx(context, columns, scale) / columns
         folderColumnCount = columns
-        val apps = sampleApps(viewModel, columns)
-        repeat(2) { rowIndex ->
+        val apps = sampleApps(viewModel, FOLDER_SAMPLE_APPS)
+        val rows = (apps.size + columns - 1) / columns
+        repeat(rows) { rowIndex ->
             val cells = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 clipChildren = false
@@ -1426,7 +1444,11 @@ class SettingsPreviewView @JvmOverloads constructor(
 
         // The recent-apps row uses the same ordering, columns, labels and
         // horizontal padding as the real drawer's FrequentAppsRowView.
-        val frequentApps = viewModel.recentApps(columns)
+        val recentApps = viewModel.recentApps(columns)
+        // Keep the preview representative before the user has launch history.
+        val frequentApps = recentApps.ifEmpty {
+            viewModel.visibleApps().take(columns)
+        }
         val catalog = viewModel.appCatalog()
         drawerFrequentIconBaseDp = if (list) DRAWER_LIST_ICON_DP else ICON_BASE_DP
         drawerFrequentColumns = columns
@@ -1621,6 +1643,11 @@ class SettingsPreviewView @JvmOverloads constructor(
                 androidx.core.graphics.ColorUtils.setAlphaComponent(resolved.accent, TAB_BUBBLE_ALPHA)
             )
         } else {
+            tabs.setSelectedTabIndicator(R.drawable.tab_indicator_drawer)
+            tabs.setSelectedTabIndicatorGravity(
+                com.google.android.material.tabs.TabLayout.INDICATOR_GRAVITY_BOTTOM
+            )
+            tabs.isTabIndicatorFullWidth = false
             tabs.setSelectedTabIndicatorColor(resolved.accent)
         }
     }
