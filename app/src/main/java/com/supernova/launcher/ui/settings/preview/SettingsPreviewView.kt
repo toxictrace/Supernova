@@ -1368,8 +1368,10 @@ class SettingsPreviewView @JvmOverloads constructor(
     private fun frequentRowIconSize(prefs: LauncherPrefs): Int {
         val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
         val screen = resources.displayMetrics.widthPixels
+        val gridWidth = (screen - dp(prefs.drawerPaddingH * 2)).coerceAtLeast(1)
+        val cellWidth = gridWidth / drawerFrequentColumns.coerceAtLeast(1)
         return (dp(drawerFrequentIconBaseDp) * scale).toInt()
-            .coerceAtMost((screen / drawerFrequentColumns.coerceAtLeast(1) - dp(8)).coerceAtLeast(1))
+            .coerceAtMost((cellWidth - dp(8)).coerceAtLeast(1))
     }
 
     private fun bindFrequentRow(prefs: LauncherPrefs, row: com.supernova.launcher.ui.FrequentAppsRowView) {
@@ -1574,7 +1576,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             tab.text = if (content.showsLabel) entry.label else null
             if (content.showsIcon) {
                 tab.icon = entry.icon?.let { icon ->
-                    if (entry.untinted) glyph.Untinted(icon) else icon
+                    if (entry.untinted) com.supernova.launcher.ui.TabIcons.Untinted(icon) else icon
                 }
             }
             tabs.addTab(tab, false)
