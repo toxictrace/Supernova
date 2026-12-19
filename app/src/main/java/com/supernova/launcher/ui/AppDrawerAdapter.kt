@@ -136,6 +136,8 @@ class AppDrawerAdapter(
     // measured.
     var tileContentPx: Int = 0
     var tileCompactPx: Int = 0
+    private var appliedTileWidthPx: Int = -1
+    private var appliedDisplayMode: DisplayMode? = null
 
     // A tile's content height at the current icon size and label style
     // (tileContentPx, then tileCompactPx), taken from the app whose label
@@ -271,13 +273,17 @@ class AppDrawerAdapter(
                 labelPrefs?.badgeOutline != prefs.badgeOutline ||
                 labelPrefs?.folderBadges != prefs.folderBadges
             )
+        val tileWidthChanged = appliedTileWidthPx != tileWidthPx
+        val displayModeChanged = appliedDisplayMode != displayMode
         if (this.iconScale == iconScale && this.showLabels == showLabels &&
-            !labelStyleChanged && !badgeStyleChanged
+            !labelStyleChanged && !badgeStyleChanged && !tileWidthChanged && !displayModeChanged
         ) {
             return false
         }
         this.iconScale = iconScale
         this.showLabels = showLabels
+        appliedTileWidthPx = tileWidthPx
+        appliedDisplayMode = displayMode
         if (prefs != null) labelPrefs = prefs
         if (displayItems.isNotEmpty()) notifyDataSetChanged()
         return true

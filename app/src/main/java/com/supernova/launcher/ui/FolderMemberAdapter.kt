@@ -16,11 +16,11 @@ import com.supernova.launcher.databinding.ItemIconBinding
 
 class FolderMemberAdapter(
     private val appCatalog: AppCatalog,
-    private val showLabels: Boolean,
-    private val labelPrefs: LauncherPrefs? = null,
+    var showLabels: Boolean,
+    var labelPrefs: LauncherPrefs? = null,
     // folderIconScale (or iconScale when folderMatchDesktop), resolved by the
     // caller like the drawer's scale. FolderPopup widens its cells with it.
-    val iconScale: Float = 1f,
+    var iconScale: Float = 1f,
     private val onClick: (LauncherItem) -> Unit,
     private val onLongPress: (View, LauncherItem) -> Unit
 ) : RecyclerView.Adapter<FolderMemberAdapter.MemberViewHolder>() {
@@ -44,6 +44,13 @@ class FolderMemberAdapter(
     // icon-swipe listener to each tile it binds. Unset elsewhere (drawer
     // folders, the private space), where tiles have no swipes.
     var attachSwipe: ((View, LauncherItem) -> Unit)? = null
+
+    fun updateDisplay(scale: Float, labels: Boolean, prefs: LauncherPrefs) {
+        iconScale = scale
+        showLabels = labels
+        labelPrefs = prefs
+        notifyDataSetChanged()
+    }
 
     // Rebinds the members in place (a badge moved), keeping the list.
     fun refreshIcons() = notifyItemRangeChanged(0, itemCount)
