@@ -497,7 +497,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             surfaceBg, withAlpha(storedAlpha(prefs, SurfaceId.DRAWER) ?: prefs.drawerBgOpacity)
         )
         val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
-        val list = prefs.drawerStyle == com.supernova.launcher.data.DrawerStyle.VERTICAL_LIST
+        val list = prefs.drawerStyle == com.supernova.launcher.ui.DrawerStyle.VERTICAL_LIST
         val columns = drawerColumns(prefs, scale)
         drawerAdapter?.let { adapter ->
             adapter.displayMode = if (list) {
