@@ -73,6 +73,10 @@ class SettingsPreviewView @JvmOverloads constructor(
     val keepsPaneHeight: Boolean
         get() = fillsPane && kind != PreviewKind.DOCK
 
+    // The folder preview needs more vertical room for its complete window.
+    val minimumPaneHeightPx: Int
+        get() = if (kind == PreviewKind.FOLDER) dp(FOLDER_PREVIEW_MIN_HEIGHT_DP) else 0
+
     private val iconViews = mutableListOf<PreviewIcon>()
     // The drawer's and the dock's icon size bars tick this view as they move
     // (see onMeasure).
@@ -1073,7 +1077,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         )
         card.addView(folderNameRow(prefs, resolved), matchWidth())
 
-        if (!immersive) return FitWidthFrame(context).apply { addView(card) }
+        if (!immersive) return FitWidthFrame(context, keepsHeight = false).apply { addView(card) }
         val stage = FrameLayout(context)
         stage.addView(
             card,
@@ -1993,6 +1997,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         const val FOLDER_CARD_PAD_DP = 12
         const val FOLDER_TITLE_PAD_DP = 8
         const val FOLDER_ELEVATION_DP = 8
+        const val FOLDER_PREVIEW_MIN_HEIGHT_DP = 240
         // bg_folder's built-in radius, the fallback the real window uses.
         const val DEFAULT_FOLDER_RADIUS_DP = 24f
         const val SEARCH_DEMO_COLS = 5

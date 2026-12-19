@@ -1327,8 +1327,29 @@ class SettingsActivity : AppCompatActivity() {
         val pad = if (view.fillsPane) 0 else resources.getDimensionPixelSize(R.dimen.space_sm)
         binding.previewPane.setPadding(binding.previewPane.paddingLeft, pad, binding.previewPane.paddingRight, pad)
         val paneMin = resources.getDimensionPixelSize(R.dimen.settings_preview_min_height)
-        binding.previewPane.minimumHeight = if (view.fillsPane && !view.keepsPaneHeight) 0 else paneMin
-        view.minimumHeight = if (view.keepsPaneHeight) paneMin else 0
+        val folderContentHeight = if (view.minimumPaneHeightPx > 0 && binding.previewPane.width > 0) {
+            view.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(
+                    binding.previewPane.width,
+                    android.view.View.MeasureSpec.EXACTLY
+                ),
+                android.view.View.MeasureSpec.makeMeasureSpec(
+                    0,
+                    android.view.View.MeasureSpec.UNSPECIFIED
+                )
+            )
+            view.measuredHeight
+        } else {
+            0
+        }
+        val targetPaneHeight = maxOf(paneMin, view.minimumPaneHeightPx, folderContentHeight)
+        binding.previewPane.minimumHeight =
+            if (view.fillsPane && !view.keepsPaneHeight) 0 else targetPaneHeight
+        view.minimumHeight = if (view.keepsPaneHeight) {
+            maxOf(paneMin, view.minimumPaneHeightPx, folderContentHeight)
+        } else {
+            0
+        }
     }
 
     // Root-row blurbs. Long on purpose so they render under the
