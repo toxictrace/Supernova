@@ -1702,9 +1702,29 @@ class SettingsPreviewView @JvmOverloads constructor(
     // The drawer's own column count: the one set, or as many automatic
     // cells as the width holds (DrawerController.columnCount).
     private fun drawerColumns(prefs: LauncherPrefs, iconScale: Float): Int {
-        if (prefs.drawerColumns > 0) return prefs.drawerColumns
-        val cell = (dp(DRAWER_MIN_CELL_DP) * iconScale.coerceAtLeast(1f)).toInt().coerceAtLeast(1)
-        return (resources.displayMetrics.widthPixels / cell).coerceAtLeast(DRAWER_MIN_COLUMNS)
+        val metrics = resources.displayMetrics
+        val bars = androidx.core.view.ViewCompat.getRootWindowInsets(this)?.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+        )
+        val leftInset = bars?.left ?: 0
+        val rightInset = bars?.right ?: 0
+        val width = (metrics.widthPixels - leftInset - rightInset).coerceAtLeast(1)
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (landscape && prefs.drawerColumnsLand > 0) return prefs.drawerColumnsLand
+
+        val minCellDp = if (com.supernova.launcher.data.DeviceProfile.isWide(context)) 96f else 72f
+        val minCellPx = (metrics.density * minCellDp * iconScale.coerceAtLeast(1f))
+            .toInt().coerceAtLeast(1)
+        if (prefs.drawerColumns <= 0) return (width / minCellPx).coerceAtLeast(DRAWER_MIN_COLUMNS)
+        if (!landscape) return prefs.drawerColumns
+
+        val portraitWidth = (minOf(metrics.widthPixels, metrics.heightPixels) - leftInset - rightInset)
+            .coerceAtLeast(1)
+        val cell = portraitWidth.toFloat() / prefs.drawerColumns
+        return (width / cell + 0.5f).toInt()
+            .coerceIn(prefs.drawerColumns, maxOf(prefs.drawerColumns, 12))
     }
 
     // A list-style row: the icon with its name beside it
