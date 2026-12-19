@@ -11,16 +11,21 @@ import androidx.recyclerview.widget.RecyclerView
 // width over `columns` and its height over `rows`; a tile centres across
 // its cell and sits at its top, so icons line up whatever their labels.
 // Only the pages in view are laid out.
-class PagedGridLayoutManager(private val columns: Int, private val rows: Int) : RecyclerView.LayoutManager() {
+class PagedGridLayoutManager(private val columns: Int, rowHeightsPx: List<Int>) : RecyclerView.LayoutManager() {
+
+    private val rowHeights = rowHeightsPx.map { it.coerceAtLeast(1) }.ifEmpty { listOf(1) }
+    private val rowOffsets = IntArray(rowHeights.size + 1).apply {
+        rowHeights.forEachIndexed { index, height -> this[index + 1] = this[index] + height }
+    }
 
     // How far the grid is scrolled; a reorder or a removal leaves it be, so
     // the page in view stays in view.
     private var offset = 0
 
+    private val rows: Int get() = rowHeights.size
     private val perPage: Int get() = columns * rows
     private val pageWidth: Int get() = width - paddingLeft - paddingRight
     private val cellWidth: Int get() = pageWidth / columns
-    private val cellHeight: Int get() = (height - paddingTop - paddingBottom) / rows
 
     override fun generateDefaultLayoutParams(): RecyclerView.LayoutParams =
         RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -79,7 +84,7 @@ class PagedGridLayoutManager(private val columns: Int, private val rows: Int) : 
         val page = position / perPage
         val inPage = position % perPage
         val cellLeft = paddingLeft + page * pageWidth + (inPage % columns) * cellWidth - offset
-        val cellTop = paddingTop + (inPage / columns) * cellHeight
+        val cellTop = paddingTop + rowOffsets[inPage / columns]
         measureChildWithMargins(view, 0, 0)
         val w = getDecoratedMeasuredWidth(view)
         val left = cellLeft + (cellWidth - w) / 2

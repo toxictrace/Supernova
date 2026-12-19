@@ -154,6 +154,7 @@ class FolderPopup(private val context: Context) {
             screenTop + anchor.rootView.height - y + context.dp(DOCK_GAP_DP)
         } ?: 0
         adapter.cellWidthPx = gridWidth / columns
+        adapter.submit(members)
 
         when (scroll) {
             FolderScroll.VERTICAL -> {
@@ -165,14 +166,14 @@ class FolderPopup(private val context: Context) {
                 }
             }
             FolderScroll.HORIZONTAL -> {
-                val cellHeight = measureCellHeight(adapter, members, gridWidth / columns)
-                val visibleRows = rowsNeeded.coerceAtMost((maxGridHeight / cellHeight).coerceAtLeast(1))
-                // Pages filled row by row, the order the preview reads.
-                binding.folderGrid.layoutManager = PagedGridLayoutManager(columns, visibleRows)
-                // Fixed viewport so paging has a page to snap to.
+                val itemHeights = measureCellHeights(adapter, members, gridWidth / columns)
+                val rowHeights = pagedRowHeights(columns, rowsNeeded, itemHeights, maxGridHeight)
+                // Each row gets the tallest tile in that row across every page.
+                binding.folderGrid.layoutManager = PagedGridLayoutManager(columns, rowHeights)
+                // The viewport is the sum of its measured row heights.
                 binding.folderGrid.layoutParams = binding.folderGrid.layoutParams.apply {
                     width = gridWidth
-                    height = visibleRows * cellHeight
+                    height = rowHeights.sum()
                 }
                 attachColumnPaging(binding.folderGrid, gridWidth, smooth = animate)
             }
@@ -181,7 +182,6 @@ class FolderPopup(private val context: Context) {
         if (!shadow) binding.folderCard.elevation = 0f
 
         binding.folderGrid.adapter = adapter
-        adapter.submit(members)
         if (showTitle && showCount) {
             // Kept to the folder's contents as apps leave or are added.
             fun showCount() {
@@ -501,16 +501,44 @@ class FolderPopup(private val context: Context) {
         })
     }
 
-    private fun measureCellHeight(adapter: FolderMemberAdapter, members: List<LauncherItem>, cellWidth: Int): Int {
-        val sample = members.maxByOrNull { it.label.length } ?: return context.dp(72)
-        adapter.submit(listOf(sample))
+    // Measures every bound tile at its actual cell width. Label overrides,
+    // hidden labels, line reservations and icon scaling all affect this height.
+    private fun measureCellHeights(
+        adapter: FolderMemberAdapter,
+        members: List<LauncherItem>,
+        cellWidth: Int
+    ): List<Int> {
+        if (members.isEmpty()) return listOf(context.dp(72))
         val holder = adapter.createViewHolder(FrameLayout(context), 0)
-        adapter.bindViewHolder(holder, 0)
-        holder.itemView.measure(
-            View.MeasureSpec.makeMeasureSpec(cellWidth, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        return holder.itemView.measuredHeight.coerceAtLeast(1)
+        return members.indices.map { position ->
+            adapter.bindViewHolder(holder, position)
+            holder.itemView.measure(
+                View.MeasureSpec.makeMeasureSpec(cellWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            holder.itemView.measuredHeight.coerceAtLeast(1)
+        }
+    }
+
+    // Finds the largest page row count that fits. Row heights are shared
+    // across pages so the same row never shifts vertically between pages.
+    private fun pagedRowHeights(
+        columns: Int,
+        rowsNeeded: Int,
+        itemHeights: List<Int>,
+        maxHeight: Int
+    ): List<Int> {
+        var best = listOf(itemHeights.maxOrNull() ?: context.dp(72))
+        for (rows in 1..rowsNeeded.coerceAtLeast(1)) {
+            val pageSize = columns * rows
+            val heights = MutableList(rows) { 1 }
+            itemHeights.forEachIndexed { index, height ->
+                val row = (index % pageSize) / columns
+                heights[row] = maxOf(heights[row], height)
+            }
+            if (heights.sum() <= maxHeight || rows == 1) best = heights
+        }
+        return best
     }
 
     companion object {
