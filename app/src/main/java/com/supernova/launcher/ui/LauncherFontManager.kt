@@ -26,6 +26,7 @@ import java.util.WeakHashMap
 object LauncherFontManager : Application.ActivityLifecycleCallbacks {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val resumedActivities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
+    private val appliedRoots = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     @Volatile private var typeface: Typeface? = null
     @Volatile private var installed = false
 
@@ -53,6 +54,8 @@ object LauncherFontManager : Application.ActivityLifecycleCallbacks {
                     }
                 }
                 typeface = loaded
+                val roots = synchronized(appliedRoots) { appliedRoots.toList() }
+                roots.forEach(::applyTree)
                 synchronized(resumedActivities) { resumedActivities.toList() }
                     .forEach { activity -> apply(activity.window.decorView) }
             }
@@ -62,6 +65,11 @@ object LauncherFontManager : Application.ActivityLifecycleCallbacks {
     fun currentTypeface(): Typeface? = typeface
 
     fun apply(view: View) {
+        synchronized(appliedRoots) { appliedRoots.add(view) }
+        applyTree(view)
+    }
+
+    private fun applyTree(view: View) {
         val selected = typeface
         if (view is TextView) {
             val original = view.getTag(R.id.tag_original_typeface) as? Typeface
@@ -82,11 +90,11 @@ object LauncherFontManager : Application.ActivityLifecycleCallbacks {
                     @Suppress("UNCHECKED_CAST")
                     val previous = group.getTag(R.id.tag_font_child_views) as? List<View> ?: emptyList()
                     val current = (0 until group.childCount).map(group::getChildAt)
-                    current.filter { child -> previous.none { it === child } }.forEach(::apply)
+                    current.filter { child -> previous.none { it === child } }.forEach(::applyTree)
                     group.setTag(R.id.tag_font_child_views, current)
                 }
             }
-            for (index in 0 until view.childCount) apply(view.getChildAt(index))
+            for (index in 0 until view.childCount) applyTree(view.getChildAt(index))
         }
     }
 

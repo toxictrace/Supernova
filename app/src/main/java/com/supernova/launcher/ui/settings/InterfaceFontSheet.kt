@@ -221,9 +221,17 @@ class InterfaceFontSheet(
                 contentDescription = context.getString(R.string.interface_font_delete)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             }
+            row.layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(check, LinearLayout.LayoutParams(context.dp(36), context.dp(48)))
-            row.addView(delete, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
+            val actions = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                addView(check, LinearLayout.LayoutParams(context.dp(36), context.dp(48)))
+                addView(delete, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
+            }
+            row.addView(actions, LinearLayout.LayoutParams(context.dp(84), context.dp(48)))
             return FontHolder(row, label, check, delete)
         }
 

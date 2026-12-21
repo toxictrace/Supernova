@@ -430,7 +430,9 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
             if (imported.isNotEmpty()) {
-                viewModel.set(Pref.customFontFiles, viewModel.state.value.prefs.customFontFiles + imported)
+                viewModel.setAndWait(
+                    Pref.customFontFiles, viewModel.state.value.prefs.customFontFiles + imported
+                )
                 Toast.makeText(this@SettingsActivity,
                     getString(R.string.interface_font_imported_count, imported.size), Toast.LENGTH_SHORT).show()
             } else {
