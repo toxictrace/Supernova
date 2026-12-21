@@ -2163,11 +2163,16 @@ object SettingsCatalogue {
             SettingItem.Row(
                 R.string.interface_font,
                 subtitle = {
-                    if (it.customFontFile.isBlank()) context.getString(R.string.interface_font_system)
-                    else it.customFontFile.substringAfter('_', it.customFontFile)
-                        .substringBeforeLast('.', it.customFontFile).replace('_', ' ')
+                    val name = if (it.customFontFile.isBlank()) {
+                        context.getString(R.string.interface_font_system)
+                    } else {
+                        it.customFontFile.substringAfter('_', it.customFontFile)
+                            .substringBeforeLast('.', it.customFontFile).replace('_', ' ')
+                    }
+                    if (name.length > 21) name.take(20) + "…" else name
                 },
-                onClick = actions.pickInterfaceFont
+                onClick = actions.pickInterfaceFont,
+                look = SettingItem.RowLook(R.drawable.ic_style_font)
             ),
             SettingItem.Row(
                 R.string.color_palette,

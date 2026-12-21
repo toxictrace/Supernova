@@ -1236,6 +1236,11 @@
     <string name="interface_font_use">Use</string>
     <string name="interface_font_preview_sample">The quick brown fox jumps over the lazy dog\nAa Bb Cc 0123456789</string>
     <string name="interface_font_imported_count">Imported %1$d fonts</string>
+    <string name="interface_font_delete">Delete</string>
+    <string name="interface_font_delete_title">Delete font?</string>
+    <string name="interface_font_delete_message">This font file will be removed from the launcher.</string>
+    <string name="interface_font_empty">No imported fonts yet</string>
+    <string name="interface_font_delete_accessibility">Delete %1$s</string>
     <string name="interface_font_applied">Interface font applied</string>
     <string name="interface_font_invalid">The selected files contain no valid fonts</string>
 </resources>

@@ -64,6 +64,7 @@ import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.followLauncherAnimations
 import com.supernova.launcher.ui.showTracked
 import com.supernova.launcher.ui.settings.ColorSheet
+import com.supernova.launcher.ui.settings.InterfaceFontSheet
 import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.ui.settings.PreviewController
 import com.supernova.launcher.ui.settings.PreviewKind
@@ -405,7 +406,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun importInterfaceFonts(uris: List<android.net.Uri>) {
-        if (uris.isEmpty()) return
+        if (uris.isEmpty()) {
+            showInterfaceFontPicker()
+            return
+        }
         lifecycleScope.launch {
             val imported = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
@@ -431,6 +435,7 @@ class SettingsActivity : AppCompatActivity() {
             } else {
                 Toast.makeText(this@SettingsActivity, R.string.interface_font_invalid, Toast.LENGTH_LONG).show()
             }
+            showInterfaceFontPicker()
         }
     }
 
@@ -445,42 +450,36 @@ class SettingsActivity : AppCompatActivity() {
         if (legacy != null && legacy !in prefs.customFontFiles) {
             viewModel.set(Pref.customFontFiles, prefs.customFontFiles + legacy)
         }
-        val entries = listOf<String?>(null) + fonts
-        val labels = listOf(getString(R.string.interface_font_system)) + fonts.map(::interfaceFontLabel)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.interface_font)
-            .setItems(labels.toTypedArray()) { _, which -> showInterfaceFontPreview(entries[which]) }
-            .setNeutralButton(R.string.interface_font_import) { _, _ ->
+        InterfaceFontSheet(
+            context = this,
+            fonts = fonts,
+            activeFont = prefs.customFontFile.takeIf { it.isNotBlank() },
+            prefs = prefs,
+            fontDirectory = java.io.File(filesDir, "fonts"),
+            onImport = {
                 pickInterfaceFontLauncher.launch(arrayOf("*/*"))
+            },
+            onUse = { fileName ->
+                viewModel.set(Pref.customFontFile, fileName.orEmpty())
+                Toast.makeText(this, R.string.interface_font_applied, Toast.LENGTH_SHORT).show()
+            },
+            onDelete = { fileName ->
+                val prefs = viewModel.state.value.prefs
+                val writes = buildList {
+                    add(com.supernova.launcher.data.PrefWrite(
+                        Pref.customFontFiles, prefs.customFontFiles - fileName
+                    ))
+                    if (prefs.customFontFile == fileName) {
+                        add(com.supernova.launcher.data.PrefWrite(Pref.customFontFile, ""))
+                    }
+                }
+                viewModel.setAll(writes)
             }
-            .showTracked()
+        ).show()
     }
 
     private fun interfaceFontLabel(fileName: String): String =
         fileName.substringAfter('_', fileName).substringBeforeLast('.', fileName).replace('_', ' ')
-
-    private fun showInterfaceFontPreview(fileName: String?) {
-        val previewTypeface = fileName?.let {
-            android.graphics.Typeface.createFromFile(java.io.File(filesDir, "fonts/$it"))
-        } ?: android.graphics.Typeface.DEFAULT
-        val preview = TextView(this).apply {
-            text = getString(R.string.interface_font_preview_sample)
-            textSize = 24f
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(24), dp(28), dp(24), dp(28))
-            typeface = previewTypeface
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(fileName?.let(::interfaceFontLabel) ?: getString(R.string.interface_font_system))
-            .setView(preview)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.interface_font_use) { _, _ ->
-                viewModel.set(Pref.customFontFile, fileName.orEmpty())
-                Toast.makeText(this, R.string.interface_font_applied, Toast.LENGTH_SHORT).show()
-            }
-            .showTracked()
-        preview.typeface = previewTypeface
-    }
 
     private var navBottom = 0
     private var navButtonsBottom = 0

@@ -1188,6 +1188,11 @@
     <string name="interface_font_use">Использовать</string>
     <string name="interface_font_preview_sample">Съешь ещё этих мягких французских булок, да выпей чаю\nAa Бб Вв 0123456789</string>
     <string name="interface_font_imported_count">Импортировано шрифтов: %1$d</string>
+    <string name="interface_font_delete">Удалить</string>
+    <string name="interface_font_delete_title">Удалить шрифт?</string>
+    <string name="interface_font_delete_message">Файл шрифта будет удалён из лаунчера.</string>
+    <string name="interface_font_empty">Импортированных шрифтов пока нет</string>
+    <string name="interface_font_delete_accessibility">Удалить %1$s</string>
     <string name="interface_font_applied">Шрифт интерфейса применён</string>
     <string name="interface_font_invalid">Выбранные файлы не содержат допустимых шрифтов</string>
 </resources>
