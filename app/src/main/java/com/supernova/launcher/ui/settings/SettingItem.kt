@@ -160,7 +160,8 @@ sealed class SettingItem {
         @DrawableRes val end: Int = com.supernova.launcher.R.drawable.ic_settings_chevron,
         val warn: Boolean = false,
         val positive: (() -> Boolean)? = null,
-        val tappable: Boolean = true
+        val tappable: Boolean = true,
+        val valueOnRight: Boolean = false
     )
 
     // An entry on the root list: a leading icon, a larger title,

@@ -2169,10 +2169,10 @@ object SettingsCatalogue {
                         it.customFontFile.substringAfter('_', it.customFontFile)
                             .substringBeforeLast('.', it.customFontFile).replace('_', ' ')
                     }
-                    if (name.length > 21) name.take(20) + "…" else name
+                    name
                 },
                 onClick = actions.pickInterfaceFont,
-                look = SettingItem.RowLook(R.drawable.ic_style_font)
+                look = SettingItem.RowLook(R.drawable.ic_style_font, valueOnRight = true)
             ),
             SettingItem.Row(
                 R.string.color_palette,
@@ -2180,7 +2180,7 @@ object SettingsCatalogue {
                     context.getString(EnumLabels.of(it.paletteSource))
                 },
                 onClick = actions.openPaletteDialog,
-                look = SettingItem.RowLook(R.drawable.ic_tab_style)
+                look = SettingItem.RowLook(R.drawable.ic_tab_style, valueOnRight = true)
             ),
             rows.choice(
                 R.string.theme_mode, ThemeMode.entries,

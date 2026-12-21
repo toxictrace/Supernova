@@ -628,7 +628,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         // it is too long for there. True when it went under the title.
         private fun bindValue(item: SettingItem.Row, prefs: LauncherPrefs): Boolean {
             val value = item.subtitle(prefs)
-            val trailing = value != null && value.length <= TRAILING_VALUE_MAX && '\n' !in value
+            val trailing = value != null && (item.look.valueOnRight || (value.length <= TRAILING_VALUE_MAX && '\n' !in value))
             binding.groupRowValue.text = if (trailing) value else null
             binding.groupRowValue.visibility = if (trailing) View.VISIBLE else View.GONE
             val below = value != null && !trailing

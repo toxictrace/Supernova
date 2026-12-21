@@ -158,6 +158,7 @@ class SettingsActivity : AppCompatActivity() {
     // Likewise the Settings style's Text (#281), null when unset.
     private var appliedText: Int? = null
     private var stylePickerOpen = false
+    private var interfaceFontSheet: InterfaceFontSheet? = null
 
     // Header search over the whole catalogue; the index resolves lazily on
     // first activation so plain settings visits never build it.
@@ -450,10 +451,17 @@ class SettingsActivity : AppCompatActivity() {
         if (legacy != null && legacy !in prefs.customFontFiles) {
             viewModel.set(Pref.customFontFiles, prefs.customFontFiles + legacy)
         }
-        InterfaceFontSheet(
+        val activeFont = prefs.customFontFile.takeIf { it.isNotBlank() }
+        val existingSheet = interfaceFontSheet
+        if (existingSheet != null) {
+            existingSheet.updateFonts(fonts, activeFont)
+            existingSheet.show()
+            return
+        }
+        interfaceFontSheet = InterfaceFontSheet(
             context = this,
             fonts = fonts,
-            activeFont = prefs.customFontFile.takeIf { it.isNotBlank() },
+            activeFont = activeFont,
             prefs = prefs,
             fontDirectory = java.io.File(filesDir, "fonts"),
             onImport = {
@@ -464,18 +472,18 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.interface_font_applied, Toast.LENGTH_SHORT).show()
             },
             onDelete = { fileName ->
-                val prefs = viewModel.state.value.prefs
+                val currentPrefs = viewModel.state.value.prefs
                 val writes = buildList {
                     add(com.supernova.launcher.data.PrefWrite(
-                        Pref.customFontFiles, prefs.customFontFiles - fileName
+                        Pref.customFontFiles, currentPrefs.customFontFiles - fileName
                     ))
-                    if (prefs.customFontFile == fileName) {
+                    if (currentPrefs.customFontFile == fileName) {
                         add(com.supernova.launcher.data.PrefWrite(Pref.customFontFile, ""))
                     }
                 }
                 viewModel.setAll(writes)
             }
-        ).show()
+        ).also { it.show() }
     }
 
     private fun interfaceFontLabel(fileName: String): String =

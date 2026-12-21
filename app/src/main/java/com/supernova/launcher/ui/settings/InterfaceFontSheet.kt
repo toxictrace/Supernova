@@ -42,6 +42,13 @@ class InterfaceFontSheet(
     private lateinit var list: RecyclerView
     private lateinit var useButton: MaterialButton
 
+    fun updateFonts(updatedFonts: List<String>, activeFont: String?) {
+        fonts.clear()
+        fonts.addAll(updatedFonts)
+        active = activeFont
+        selected = activeFont
+    }
+
     fun show() {
         renderPicker()
         sheet.show()
@@ -203,6 +210,10 @@ class InterfaceFontSheet(
             }
             val delete = ImageButton(context).apply {
                 setImageResource(R.drawable.ic_interface_font_delete)
+                scaleType = ImageButton.ScaleType.CENTER
+                setPadding(0, 0, 0, 0)
+                minimumWidth = 0
+                minimumHeight = 0
                 imageTintList = android.content.res.ColorStateList.valueOf(surface.text)
                 val attrs = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
                 background = attrs.getDrawable(0)
@@ -212,7 +223,7 @@ class InterfaceFontSheet(
             }
             row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(check, LinearLayout.LayoutParams(context.dp(36), context.dp(48)))
-            row.addView(delete, LinearLayout.LayoutParams(context.dp(44), context.dp(48)))
+            row.addView(delete, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
             return FontHolder(row, label, check, delete)
         }
 
@@ -223,7 +234,7 @@ class InterfaceFontSheet(
             val label = fileName?.let(::fontLabel) ?: context.getString(R.string.interface_font_system)
             holder.label.text = label
             holder.check.visibility = if (selected == fileName) View.VISIBLE else View.INVISIBLE
-            holder.delete.visibility = if (fileName == null) View.GONE else View.VISIBLE
+            holder.delete.visibility = if (fileName == null) View.INVISIBLE else View.VISIBLE
             holder.delete.contentDescription = context.getString(
                 R.string.interface_font_delete_accessibility, label
             )
