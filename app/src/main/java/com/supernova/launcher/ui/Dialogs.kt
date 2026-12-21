@@ -31,6 +31,12 @@ object Sheets {
         BottomSheetDialog(context).apply {
             behavior.skipCollapsed = true
             behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            setOnShowListener {
+                window?.decorView?.let { decor ->
+                    LauncherFontManager.apply(decor)
+                    decor.post { LauncherFontManager.apply(decor) }
+                }
+            }
             OpenDialogs.track(this)
         }
 }

@@ -21,6 +21,7 @@ import com.supernova.launcher.databinding.ItemSettingSectionBinding
 import com.supernova.launcher.databinding.ItemSettingSliderBinding
 import com.supernova.launcher.databinding.ItemSettingStyleTargetBinding
 import com.supernova.launcher.databinding.ItemSettingToggleBinding
+import com.supernova.launcher.ui.LauncherFontManager
 
 // Renders SettingItems from the latest LauncherPrefs snapshot. Prefs updates
 // rebind rows; controls the user is actively touching are left alone so a
@@ -282,6 +283,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         clipToCard(holder.itemView, position)
         holder.itemView.background = null
         flashIfLanding(holder, visible[position])
+        LauncherFontManager.apply(holder.itemView)
     }
 
     private fun showRow(@StringRes title: Int) {
@@ -552,7 +554,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             val density = binding.root.resources.displayMetrics.density
             bindTile(item.look)
             bindEnd(item.look)
-            val twoLines = bindValue(item, prefs)
+            val twoLines = bindValue(item, prefs) || item.look.valueOnRight
             // Two lines get the taller row's padding: 64dp, as on the root list.
             val vertical = ((if (twoLines) TWO_LINE_PADDING_DP else ONE_LINE_PADDING_DP) * density).toInt()
             val start = if (item.look.icon == 0 && tiled) GROUP_TEXT_START_DP else GROUP_SIDE_DP

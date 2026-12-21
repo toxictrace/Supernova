@@ -57,6 +57,10 @@ class FadingTextView @JvmOverloads constructor(
     private var gradient: LinearGradient? = null
     private var fadePaint: Paint? = null
 
+    init {
+        LauncherFontManager.apply(this)
+    }
+
     override fun setEllipsize(where: TextUtils.TruncateAt?) {
         super.setEllipsize(null)
     }

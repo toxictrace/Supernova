@@ -75,7 +75,8 @@ object LauncherFontManager : Application.ActivityLifecycleCallbacks {
             val original = view.getTag(R.id.tag_original_typeface) as? Typeface
             if (selected != null) {
                 if (original == null) view.setTag(R.id.tag_original_typeface, view.typeface)
-                if (view.typeface !== selected) view.typeface = selected
+                val styled = original?.let { Typeface.create(selected, it.weight, it.isItalic) } ?: selected
+                if (view.typeface != styled) view.typeface = styled
             } else if (original != null) {
                 view.typeface = original
                 view.setTag(R.id.tag_original_typeface, null)
