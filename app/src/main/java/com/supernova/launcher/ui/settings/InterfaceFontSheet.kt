@@ -105,9 +105,25 @@ class InterfaceFontSheet(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(gutter, context.dp(12), gutter, context.dp(4))
         }
+        fun configureActionButton(button: MaterialButton) {
+            button.isAllCaps = false
+            button.insetTop = 0
+            button.insetBottom = 0
+            button.insetLeft = 0
+            button.insetRight = 0
+            button.minWidth = 0
+            button.minHeight = context.dp(56)
+            button.maxLines = 1
+            button.isSingleLine = true
+            button.ellipsize = android.text.TextUtils.TruncateAt.END
+            button.setPadding(context.dp(4), 0, context.dp(4), 0)
+            button.setAutoSizeTextTypeUniformWithConfiguration(
+                9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
+        }
         val importButton = MaterialButton(context).apply {
             setText(R.string.interface_font_import)
-            isAllCaps = false
+            configureActionButton(this)
             setOnClickListener {
                 sheet.dismiss()
                 onImport()
@@ -115,14 +131,15 @@ class InterfaceFontSheet(
         }
         useButton = MaterialButton(context).apply {
             setText(R.string.interface_font_use)
-            isAllCaps = false
+            configureActionButton(this)
             setOnClickListener {
                 onUse(selected)
                 sheet.dismiss()
             }
         }
-        actions.addView(importButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        actions.addView(useButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+        val buttonHeight = context.dp(56)
+        actions.addView(importButton, LinearLayout.LayoutParams(0, buttonHeight, 1f))
+        actions.addView(useButton, LinearLayout.LayoutParams(0, buttonHeight, 1f).apply {
             marginStart = context.dp(8)
         })
         root.addView(actions)
@@ -241,6 +258,11 @@ class InterfaceFontSheet(
             val fileName = fonts.getOrNull(position)
             val label = fileName?.let(::fontLabel) ?: context.getString(R.string.interface_font_system)
             holder.label.text = label
+            holder.label.setTag(R.id.tag_skip_launcher_font, true)
+            holder.label.typeface = fileName?.let { name ->
+                runCatching { Typeface.createFromFile(File(fontDirectory, name)) }
+                    .getOrDefault(Typeface.DEFAULT)
+            } ?: Typeface.DEFAULT
             holder.check.visibility = if (selected == fileName) View.VISIBLE else View.INVISIBLE
             holder.delete.visibility = if (fileName == null) View.INVISIBLE else View.VISIBLE
             holder.delete.contentDescription = context.getString(

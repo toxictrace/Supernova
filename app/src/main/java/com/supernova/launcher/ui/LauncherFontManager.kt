@@ -71,7 +71,7 @@ object LauncherFontManager : Application.ActivityLifecycleCallbacks {
 
     private fun applyTree(view: View) {
         val selected = typeface
-        if (view is TextView) {
+        if (view is TextView && view.getTag(R.id.tag_skip_launcher_font) != true) {
             val original = view.getTag(R.id.tag_original_typeface) as? Typeface
             if (selected != null) {
                 if (original == null) view.setTag(R.id.tag_original_typeface, view.typeface)
