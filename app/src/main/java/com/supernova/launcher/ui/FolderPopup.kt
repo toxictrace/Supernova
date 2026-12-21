@@ -393,6 +393,7 @@ class FolderPopup(private val context: Context) {
         }
 
         if (immersive) layOutInScreen(popup, binding.root)
+        com.supernova.launcher.ui.LauncherFontManager.apply(binding.root)
         popup.showAtLocation(anchor, Gravity.CENTER, 0, 0)
         if (immersive) layOutBehindBars(binding.root)
         if (blurBackdrop && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && windowManager != null) {

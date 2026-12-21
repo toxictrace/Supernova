@@ -305,6 +305,8 @@ object Pref {
     val wallpaperZoom = bool("wallpaper_zoom")
     val autoAddApps = bool("auto_add_apps")
     val labelFont = choice("label_font", LabelFont.entries)
+    val customFontFile = text("custom_font_file")
+    val customFontFiles = textSet("custom_font_files")
     val labelSingleLine = bool("label_single_line")
     val labelEvenRows = bool("label_even_rows")
     val drawerEvenRows = bool("drawer_even_rows")

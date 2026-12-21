@@ -1230,4 +1230,12 @@
     <string name="a11y_taller">Make taller</string>
     <string name="a11y_shorter">Make shorter</string>
     <string name="a11y_no_room">No free spot there</string>
+    <string name="interface_font">Interface font</string>
+    <string name="interface_font_import">Import fonts</string>
+    <string name="interface_font_system">System font</string>
+    <string name="interface_font_use">Use</string>
+    <string name="interface_font_preview_sample">The quick brown fox jumps over the lazy dog\nAa Bb Cc 0123456789</string>
+    <string name="interface_font_imported_count">Imported %1$d fonts</string>
+    <string name="interface_font_applied">Interface font applied</string>
+    <string name="interface_font_invalid">The selected files contain no valid fonts</string>
 </resources>

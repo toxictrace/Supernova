@@ -75,6 +75,7 @@ object SettingsCatalogue {
         // stored value ("" = Default), Default's color, and the write.
         val pickColor: (Int, String, Int, (String) -> Unit) -> Unit = { _, _, _, _ -> },
         val pickIconPack: () -> Unit = {},
+        val pickInterfaceFont: () -> Unit = {},
         val pickIconShape: () -> Unit = {},
         val resetCustomIcons: () -> Unit = {},
         val resetHiddenLabels: () -> Unit = {},
@@ -2159,6 +2160,15 @@ object SettingsCatalogue {
         listOf(
             // A grouped page: Theme and Surfaces cards, each under its label.
             SettingItem.Header(R.string.style_group_theme),
+            SettingItem.Row(
+                R.string.interface_font,
+                subtitle = {
+                    if (it.customFontFile.isBlank()) context.getString(R.string.interface_font_system)
+                    else it.customFontFile.substringAfter('_', it.customFontFile)
+                        .substringBeforeLast('.', it.customFontFile).replace('_', ' ')
+                },
+                onClick = actions.pickInterfaceFont
+            ),
             SettingItem.Row(
                 R.string.color_palette,
                 subtitle = {

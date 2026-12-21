@@ -132,6 +132,7 @@ class BadgeDrawable(
     // A pill as tall as the old count circle, widening for 2+ digits, its
     // corners from square to round; it sits flush in its corner.
     private fun drawCount(canvas: Canvas, radius: Float, ring: Float) {
+        textPaint.typeface = LauncherFontManager.currentTypeface() ?: android.graphics.Typeface.DEFAULT
         textPaint.textSize = radius * TEXT_SIZE_RATIO
         val height = radius * 2f
         val width = maxOf(height, textPaint.measureText(label) + radius)

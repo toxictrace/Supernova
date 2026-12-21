@@ -62,6 +62,7 @@ import com.supernova.launcher.ui.LabelStyler
 import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.followLauncherAnimations
+import com.supernova.launcher.ui.showTracked
 import com.supernova.launcher.ui.settings.ColorSheet
 import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.ui.settings.PreviewController
@@ -113,6 +114,8 @@ class SettingsActivity : AppCompatActivity() {
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
+    private val pickInterfaceFontLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> importInterfaceFonts(uris) }
     private lateinit var adapter: SettingsAdapter
 
     // The settings row last tapped, and so what a choice menu opens under.
@@ -401,6 +404,84 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun importInterfaceFonts(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        lifecycleScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    val displayName = contentResolver.query(
+                        uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+                    )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "font"
+                    val safeName = displayName.substringAfterLast('/')
+                        .replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80).ifBlank { "font" }
+                    val fileName = "${java.util.UUID.randomUUID()}_$safeName"
+                    val file = java.io.File(filesDir, "fonts/$fileName")
+                    runCatching {
+                        file.parentFile?.mkdirs()
+                        val input = contentResolver.openInputStream(uri) ?: error("Unable to open font")
+                        input.use { source -> file.outputStream().use { target -> source.copyTo(target) } }
+                        android.graphics.Typeface.createFromFile(file)
+                    }.fold(onSuccess = { fileName }, onFailure = { file.delete(); null })
+                }
+            }
+            if (imported.isNotEmpty()) {
+                viewModel.set(Pref.customFontFiles, viewModel.state.value.prefs.customFontFiles + imported)
+                Toast.makeText(this@SettingsActivity,
+                    getString(R.string.interface_font_imported_count, imported.size), Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@SettingsActivity, R.string.interface_font_invalid, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showInterfaceFontPicker() {
+        val prefs = viewModel.state.value.prefs
+        val legacy = prefs.customFontFile.takeIf {
+            it.isNotBlank() && java.io.File(filesDir, "fonts/$it").isFile
+        }
+        val fonts = (prefs.customFontFiles + listOfNotNull(legacy)).filter {
+            java.io.File(filesDir, "fonts/$it").isFile
+        }.sortedBy(::interfaceFontLabel)
+        if (legacy != null && legacy !in prefs.customFontFiles) {
+            viewModel.set(Pref.customFontFiles, prefs.customFontFiles + legacy)
+        }
+        val entries = listOf<String?>(null) + fonts
+        val labels = listOf(getString(R.string.interface_font_system)) + fonts.map(::interfaceFontLabel)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.interface_font)
+            .setItems(labels.toTypedArray()) { _, which -> showInterfaceFontPreview(entries[which]) }
+            .setNeutralButton(R.string.interface_font_import) { _, _ ->
+                pickInterfaceFontLauncher.launch(arrayOf("*/*"))
+            }
+            .showTracked()
+    }
+
+    private fun interfaceFontLabel(fileName: String): String =
+        fileName.substringAfter('_', fileName).substringBeforeLast('.', fileName).replace('_', ' ')
+
+    private fun showInterfaceFontPreview(fileName: String?) {
+        val previewTypeface = fileName?.let {
+            android.graphics.Typeface.createFromFile(java.io.File(filesDir, "fonts/$it"))
+        } ?: android.graphics.Typeface.DEFAULT
+        val preview = TextView(this).apply {
+            text = getString(R.string.interface_font_preview_sample)
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(24), dp(28), dp(24), dp(28))
+            typeface = previewTypeface
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(fileName?.let(::interfaceFontLabel) ?: getString(R.string.interface_font_system))
+            .setView(preview)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.interface_font_use) { _, _ ->
+                viewModel.set(Pref.customFontFile, fileName.orEmpty())
+                Toast.makeText(this, R.string.interface_font_applied, Toast.LENGTH_SHORT).show()
+            }
+            .showTracked()
+        preview.typeface = previewTypeface
+    }
+
     private var navBottom = 0
     private var navButtonsBottom = 0
     private var listBottomPadding = 0
@@ -545,6 +626,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
             },
             pickIconPack = ::showIconPackPicker,
+            pickInterfaceFont = ::showInterfaceFontPicker,
             pickIconShape = ::showIconShapePicker,
             resetCustomIcons = ::confirmResetCustomIcons,
             resetHiddenLabels = ::confirmResetHiddenLabels,

@@ -21,6 +21,7 @@ class SupernovaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.supernova.launcher.ui.LauncherFontManager.install(this, graph.preferences)
         PerformanceLogger.start(this)
         PerformanceLogger.mark("application.onCreate")
         installCrashHandler()

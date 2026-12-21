@@ -198,6 +198,7 @@ object ChoiceMenu {
             availableHeight,
             (window.height * MAX_HEIGHT_FRACTION).toInt()
         ).coerceAtLeast(context.dp(1))
+        LauncherFontManager.apply(shadowRoom)
         shadowRoom.measure(
             View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(maxCardHeight + pad * 2, View.MeasureSpec.AT_MOST)

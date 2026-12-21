@@ -642,6 +642,7 @@ class SupernovaPopupMenu(
         val maxRootHeight = maxCardHeight + pad * 2
         measureBoundsWidth = boundsWindow.width
         measureBoundsHeight = maxRootHeight
+        LauncherFontManager.apply(shadowRoom)
         val root = popup.contentView
         root.measure(
             View.MeasureSpec.makeMeasureSpec(boundsWindow.width, View.MeasureSpec.AT_MOST),

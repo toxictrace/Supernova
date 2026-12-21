@@ -68,7 +68,13 @@ object OpenDialogs {
 }
 
 // show(), for a dialog the launcher may open: a Home press closes it.
-fun MaterialAlertDialogBuilder.showTracked(): AlertDialog = show().also(OpenDialogs::track)
+fun MaterialAlertDialogBuilder.showTracked(): AlertDialog = show().also { dialog ->
+    OpenDialogs.track(dialog)
+    dialog.window?.decorView?.let { decor ->
+        LauncherFontManager.apply(decor)
+        decor.post { LauncherFontManager.apply(decor) }
+    }
+}
 
 // A text field for a dialog. A bare EditText handed to setView lands flush
 // against the dialog's edges with an underline and nothing else; this wraps

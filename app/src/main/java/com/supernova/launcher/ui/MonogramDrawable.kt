@@ -28,6 +28,7 @@ class MonogramDrawable(
         if (b.isEmpty) return
         val radius = minOf(b.width(), b.height()) / 2f
         canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), radius, fill)
+        text.typeface = LauncherFontManager.currentTypeface() ?: android.graphics.Typeface.DEFAULT
         text.textSize = radius
         // Centre on the glyph's own box, not the font's line box.
         val offset = (text.descent() + text.ascent()) / 2f

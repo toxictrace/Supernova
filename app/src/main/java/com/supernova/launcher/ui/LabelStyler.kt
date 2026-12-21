@@ -82,7 +82,7 @@ object LabelStyler {
             LabelContext.DRAWER, LabelContext.FOLDER -> prefs.labelColor
         }
         view.setTextColor(parseColor(labelColor, fallback))
-        view.typeface = typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont)
+        view.typeface = LauncherFontManager.currentTypeface() ?: typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont)
         applyLines(view, prefs, context, inGrid)
         if (override.shadow ?: prefs.labelShadow) {
             view.setShadowLayer(3f, 0f, 1f, 0xB3000000.toInt())

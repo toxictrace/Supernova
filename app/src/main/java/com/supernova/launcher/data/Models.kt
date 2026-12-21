@@ -455,6 +455,8 @@ data class LauncherPrefs(
     // New installs go on the home screen. On by default.
     val autoAddApps: Boolean = true,
     val labelFont: LabelFont = LabelFont.DEFAULT,
+    val customFontFile: String = "",
+    val customFontFiles: Set<String> = emptySet(),
     // One line everywhere by default: a wrapped name reads as a
     // broken word ("OpenWeathe" over "r"). Per-surface overrides in
     // labelConfig can still allow two lines.
