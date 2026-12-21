@@ -210,7 +210,7 @@ class InterfaceFontSheet(
             }
             val delete = ImageButton(context).apply {
                 setImageResource(R.drawable.ic_interface_font_delete)
-                scaleType = ImageButton.ScaleType.CENTER
+                scaleType = android.widget.ImageView.ScaleType.CENTER
                 setPadding(0, 0, 0, 0)
                 minimumWidth = 0
                 minimumHeight = 0
