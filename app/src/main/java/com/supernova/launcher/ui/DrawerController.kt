@@ -825,6 +825,7 @@ class DrawerController(
         }
         binding.drawerTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
+                applyTabFont(tab)
                 shownTabIndex = tab.position
                 selectedTab = tab.tag
                 if (currentStyle != DrawerStyle.PAGED_GRID) {
@@ -851,7 +852,9 @@ class DrawerController(
 
             }
 
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabUnselected(tab: TabLayout.Tab) {
+                applyTabFont(tab)
+            }
 
             // A tap on the tab already showing opens its menu, as holding
             // it does.
@@ -2184,6 +2187,14 @@ class DrawerController(
     private fun labelTab(tab: TabLayout.Tab, label: String, content: DrawerTabContent) {
         tab.text = if (content.showsLabel) label else null
         tab.contentDescription = label
+        applyTabFont(tab)
+    }
+
+    private fun applyTabFont(tab: TabLayout.Tab) {
+        val tabView = tab.view
+        tabView.post {
+            if (tabView.parent != null) LauncherFontManager.apply(tabView)
+        }
     }
 
     // What a group tab's picked icon is, so picking another rebuilds the bar.
