@@ -471,16 +471,15 @@ class SettingsActivity : AppCompatActivity() {
             },
             onUse = { fileName ->
                 lifecycleScope.launch {
-                    runCatching {
+                    try {
                         viewModel.setAndWait(Pref.customFontFile, fileName.orEmpty())
-                    }.onSuccess {
                         Toast.makeText(
                             this@SettingsActivity,
                             R.string.interface_font_applied,
                             Toast.LENGTH_SHORT
                         ).show()
-                    }.onFailure {
-                        com.supernova.launcher.runLogged("save the interface font") { throw it }
+                    } catch (error: Exception) {
+                        android.util.Log.e("SettingsActivity", "Unable to save interface font", error)
                     }
                 }
             },
