@@ -470,8 +470,19 @@ class SettingsActivity : AppCompatActivity() {
                 pickInterfaceFontLauncher.launch(arrayOf("*/*"))
             },
             onUse = { fileName ->
-                viewModel.set(Pref.customFontFile, fileName.orEmpty())
-                Toast.makeText(this, R.string.interface_font_applied, Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch {
+                    runCatching {
+                        viewModel.setAndWait(Pref.customFontFile, fileName.orEmpty())
+                    }.onSuccess {
+                        Toast.makeText(
+                            this@SettingsActivity,
+                            R.string.interface_font_applied,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }.onFailure {
+                        com.supernova.launcher.runLogged("save the interface font") { throw it }
+                    }
+                }
             },
             onDelete = { fileName ->
                 val currentPrefs = viewModel.state.value.prefs
