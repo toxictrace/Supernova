@@ -27,12 +27,16 @@ final class DiscoverBridgeImpl extends IDiscoverBridge.Stub {
     private final int expectedCallerUid;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<GoogleServiceConnection> connections = new HashSet<>();
+    private final WebDiscoverOverlay webOverlay;
 
     DiscoverBridgeImpl(Context context, Intent launcherIntent, int expectedCallerUid) {
         this.context = context;
         this.expectedCallerUid = expectedCallerUid;
 
         Uri caller = launcherIntent.getData();
+        webOverlay = "webview".equals(caller.getQueryParameter("provider"))
+                ? new WebDiscoverOverlay(context)
+                : null;
         Uri bridgeUri = caller.buildUpon()
                 .encodedAuthority(context.getPackageName() + ":" + Process.myUid())
                 .build();
@@ -46,6 +50,19 @@ final class DiscoverBridgeImpl extends IDiscoverBridge.Stub {
     public void bindService(final IDiscoverBridgeCallback callback, int flags) {
         if (Binder.getCallingUid() != expectedCallerUid) {
             Log.w(TAG, "Rejected bridge request from unexpected UID");
+            return;
+        }
+
+        if (webOverlay != null) {
+            try {
+                callback.onServiceConnected(
+                        new ComponentName(context, DiscoverBridgeService.class),
+                        webOverlay
+                );
+            } catch (RemoteException error) {
+                Log.w(TAG, "Unable to deliver WebView Discover Binder", error);
+                webOverlay.destroy();
+            }
             return;
         }
 
@@ -172,5 +189,6 @@ final class DiscoverBridgeImpl extends IDiscoverBridge.Stub {
         for (GoogleServiceConnection connection : snapshot) {
             connection.release();
         }
+        if (webOverlay != null) webOverlay.destroy();
     }
 }

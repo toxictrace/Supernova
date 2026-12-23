@@ -473,9 +473,12 @@ class GoogleDiscoverController(
     }
 
     private fun bridgeServiceIntent(): Intent {
+        val uri = overlayUri().buildUpon()
+            .appendQueryParameter("provider", "webview")
+            .build()
         return Intent(OVERLAY_ACTION)
             .setPackage(BRIDGE_PACKAGE)
-            .setData(overlayUri())
+            .setData(uri)
     }
 
     private fun googleOverlayIntent(): Intent {

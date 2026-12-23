@@ -6,6 +6,7 @@ on:
     branches:
       - fix/drawer-icons-russian-translation
       - integration/upstream-v0.3.0
+      - experiment/rediscovery-webview
   workflow_dispatch:
 
 permissions:
