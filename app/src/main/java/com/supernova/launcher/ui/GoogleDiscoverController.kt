@@ -184,7 +184,19 @@ class GoogleDiscoverController(
     }
 
     private fun ensureOverlay() {
-        if (destroyed || overlayRoot != null) return
+        if (destroyed) return
+        val existing = overlayRoot
+        if (existing != null) {
+            if (existing.parent == null) {
+                content.addView(existing, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.TOP or Gravity.START
+                ))
+            }
+            applyProgress()
+            return
+        }
         val root = FrameLayout(activity).apply {
             setBackgroundColor(Color.WHITE)
             visibility = View.INVISIBLE
