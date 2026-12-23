@@ -1,0 +1,19 @@
+name: Actions startup probe
+
+on:
+  push:
+    branches:
+      - diagnostics/actions-probe-20261223
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm runner startup
+        run: |
+          echo "GitHub Actions runner started successfully"
+          date -u
