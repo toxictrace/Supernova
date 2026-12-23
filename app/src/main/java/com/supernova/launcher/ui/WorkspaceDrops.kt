@@ -84,7 +84,7 @@ class WorkspaceDrops(
         rawCellY: Float
     ): Boolean {
         cancelReorderPreview(animate = false)
-        if (viewModel.state.value.prefs.desktopLocked) return false
+        if (DesktopLock.isLocked(viewModel.state.value.prefs)) return false
         val model = viewModel.state.value.model
         val prefs = viewModel.state.value.prefs
         when (payload) {
@@ -398,7 +398,7 @@ class WorkspaceDrops(
         rawCellX: Float,
         rawCellY: Float
     ) {
-        if (viewModel.state.value.prefs.desktopLocked) return
+        if (DesktopLock.isLocked(viewModel.state.value.prefs)) return
         val (target, exclude) = hoverTargetRect(payload, cellX, cellY, rawCellX, rawCellY) ?: return
         val folder = folderHover(payload, page, rawCellX, rawCellY)
         val key = ReorderHoverKey(canvas, page, target.left, target.top, folder)
