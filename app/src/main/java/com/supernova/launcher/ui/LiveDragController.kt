@@ -180,7 +180,7 @@ class LiveDragController(
     private val context: Context get() = binding.root.context
 
     private val desktopLocked: Boolean
-        get() = viewModel.state.value.prefs.desktopLocked
+        get() = DesktopLock.isLocked(viewModel.state.value.prefs)
 
     // A press is armed (menu up, finger still down); a drag is in flight.
     val isArmed: Boolean get() = pendingDrag != null
