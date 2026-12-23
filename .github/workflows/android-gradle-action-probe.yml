@@ -1,0 +1,16 @@
+name: Android Gradle action probe
+
+on:
+  push:
+    branches:
+      - integration/upstream-v0.3.0
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: gradle/actions/setup-gradle@v4
+      - run: echo "Gradle action allowed"
