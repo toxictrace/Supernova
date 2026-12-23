@@ -111,7 +111,7 @@ final class WebDiscoverOverlay extends ILauncherOverlay.Stub {
         );
         windowParams.token = launcherParams.token;
         windowParams.gravity = Gravity.TOP | Gravity.START;
-        windowParams.title = "SupernovaWebDiscover";
+        windowParams.setTitle("SupernovaWebDiscover");
         windowParams.windowAnimations = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             windowParams.layoutInDisplayCutoutMode =
