@@ -1,4 +1,5 @@
 name: Android build
+# CI trigger probe: keep this workflow attached to branch push events.
 
 on:
   push:
