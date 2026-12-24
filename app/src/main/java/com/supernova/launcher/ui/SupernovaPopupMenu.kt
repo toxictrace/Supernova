@@ -51,13 +51,14 @@ enum class PopupExtraRow {
 object PopupRows {
     const val NONE_TOKEN = "NONE"
 
-    // The workspace offers Uninstall separately from Remove, which only removes its shortcut.
+    // HIDE only makes sense in the drawer (the workspace has Remove).
     val homeChoices = listOf(
-        PopupExtraRow.UNINSTALL, PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
+        PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
         PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK
     )
-    // The drawer also offers Hide; all other actions are shared with Home.
-    val drawerChoices = listOf(PopupExtraRow.HIDE) + homeChoices
+    // UNINSTALL is drawer-only too: the workspace menu removes the item, it
+    // never uninstalls the app.
+    val drawerChoices = listOf(PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL) + homeChoices
 
     // Defaults reproduce the pre-phase-6 menus: the drawer had a Hide row,
     // the workspace menu had no extras.
@@ -141,7 +142,6 @@ class SupernovaPopupMenu(
     private val density = context.resources.displayMetrics.density
     private val textColor = surface.text
     private val subTextColor = (0xB3 shl 24) or (surface.text and 0xFFFFFF)
-    private val DANGER_COLOR = 0xFFE53935.toInt()
     private val dividerColor = (0x33 shl 24) or (surface.text and 0xFFFFFF)
 
     private val content = LinearLayout(context).apply {
@@ -432,14 +432,12 @@ class SupernovaPopupMenu(
         return row
     }
 
-    fun addRow(label: CharSequence, @DrawableRes icon: Int, danger: Boolean = false, onClick: () -> Unit) {
+    fun addRow(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
         beginGroup(Group.MAIN)
         if (actionIcons) {
-            addActionIcon(label, icon, onClick, danger)
+            addActionIcon(label, icon, onClick)
         } else {
-            val image = iconView(icon, context.dp(20))
-            if (danger) image.imageTintList = ColorStateList.valueOf(DANGER_COLOR)
-            content.addView(buildRow(label, image, sub = false, onClick, textColorOverride = DANGER_COLOR.takeIf { danger }))
+            content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick))
         }
         rowCount++
     }
@@ -461,7 +459,7 @@ class SupernovaPopupMenu(
 
     // An action as an icon alone: its name is its tooltip (held) and what a
     // screen reader says.
-    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit, danger: Boolean = false) {
+    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
         val strip = actionStrip?.takeIf { it.childCount < ACTION_ICONS_PER_ROW } ?: LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -483,7 +481,7 @@ class SupernovaPopupMenu(
         }
         val button = ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(if (danger) DANGER_COLOR else textColor)
+            imageTintList = ColorStateList.valueOf(textColor)
             val pad = context.dp(ACTION_ICON_PAD_DP)
             setPadding(pad, pad, pad, pad)
             foreground = rippleDrawable()
@@ -766,8 +764,7 @@ class SupernovaPopupMenu(
         icon: ImageView,
         sub: Boolean,
         onClick: () -> Unit,
-        autoScroll: Boolean = false,
-        textColorOverride: Int? = null
+        autoScroll: Boolean = false
     ): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -810,7 +807,7 @@ class SupernovaPopupMenu(
                 isSelected = true
                 setHorizontallyScrolling(true)
                 maxWidth = context.dp(220)
-                setTextColor(textColorOverride ?: if (sub) subTextColor else textColor)
+                setTextColor(if (sub) subTextColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sub) 13f else 14f)
             }
         } else {
@@ -818,7 +815,7 @@ class SupernovaPopupMenu(
                 text = label
                 maxLines = 1
                 maxWidth = context.dp(220)
-                setTextColor(textColorOverride ?: if (sub) subTextColor else textColor)
+                setTextColor(if (sub) subTextColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sub) 13f else 14f)
             }
         }

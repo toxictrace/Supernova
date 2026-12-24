@@ -3598,7 +3598,7 @@ class LauncherActivity :
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
         if (PopupExtraRow.UNINSTALL in extras) {
-            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall) {
+            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, danger = true) {
                 startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
             }
         }
