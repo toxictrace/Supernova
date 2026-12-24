@@ -207,6 +207,14 @@
     <string name="category_productivity">Работа</string>
     <string name="category_finance">Финансы</string>
     <string name="drawer_icon_scale">Размер иконок</string>
+    <string name="drawer_bg_enabled">Фон панели</string>
+    <string name="drawer_bg_style">Стиль фона</string>
+    <string name="drawer_bg_body">Корпус</string>
+    <string name="drawer_bg_glass">Стекло</string>
+    <string name="drawer_bg_none">Нет</string>
+    <string name="drawer_bg_rectangle">Прямоугольник</string>
+    <string name="drawer_bg_rounded">Скруглённый</string>
+    <string name="drawer_bg_card">Карточка</string>
     <string name="drawer_bg_opacity">Непрозрачность фона</string>
     <string name="drawer_fast_scroller">Быстрая прокрутка</string>
     <string name="drawer_labels">Подписи иконок</string>
