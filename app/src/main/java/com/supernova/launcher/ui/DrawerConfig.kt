@@ -2,6 +2,18 @@ package com.supernova.launcher.ui
 
 import com.supernova.launcher.data.SettingEnumSerializer
 
+// Background treatments available for the app drawer sheet.
+@kotlinx.serialization.Serializable(with = DrawerBgStyle.Names::class)
+enum class DrawerBgStyle {
+    BODY, GLASS, NONE, RECTANGLE, ROUNDED, CARD;
+
+    object Names : SettingEnumSerializer<DrawerBgStyle>("DrawerBgStyle", entries, BODY)
+
+    companion object {
+        fun fromName(name: String): DrawerBgStyle = Names.parse(name)
+    }
+}
+
 @kotlinx.serialization.Serializable(with = DrawerStyle.Names::class)
 enum class DrawerStyle {
     VERTICAL_GRID,
