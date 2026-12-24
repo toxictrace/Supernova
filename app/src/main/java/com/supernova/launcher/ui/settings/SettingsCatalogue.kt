@@ -25,6 +25,7 @@ import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.search.WebProvider
+import com.supernova.launcher.ui.DrawerBgStyle
 import com.supernova.launcher.ui.DrawerSort
 import com.supernova.launcher.ui.DrawerTabAlign
 import com.supernova.launcher.ui.DrawerTabBar
@@ -297,6 +298,9 @@ object SettingsCatalogue {
     // every row that waits on them.
     private val dockBgHidden: (LauncherPrefs) -> SettingItem.HiddenBy? = {
         needsOn(R.string.dock_bg_style, it.dockBgStyle == DockBgStyle.NONE)
+    }
+    private val drawerBgHidden: (LauncherPrefs) -> SettingItem.HiddenBy? = {
+        needsOn(R.string.drawer_bg_enabled, it.drawerBgStyle == DrawerBgStyle.NONE)
     }
 
     // A page's master switch off: the rows it governs stay listed, greyed,
@@ -966,6 +970,26 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.drawerPaddingV, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
+                SettingItem.Toggle(
+                    R.string.drawer_bg_enabled,
+                    get = { it.drawerBgStyle != DrawerBgStyle.NONE },
+                    set = { viewModel.set(Pref.drawerBgStyle, if (it) DrawerBgStyle.BODY else DrawerBgStyle.NONE) }
+                ),
+                rows.choice(
+                    R.string.drawer_bg_style, DrawerBgStyle.entries,
+                    { it.drawerBgStyle },
+                    {
+                        when (it) {
+                            DrawerBgStyle.BODY -> R.string.drawer_bg_body
+                            DrawerBgStyle.GLASS -> R.string.drawer_bg_glass
+                            DrawerBgStyle.NONE -> R.string.drawer_bg_none
+                            DrawerBgStyle.RECTANGLE -> R.string.drawer_bg_rectangle
+                            DrawerBgStyle.ROUNDED -> R.string.drawer_bg_rounded
+                            DrawerBgStyle.CARD -> R.string.drawer_bg_card
+                        }
+                    }
+                ) { viewModel.set(Pref.drawerBgStyle, it) }
+                    .hiddenWhen(drawerBgHidden).nested(),
                 SettingItem.Slider(
                     R.string.drawer_bg_opacity,
                     min = 20, max = 100,
@@ -974,7 +998,7 @@ object SettingsCatalogue {
                     set = { SurfaceOpacity.set(viewModel, SurfaceId.DRAWER, it) },
                     display = { context.getString(R.string.opacity_percent, it) },
                     preview = { p, v -> SurfaceOpacity.preview(p, SurfaceId.DRAWER, v) }
-                ),
+                ).hiddenWhen(drawerBgHidden).nested(),
                 SettingItem.Toggle(
                     R.string.drawer_labels,
                     get = { it.drawerLabels },
