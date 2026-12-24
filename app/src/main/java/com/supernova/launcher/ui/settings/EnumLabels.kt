@@ -294,7 +294,7 @@ object EnumLabels {
         DockBgStyle.BODY -> R.string.drawer_bg_body
         DockBgStyle.GLASS -> R.string.drawer_bg_glass
         DockBgStyle.NONE -> R.string.dock_bg_none
-        DockBgStyle.RECTANGLE -> R.string.drawer_bg_rectangle
+        DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> R.string.drawer_bg_rectangle
         DockBgStyle.ROUNDED -> R.string.dock_bg_rounded
         DockBgStyle.CARD -> R.string.drawer_bg_card
     }
