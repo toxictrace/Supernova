@@ -2719,7 +2719,11 @@ class LauncherActivity :
         // touch its edges.
         val bgPadV = if (prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_BG_PADDING_V_DP)
         val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) {
-            dp(DOCK_BG_PADDING_H_DP) + if (dockBehindNav || dockFullBleed) dp(DOCK_SIDE_MARGIN_DP) else 0
+            DockBackgroundRenderer.bodyContentInsetPx(
+                this,
+                binding.dockBar.height.takeIf { it > 0 } ?: dockHeightPx.takeIf { it > 0 } ?: dp(72),
+                dockIconBoxPx(prefs)
+            )
         } else 0
         binding.dockBar.setPadding(
             dp(prefs.dockPaddingH) + bgPadH + if (dockBehindNav) systemInsets.left else 0,
@@ -5766,7 +5770,6 @@ class LauncherActivity :
         private const val DOCK_SLIDE_MS = 300L
         // The dock background's room above and below the icons.
         private const val DOCK_SIDE_MARGIN_DP = 10
-        private const val DOCK_BG_PADDING_H_DP = 10
         private const val DOCK_BG_PADDING_V_DP = 8
 
         // The dim behind a dialog that previews on the home screen.

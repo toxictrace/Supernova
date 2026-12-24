@@ -8,9 +8,19 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Shared Dock background rendering for the launcher and its settings preview. */
 object DockBackgroundRenderer {
+    /** Calculates the horizontal clearance required by the housing's rounded upper corners. */
+    fun bodyContentInsetPx(context: Context, dockHeightPx: Int, iconSizePx: Int): Int {
+        val density = context.resources.displayMetrics.density
+        val radius = dockHeightPx.coerceAtLeast(1) / 2f
+        val halfIcon = (iconSizePx.coerceAtLeast(0) / 2f).coerceAtMost(radius)
+        val cornerInset = radius - sqrt((radius * radius - halfIcon * halfIcon).coerceAtLeast(0f))
+        return maxOf((10f * density).roundToInt(), (cornerInset + 5f * density).roundToInt())
+    }
+
     fun drawable(
         context: Context,
         style: DockBgStyle,

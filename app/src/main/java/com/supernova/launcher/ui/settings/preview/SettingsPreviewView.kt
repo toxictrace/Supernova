@@ -352,7 +352,11 @@ class SettingsPreviewView @JvmOverloads constructor(
         dockBarView?.let { bar ->
             val bgPadV = if (bg) dp(DOCK_BG_PADDING_V_DP) else 0
             val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) {
-                dp(DOCK_BG_PADDING_H_DP) + if (behindNav || fullBleed) dp(DOCK_SIDE_MARGIN_DP) else 0
+                DockBackgroundRenderer.bodyContentInsetPx(
+                    context,
+                    bar.height.takeIf { it > 0 } ?: dp(72),
+                    dp(ICON_BASE_DP * if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale)
+                )
             } else 0
             val nav = navBarInset()
             bar.setPadding(
@@ -2046,7 +2050,6 @@ class SettingsPreviewView @JvmOverloads constructor(
         // its margin from the sides and the navigation bar
         // (LauncherActivity, BottomChrome); a navigation bar to stand in
         // before there are insets.
-        const val DOCK_BG_PADDING_H_DP = 10
         const val DOCK_BG_PADDING_V_DP = 8
         const val DOCK_ITEM_PADDING_V_DP = 4
         const val DOCK_SLOT_PADDING_V_DP = 2
