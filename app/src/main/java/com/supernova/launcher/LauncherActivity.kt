@@ -2718,10 +2718,11 @@ class LauncherActivity :
         // A background gets room above and below the icons, so they don't
         // touch its edges.
         val bgPadV = if (prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_BG_PADDING_V_DP)
+        val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) dp(DOCK_BG_PADDING_H_DP) else 0
         binding.dockBar.setPadding(
-            dp(prefs.dockPaddingH) + if (dockBehindNav) systemInsets.left else 0,
+            dp(prefs.dockPaddingH) + bgPadH + if (dockBehindNav) systemInsets.left else 0,
             dp(prefs.dockPaddingV) + bgPadV,
-            dp(prefs.dockPaddingH) + if (dockBehindNav) systemInsets.right else 0,
+            dp(prefs.dockPaddingH) + bgPadH + if (dockBehindNav) systemInsets.right else 0,
             dp(prefs.dockPaddingV) + bgPadV + if (dockBehindNav) systemInsets.bottom else 0
         )
         val density = resources.displayMetrics.density
@@ -5762,6 +5763,7 @@ class LauncherActivity :
         // A dock page turn; Launcher3 settles a flicked page in about this.
         private const val DOCK_SLIDE_MS = 300L
         // The dock background's room above and below the icons.
+        private const val DOCK_BG_PADDING_H_DP = 10
         private const val DOCK_BG_PADDING_V_DP = 8
 
         // The dim behind a dialog that previews on the home screen.
