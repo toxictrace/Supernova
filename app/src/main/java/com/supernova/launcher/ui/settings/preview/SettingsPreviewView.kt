@@ -351,7 +351,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         dockSquareBottom = behindNav || fullBleed
         dockBarView?.let { bar ->
             val bgPadV = if (bg) dp(DOCK_BG_PADDING_V_DP) else 0
-            val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) dp(DOCK_BG_PADDING_H_DP) else 0
+            val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) {
+                dp(DOCK_BG_PADDING_H_DP) + if (behindNav || fullBleed) dp(DOCK_SIDE_MARGIN_DP) else 0
+            } else 0
             val nav = navBarInset()
             bar.setPadding(
                 dp(prefs.dockPaddingH) + bgPadH, dp(prefs.dockPaddingV) + bgPadV,

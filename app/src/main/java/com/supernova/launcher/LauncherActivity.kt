@@ -2539,7 +2539,7 @@ class LauncherActivity :
     // width, so its slots stand on the grid's columns; a
     // background floats 10dp in from the edges unless it runs edge to edge.
     private fun dockSideMarginPx(prefs: LauncherPrefs, edgeToEdge: Boolean): Int =
-        if (edgeToEdge || prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(10)
+        if (edgeToEdge || prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_SIDE_MARGIN_DP)
 
     // Width the dock has for its slots: its laid-out width once it has one,
     // else the window minus the margins applyDockChrome is about to give it.
@@ -2718,7 +2718,9 @@ class LauncherActivity :
         // A background gets room above and below the icons, so they don't
         // touch its edges.
         val bgPadV = if (prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_BG_PADDING_V_DP)
-        val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) dp(DOCK_BG_PADDING_H_DP) else 0
+        val bgPadH = if (prefs.dockBgStyle == DockBgStyle.BODY) {
+            dp(DOCK_BG_PADDING_H_DP) + if (dockBehindNav || dockFullBleed) dp(DOCK_SIDE_MARGIN_DP) else 0
+        } else 0
         binding.dockBar.setPadding(
             dp(prefs.dockPaddingH) + bgPadH + if (dockBehindNav) systemInsets.left else 0,
             dp(prefs.dockPaddingV) + bgPadV,
@@ -5763,6 +5765,7 @@ class LauncherActivity :
         // A dock page turn; Launcher3 settles a flicked page in about this.
         private const val DOCK_SLIDE_MS = 300L
         // The dock background's room above and below the icons.
+        private const val DOCK_SIDE_MARGIN_DP = 10
         private const val DOCK_BG_PADDING_H_DP = 10
         private const val DOCK_BG_PADDING_V_DP = 8
 
