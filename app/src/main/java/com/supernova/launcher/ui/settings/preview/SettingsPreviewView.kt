@@ -20,8 +20,6 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.BadgeLook
 import com.supernova.launcher.ui.DockBgStyle
-import com.supernova.launcher.ui.DrawerBgStyle
-import com.supernova.launcher.ui.drawerBackgroundDrawable
 import com.supernova.launcher.ui.FolderIconDrawable
 import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.IconFitRoom
@@ -492,12 +490,9 @@ class SettingsPreviewView @JvmOverloads constructor(
     }
 
     private fun tickDrawer(prefs: LauncherPrefs) {
-        val drawerColor = if (prefs.drawerBgStyle == DrawerBgStyle.NONE) {
-            android.graphics.Color.TRANSPARENT
-        } else {
-            withAlpha(storedAlpha(prefs, SurfaceId.DRAWER) ?: prefs.drawerBgOpacity)
-        }
-        com.supernova.launcher.ui.theme.SurfaceShapes.setColor(surfaceBg, drawerColor)
+        com.supernova.launcher.ui.theme.SurfaceShapes.setColor(
+            surfaceBg, withAlpha(storedAlpha(prefs, SurfaceId.DRAWER) ?: prefs.drawerBgOpacity)
+        )
         val scale = if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
         sizeIcons(scale)
         styleLabels(prefs, visible = prefs.drawerLabels, context = LabelContext.DRAWER)
@@ -1409,8 +1404,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     private fun buildDrawer(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
         val resolved = Styles.resolve(context, prefs).of(SurfaceId.DRAWER)
         surfaceRgb = resolved.surface and 0xFFFFFF
-        surfaceBg = drawerBackgroundDrawable(context, prefs.drawerBgStyle, resolved.surface)
-        background = surfaceBg
+        background = surfaceDrawable(resolved, 0f)
         val screen = resources.displayMetrics.widthPixels
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -1844,6 +1838,21 @@ class SettingsPreviewView @JvmOverloads constructor(
             topMargin = dp(6)
             bottomMargin = dp(6)
         }
+
+    private fun surfaceDrawable(
+        resolved: com.supernova.launcher.ui.theme.ResolvedSurface,
+        defaultRadius: Float
+    ): android.graphics.drawable.Drawable {
+        val density = resources.displayMetrics.density
+        val drawable = com.supernova.launcher.ui.theme.SurfaceShapes.background(
+            resolved.surface,
+            resolved.cornerRadiiDp?.let { dpArr -> FloatArray(4) { dpArr[it] * density } },
+            defaultRadius
+        )
+        surfaceBg = drawable
+        return drawable
+    }
+
 
     // The drawer's fast scrollbar at rest, the thumb at the top: its track
     // and thumb as FastScrollerView draws them.

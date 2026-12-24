@@ -1,7 +1,5 @@
 package com.supernova.launcher.ui
 
-import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import com.supernova.launcher.data.SettingEnumSerializer
 
 // Background treatments available for the app drawer sheet.
@@ -13,33 +11,6 @@ enum class DrawerBgStyle {
 
     companion object {
         fun fromName(name: String): DrawerBgStyle = Names.parse(name)
-    }
-}
-
-// Shared background drawable used by the live drawer and its settings preview.
-internal fun drawerBackgroundDrawable(
-    context: Context,
-    style: DrawerBgStyle,
-    color: Int
-): GradientDrawable {
-    val density = context.resources.displayMetrics.density
-    val radius = 24f * density
-    return GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(if (style == DrawerBgStyle.NONE) android.graphics.Color.TRANSPARENT else color)
-        when (style) {
-            DrawerBgStyle.BODY -> cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
-            DrawerBgStyle.GLASS -> {
-                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
-                setStroke((1f * density).toInt().coerceAtLeast(1), 0x66FFFFFF)
-            }
-            DrawerBgStyle.NONE, DrawerBgStyle.RECTANGLE -> cornerRadius = 0f
-            DrawerBgStyle.ROUNDED -> cornerRadius = radius
-            DrawerBgStyle.CARD -> {
-                cornerRadius = 20f * density
-                setStroke((1f * density).toInt().coerceAtLeast(1), 0x22000000)
-            }
-        }
     }
 }
 

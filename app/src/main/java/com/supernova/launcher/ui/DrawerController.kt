@@ -2626,7 +2626,7 @@ class DrawerController(
             track = (FAST_SCROLL_TRACK_ALPHA shl 24) or (resolvedDrawer.text and 0xFFFFFF),
             bubbleText = context.getColor(R.color.onAccent)
         )
-        binding.drawerSheet.background = drawerBackgroundDrawable(context, prefs.drawerBgStyle, resolvedDrawer.surface)
+        binding.drawerSheet.background = drawerBackground(prefs.drawerBgStyle, resolvedDrawer.surface)
         // Elevation shadow under a translucent sheet reads as muddy.
         binding.drawerSheet.elevation = when (prefs.drawerBgStyle) {
             DrawerBgStyle.CARD -> 16f * context.resources.displayMetrics.density
@@ -2635,6 +2635,28 @@ class DrawerController(
         }
 
         updateFastScrollerVisibility()
+    }
+
+    private fun drawerBackground(style: DrawerBgStyle, color: Int): GradientDrawable {
+        val density = context.resources.displayMetrics.density
+        val radius = 24f * density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(if (style == DrawerBgStyle.NONE) android.graphics.Color.TRANSPARENT else color)
+            when (style) {
+                DrawerBgStyle.BODY -> cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                DrawerBgStyle.GLASS -> {
+                    cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                    setStroke((1f * density).toInt().coerceAtLeast(1), 0x66FFFFFF)
+                }
+                DrawerBgStyle.NONE, DrawerBgStyle.RECTANGLE -> cornerRadius = 0f
+                DrawerBgStyle.ROUNDED -> cornerRadius = radius
+                DrawerBgStyle.CARD -> {
+                    cornerRadius = 20f * density
+                    setStroke((1f * density).toInt().coerceAtLeast(1), 0x22000000)
+                }
+            }
+        }
     }
 
     // Re-applies colors after an out-of-band style invalidation (wallpaper
