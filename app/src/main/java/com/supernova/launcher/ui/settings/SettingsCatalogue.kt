@@ -975,21 +975,10 @@ object SettingsCatalogue {
                     get = { it.drawerBgStyle != DrawerBgStyle.NONE },
                     set = { viewModel.set(Pref.drawerBgStyle, if (it) DrawerBgStyle.BODY else DrawerBgStyle.NONE) }
                 ),
-                rows.choice(
-                    R.string.drawer_bg_style, DrawerBgStyle.entries,
-                    { it.drawerBgStyle },
-                    {
-                        when (it) {
-                            DrawerBgStyle.BODY -> R.string.drawer_bg_body
-                            DrawerBgStyle.GLASS -> R.string.drawer_bg_glass
-                            DrawerBgStyle.NONE -> R.string.drawer_bg_none
-                            DrawerBgStyle.RECTANGLE -> R.string.drawer_bg_rectangle
-                            DrawerBgStyle.ROUNDED -> R.string.drawer_bg_rounded
-                            DrawerBgStyle.CARD -> R.string.drawer_bg_card
-                        }
-                    }
-                ) { viewModel.set(Pref.drawerBgStyle, it) }
-                    .hiddenWhen(drawerBgHidden).nested(),
+                SettingItem.DrawerBackgrounds(
+                    selected = { it.drawerBgStyle },
+                    set = { viewModel.set(Pref.drawerBgStyle, it) }
+                ).hiddenWhen(drawerBgHidden).nested(),
                 SettingItem.Slider(
                     R.string.drawer_bg_opacity,
                     min = 20, max = 100,

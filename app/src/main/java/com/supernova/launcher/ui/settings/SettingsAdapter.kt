@@ -22,6 +22,7 @@ import com.supernova.launcher.databinding.ItemSettingSliderBinding
 import com.supernova.launcher.databinding.ItemSettingStyleTargetBinding
 import com.supernova.launcher.databinding.ItemSettingToggleBinding
 import com.supernova.launcher.ui.LauncherFontManager
+import com.supernova.launcher.ui.DrawerBgStyle
 
 // Renders SettingItems from the latest LauncherPrefs snapshot. Prefs updates
 // rebind rows; controls the user is actively touching are left alone so a
@@ -239,6 +240,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         is SettingItem.Accordion -> TYPE_ACCORDION
         is SettingItem.StyleTarget -> TYPE_STYLE_TARGET
         is SettingItem.LabelGroup -> TYPE_LABEL_GROUP
+        is SettingItem.DrawerBackgrounds -> TYPE_DRAWER_BACKGROUNDS
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -257,6 +259,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             TYPE_LABEL_GROUP -> LabelGroupHolder(
                 ItemSettingLabelGroupBinding.inflate(inflater, parent, false), previews, ::toggleAccordion
             ) { onRowTapped?.invoke(it) }
+            TYPE_DRAWER_BACKGROUNDS -> DrawerBackgroundsHolder(parent.context)
             TYPE_SECTION -> SectionHolder(
                 ItemSettingSectionBinding.inflate(inflater, parent, false)
             ) { onRowTapped?.invoke(it) }
@@ -279,6 +282,8 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             is SettingItem.StyleTarget -> (holder as StyleTargetHolder).bind(item, prefs)
             is SettingItem.LabelGroup ->
                 (holder as LabelGroupHolder).bind(item, prefs, item.title in openHere)
+            is SettingItem.DrawerBackgrounds ->
+                (holder as DrawerBackgroundsHolder).bind(item, prefs)
         }
         clipToCard(holder.itemView, position)
         holder.itemView.background = null
@@ -840,6 +845,156 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         }
     }
 
+    private class DrawerBackgroundsHolder(context: android.content.Context) :
+        RecyclerView.ViewHolder(android.widget.LinearLayout(context)) {
+
+        private data class Tile(
+            val style: DrawerBgStyle,
+            val root: android.widget.LinearLayout,
+            val preview: DrawerBgPreview,
+            val label: android.widget.TextView
+        )
+
+        private val density = context.resources.displayMetrics.density
+        private val tiles = LinkedHashMap<DrawerBgStyle, Tile>()
+
+        init {
+            val container = itemView as android.widget.LinearLayout
+            container.orientation = android.widget.LinearLayout.VERTICAL
+            container.setPadding(dp(8), dp(8), dp(8), dp(12))
+            val styles = listOf(
+                DrawerBgStyle.BODY, DrawerBgStyle.GLASS, DrawerBgStyle.NONE,
+                DrawerBgStyle.RECTANGLE, DrawerBgStyle.ROUNDED, DrawerBgStyle.CARD
+            )
+            styles.chunked(3).forEach { group ->
+                val row = android.widget.LinearLayout(context).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER
+                }
+                group.forEach { style ->
+                    val tileRoot = android.widget.LinearLayout(context).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        gravity = android.view.Gravity.CENTER
+                        setPadding(dp(4), dp(4), dp(4), dp(4))
+                        isClickable = true
+                        isFocusable = true
+                    }
+                    val preview = DrawerBgPreview(context, style).apply {
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(58)
+                        )
+                    }
+                    val label = android.widget.TextView(context).apply {
+                        gravity = android.view.Gravity.CENTER
+                        textSize = 12f
+                        maxLines = 2
+                        setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextSecondary))
+                        setPadding(0, dp(3), 0, 0)
+                    }
+                    tileRoot.addView(preview)
+                    tileRoot.addView(label, android.widget.LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                    ))
+                    val params = android.widget.LinearLayout.LayoutParams(0, dp(94), 1f).apply {
+                        setMargins(dp(3), dp(3), dp(3), dp(3))
+                    }
+                    row.addView(tileRoot, params)
+                    tiles[style] = Tile(style, tileRoot, preview, label)
+                }
+                while (row.childCount < 3) {
+                    row.addView(android.view.View(context), android.widget.LinearLayout.LayoutParams(0, dp(94), 1f))
+                }
+                container.addView(row, android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
+                ))
+            }
+        }
+
+        fun bind(item: SettingItem.DrawerBackgrounds, prefs: LauncherPrefs) {
+            val context = itemView.context
+            val selected = item.selected(prefs)
+            tiles.values.forEach { tile ->
+                val labelRes = when (tile.style) {
+                    DrawerBgStyle.BODY -> com.supernova.launcher.R.string.drawer_bg_body
+                    DrawerBgStyle.GLASS -> com.supernova.launcher.R.string.drawer_bg_glass
+                    DrawerBgStyle.NONE -> com.supernova.launcher.R.string.drawer_bg_none
+                    DrawerBgStyle.RECTANGLE -> com.supernova.launcher.R.string.drawer_bg_rectangle
+                    DrawerBgStyle.ROUNDED -> com.supernova.launcher.R.string.drawer_bg_rounded
+                    DrawerBgStyle.CARD -> com.supernova.launcher.R.string.drawer_bg_card
+                }
+                val label = context.getString(labelRes)
+                tile.label.text = label
+                val active = tile.style == selected
+                tile.root.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.TRANSPARENT)
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(if (active) 2 else 1), if (active) {
+                        context.getColor(com.supernova.launcher.R.color.settingsOk)
+                    } else {
+                        0x33808080
+                    })
+                }
+                tile.root.isSelected = active
+                tile.root.contentDescription = label
+                tile.root.setOnClickListener { item.set(tile.style) }
+            }
+        }
+
+        private fun dp(value: Int): Int = (value * density + 0.5f).toInt()
+    }
+
+    private class DrawerBgPreview(
+        context: android.content.Context,
+        private val style: DrawerBgStyle
+    ) : android.view.View(context) {
+        private val density = resources.displayMetrics.density
+        private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 1.2f * density
+            color = 0x99FFFFFF.toInt()
+        }
+        private val iconPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val left = width * 0.12f
+            val top = height * 0.10f
+            val right = width * 0.88f
+            val bottom = height * 0.90f
+            val rect = android.graphics.RectF(left, top, right, bottom)
+            fill.color = when (style) {
+                DrawerBgStyle.GLASS -> 0x557F8998
+                DrawerBgStyle.NONE -> android.graphics.Color.TRANSPARENT
+                DrawerBgStyle.CARD -> 0xFF424B59.toInt()
+                else -> 0xFF303946.toInt()
+            }
+            val radius = when (style) {
+                DrawerBgStyle.BODY, DrawerBgStyle.GLASS, DrawerBgStyle.CARD, DrawerBgStyle.ROUNDED -> 9f * density
+                else -> 0f
+            }
+            if (style != DrawerBgStyle.NONE) {
+                val panel = if (style == DrawerBgStyle.CARD) {
+                    android.graphics.RectF(left + 5 * density, top + 2 * density, right - 5 * density, bottom - 2 * density)
+                } else rect
+                canvas.drawRoundRect(panel, radius, radius, fill)
+                if (style == DrawerBgStyle.GLASS || style == DrawerBgStyle.CARD) {
+                    canvas.drawRoundRect(panel, radius, radius, stroke)
+                }
+                if (style == DrawerBgStyle.BODY) {
+                    canvas.drawRect(left, bottom - 8 * density, right, bottom, fill)
+                }
+            }
+            val colors = intArrayOf(0xFF8AB4F8.toInt(), 0xFF81C995.toInt(), 0xFFFDD663.toInt(), 0xFFF28B82.toInt())
+            val xs = floatArrayOf(0.34f, 0.66f)
+            val ys = floatArrayOf(0.38f, 0.68f)
+            for (yIndex in ys.indices) for (xIndex in xs.indices) {
+                iconPaint.color = colors[xIndex + yIndex * 2]
+                canvas.drawCircle(width * xs[xIndex], height * ys[yIndex], 4.2f * density, iconPaint)
+            }
+        }
+    }
+
     private companion object {
         const val CHEVRON_OPEN_DEGREES = 180f
         const val TYPE_TOGGLE = 0
@@ -851,6 +1006,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         const val TYPE_STYLE_TARGET = 6
         const val TYPE_SECTION = 8
         const val TYPE_LABEL_GROUP = 9
+        const val TYPE_DRAWER_BACKGROUNDS = 10
 
         // A card's rows start 16dp in from its edge; on a tiled page an
         // untiled row's text starts 72dp in, past the 40dp tile.
