@@ -20,6 +20,7 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.BadgeLook
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DockBackgroundRenderer
 import com.supernova.launcher.ui.FolderIconDrawable
 import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.IconFitRoom
@@ -369,7 +370,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             }
             dockBarView?.parent?.let { (it as? View)?.requestLayout() }
         }
-        dockBarView?.elevation = if (prefs.dockBgStyle == DockBgStyle.CARD) dp(16).toFloat() else 0f
+        dockBarView?.elevation = DockBackgroundRenderer.elevationPx(context, prefs.dockBgStyle, prefs.dockBgShadow)
         slotViews.forEachIndexed { index, slot ->
             slot.visibility = if (index < prefs.dockCount) VISIBLE else GONE
         }
@@ -928,33 +929,9 @@ class SettingsPreviewView @JvmOverloads constructor(
     private fun dockBackground(
         prefs: LauncherPrefs,
         resolved: com.supernova.launcher.ui.theme.ResolvedSurface
-    ): Drawable? {
-        val density = resources.displayMetrics.density
-        val radius = when (prefs.dockBgStyle) {
-            DockBgStyle.NONE -> return null
-            DockBgStyle.BODY, DockBgStyle.GLASS -> 24f * density
-            DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> 0f
-            DockBgStyle.ROUNDED -> dp(prefs.dockBgRadius).toFloat()
-            DockBgStyle.CARD -> 20f * density
-        }
-        val radii = when (prefs.dockBgStyle) {
-            DockBgStyle.BODY, DockBgStyle.GLASS ->
-                if (dockSquareBottom) floatArrayOf(radius, radius, 0f, 0f) else floatArrayOf(radius, radius, radius, radius)
-            DockBgStyle.CARD, DockBgStyle.ROUNDED, DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> null
-            DockBgStyle.NONE -> return null
-        }
-        val drawable = com.supernova.launcher.ui.theme.SurfaceShapes.background(
-            resolved.surface, radii, radius
-        ) as? GradientDrawable ?: return null
-        when (prefs.dockBgStyle) {
-            DockBgStyle.GLASS -> drawable.setStroke(dp(1).coerceAtLeast(1), 0x66FFFFFF)
-            DockBgStyle.CARD -> drawable.setStroke(dp(1).coerceAtLeast(1), 0x22000000)
-            else -> Unit
-        }
-        return if (prefs.dockBgStyle == DockBgStyle.CARD) {
-            android.graphics.drawable.InsetDrawable(drawable, dp(5), dp(2), dp(5), dp(2))
-        } else drawable
-    }
+    ): Drawable? = DockBackgroundRenderer.drawable(
+        context, prefs.dockBgStyle, resolved.surface, prefs.dockBgRadius, dockSquareBottom
+    )
 
     // The navigation bar's height, which the dock clears or runs under.
     private fun navBarInset(): Int =

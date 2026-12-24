@@ -126,6 +126,7 @@ import com.supernova.launcher.ui.PageTransformers
 import com.supernova.launcher.ui.pagePaddingVPx
 import com.supernova.launcher.ui.CustomCardEditorSheet
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DockBackgroundRenderer
 import com.supernova.launcher.ui.DrawerController
 import com.supernova.launcher.ui.FeedController
 import com.supernova.launcher.ui.GoogleDiscoverController
@@ -2646,7 +2647,7 @@ class LauncherActivity :
     private fun applyDockChrome(prefs: LauncherPrefs) {
         val key = listOf(
             prefs.dockEnabled, prefs.dockBgStyle, prefs.dockBgOpacity, prefs.dockBgRadius,
-            prefs.dockOverlay, prefs.showScrims,
+            prefs.dockBgShadow, prefs.dockOverlay, prefs.showScrims,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
             prefs.dockPaddingH, prefs.dockPaddingV, prefs.dockSpreadIcons,
@@ -2843,40 +2844,16 @@ class LauncherActivity :
         binding.dockBar.background = dockBackgroundDrawable(
             prefs, resolvedDock, dockBehindNav || dockFullBleed
         )
-        binding.dockBar.elevation = if (prefs.dockBgStyle == DockBgStyle.CARD) dp(16).toFloat() else 0f
+        binding.dockBar.elevation = DockBackgroundRenderer.elevationPx(this, prefs.dockBgStyle, prefs.dockBgShadow)
     }
 
     private fun dockBackgroundDrawable(
         prefs: LauncherPrefs,
         resolved: com.supernova.launcher.ui.theme.ResolvedSurface,
         squareBottom: Boolean = false
-    ): android.graphics.drawable.Drawable? {
-        val density = resources.displayMetrics.density
-        val radius = when (prefs.dockBgStyle) {
-            DockBgStyle.NONE -> return null
-            DockBgStyle.BODY, DockBgStyle.GLASS -> 24f * density
-            DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> 0f
-            DockBgStyle.ROUNDED -> dp(prefs.dockBgRadius).toFloat()
-            DockBgStyle.CARD -> 20f * density
-        }
-        val radii = when (prefs.dockBgStyle) {
-            DockBgStyle.BODY, DockBgStyle.GLASS ->
-                if (squareBottom) floatArrayOf(radius, radius, 0f, 0f) else floatArrayOf(radius, radius, radius, radius)
-            DockBgStyle.CARD, DockBgStyle.ROUNDED, DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> null
-            DockBgStyle.NONE -> return null
-        }
-        val drawable = com.supernova.launcher.ui.theme.SurfaceShapes.background(
-            resolved.surface, radii, radius
-        ) as? android.graphics.drawable.GradientDrawable ?: return null
-        when (prefs.dockBgStyle) {
-            DockBgStyle.GLASS -> drawable.setStroke(dp(1).coerceAtLeast(1), 0x66FFFFFF)
-            DockBgStyle.CARD -> drawable.setStroke(dp(1).coerceAtLeast(1), 0x22000000)
-            else -> Unit
-        }
-        return if (prefs.dockBgStyle == DockBgStyle.CARD) {
-            android.graphics.drawable.InsetDrawable(drawable, dp(5), dp(2), dp(5), dp(2))
-        } else drawable
-    }
+    ): android.graphics.drawable.Drawable? = DockBackgroundRenderer.drawable(
+        this, prefs.dockBgStyle, resolved.surface, prefs.dockBgRadius, squareBottom
+    )
 
     private fun openDrawer(forSearch: Boolean = false) {
         PerformanceLogger.mark("launcher.drawer.open", "for_search=$forSearch")

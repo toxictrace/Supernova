@@ -23,6 +23,7 @@ import com.supernova.launcher.databinding.ItemSettingStyleTargetBinding
 import com.supernova.launcher.databinding.ItemSettingToggleBinding
 import com.supernova.launcher.ui.LauncherFontManager
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DockBackgroundRenderer
 
 // Renders SettingItems from the latest LauncherPrefs snapshot. Prefs updates
 // rebind rows; controls the user is actively touching are left alone so a
@@ -851,7 +852,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         private data class Tile(
             val style: DockBgStyle,
             val root: android.widget.LinearLayout,
-            val preview: DrawerBgPreview,
+            val preview: DockBgPreview,
             val label: android.widget.TextView
         )
 
@@ -879,7 +880,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                         isClickable = true
                         isFocusable = true
                     }
-                    val preview = DrawerBgPreview(context, style).apply {
+                    val preview = DockBgPreview(context, style).apply {
                         layoutParams = android.widget.LinearLayout.LayoutParams(
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(58)
                         )
@@ -913,14 +914,17 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         fun bind(item: SettingItem.DockBackgrounds, prefs: LauncherPrefs) {
             val context = itemView.context
             val selected = item.selected(prefs).let { if (it == DockBgStyle.SQUARE) DockBgStyle.RECTANGLE else it }
+            val dockSurface = com.supernova.launcher.ui.theme.Styles.resolve(context, prefs)
+                .of(com.supernova.launcher.ui.theme.SurfaceId.DOCK).surface
             tiles.values.forEach { tile ->
+                tile.preview.bind(dockSurface, prefs.dockBgRadius)
                 val labelRes = when (tile.style) {
-                    DockBgStyle.BODY -> com.supernova.launcher.R.string.drawer_bg_body
-                    DockBgStyle.GLASS -> com.supernova.launcher.R.string.drawer_bg_glass
-                    DockBgStyle.NONE -> com.supernova.launcher.R.string.drawer_bg_none
-                    DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> com.supernova.launcher.R.string.drawer_bg_rectangle
-                    DockBgStyle.ROUNDED -> com.supernova.launcher.R.string.drawer_bg_rounded
-                    DockBgStyle.CARD -> com.supernova.launcher.R.string.drawer_bg_card
+                    DockBgStyle.BODY -> com.supernova.launcher.R.string.dock_bg_body
+                    DockBgStyle.GLASS -> com.supernova.launcher.R.string.dock_bg_glass
+                    DockBgStyle.NONE -> com.supernova.launcher.R.string.dock_bg_none
+                    DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> com.supernova.launcher.R.string.dock_bg_rectangle
+                    DockBgStyle.ROUNDED -> com.supernova.launcher.R.string.dock_bg_rounded
+                    DockBgStyle.CARD -> com.supernova.launcher.R.string.dock_bg_card
                 }
                 val label = context.getString(labelRes)
                 tile.label.text = label
@@ -943,47 +947,30 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         private fun dp(value: Int): Int = (value * density + 0.5f).toInt()
     }
 
-    private class DrawerBgPreview(
+    private class DockBgPreview(
         context: android.content.Context,
         private val style: DockBgStyle
     ) : android.view.View(context) {
         private val density = resources.displayMetrics.density
-        private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            this.style = android.graphics.Paint.Style.STROKE
-            strokeWidth = 1.2f * density
-            color = 0x99FFFFFF.toInt()
-        }
+        private var surfaceColor = 0xFF303946.toInt()
+        private var radiusDp = 14
         private val iconPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        fun bind(color: Int, radius: Int) {
+            surfaceColor = color
+            radiusDp = radius
+            invalidate()
+        }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
             super.onDraw(canvas)
-            val left = width * 0.12f
-            val top = height * 0.10f
-            val right = width * 0.88f
-            val bottom = height * 0.90f
-            val rect = android.graphics.RectF(left, top, right, bottom)
-            fill.color = when (style) {
-                DockBgStyle.GLASS -> 0x557F8998
-                DockBgStyle.NONE -> android.graphics.Color.TRANSPARENT
-                DockBgStyle.CARD -> 0xFF424B59.toInt()
-                else -> 0xFF303946.toInt()
-            }
-            val radius = when (style) {
-                DockBgStyle.BODY, DockBgStyle.GLASS, DockBgStyle.CARD, DockBgStyle.ROUNDED -> 9f * density
-                else -> 0f
-            }
-            if (style != DockBgStyle.NONE) {
-                val panel = if (style == DockBgStyle.CARD) {
-                    android.graphics.RectF(left + 5 * density, top + 2 * density, right - 5 * density, bottom - 2 * density)
-                } else rect
-                canvas.drawRoundRect(panel, radius, radius, fill)
-                if (style == DockBgStyle.GLASS || style == DockBgStyle.CARD) {
-                    canvas.drawRoundRect(panel, radius, radius, stroke)
-                }
-                if (style == DockBgStyle.BODY) {
-                    canvas.drawRect(left, bottom - 8 * density, right, bottom, fill)
-                }
+            val left = width * 0.10f
+            val top = height * 0.12f
+            val right = width * 0.90f
+            val bottom = height * 0.88f
+            DockBackgroundRenderer.drawable(context, style, surfaceColor, radiusDp)?.let { drawable ->
+                drawable.setBounds(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+                drawable.draw(canvas)
             }
             val colors = intArrayOf(0xFF8AB4F8.toInt(), 0xFF81C995.toInt(), 0xFFFDD663.toInt(), 0xFFF28B82.toInt())
             val xs = floatArrayOf(0.34f, 0.66f)

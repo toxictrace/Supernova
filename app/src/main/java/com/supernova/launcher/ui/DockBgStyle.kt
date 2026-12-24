@@ -12,6 +12,9 @@ enum class DockBgStyle {
     ROUNDED,
     CARD;
 
+    val usesOpacity: Boolean get() = this == RECTANGLE || this == SQUARE || this == ROUNDED || this == CARD
+    val castsShadow: Boolean get() = this == GLASS || this == RECTANGLE || this == SQUARE || this == ROUNDED || this == CARD
+
     object Names : SettingEnumSerializer<DockBgStyle>(
         "DockBgStyle", entries, NONE,
         aliases = mapOf("PILL" to ROUNDED, "SQUARE" to RECTANGLE)

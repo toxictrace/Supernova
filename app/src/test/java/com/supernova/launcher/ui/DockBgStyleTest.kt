@@ -17,4 +17,22 @@ class DockBgStyleTest {
         assertEquals(DockBgStyle.NONE, DockBgStyle.fromName("SPARKLY"))
         assertEquals(DockBgStyle.SQUARE, DockBgStyle.fromName("SQUARE"))
     }
+
+    @Test
+    fun onlyPlainShapesUseOpacity() {
+        assertEquals(false, DockBgStyle.BODY.usesOpacity)
+        assertEquals(false, DockBgStyle.GLASS.usesOpacity)
+        assertEquals(false, DockBgStyle.NONE.usesOpacity)
+        assertEquals(true, DockBgStyle.RECTANGLE.usesOpacity)
+        assertEquals(true, DockBgStyle.ROUNDED.usesOpacity)
+        assertEquals(true, DockBgStyle.CARD.usesOpacity)
+    }
+
+    @Test
+    fun housingHasItsOwnShadow() {
+        assertEquals(false, DockBgStyle.BODY.castsShadow)
+        assertEquals(false, DockBgStyle.NONE.castsShadow)
+        assertEquals(true, DockBgStyle.GLASS.castsShadow)
+        assertEquals(true, DockBgStyle.CARD.castsShadow)
+    }
 }

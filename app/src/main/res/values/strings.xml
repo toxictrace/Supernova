@@ -653,10 +653,16 @@
     <string name="dock_bg_style">Dock background</string>
     <string name="dock_bg_opacity">Background opacity</string>
     <string name="dock_bg_radius">Background radius</string>
+    <string name="dock_bg_color">Background color</string>
+    <string name="dock_bg_shadow">Background shadow</string>
+    <string name="dock_bg_body">Housing</string>
+    <string name="dock_bg_glass">Glass</string>
+    <string name="dock_bg_rectangle">Rectangle</string>
+    <string name="dock_bg_card">Card</string>
     <string name="dock_labels">Icon labels</string>
     <string name="dock_icon_scale">Icon size</string>
     <string name="dock_bg_none">None</string>
-    <string name="dock_bg_rounded">Rounded rectangle</string>
+    <string name="dock_bg_rounded">Rounded</string>
     <string name="dock_bg_square">Square</string>
     <string name="opacity_percent">%1$d%%</string>
     <string name="color_with_opacity">%1$s, %2$d%%</string>

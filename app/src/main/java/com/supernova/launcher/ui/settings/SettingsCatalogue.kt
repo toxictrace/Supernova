@@ -709,6 +709,9 @@ object SettingsCatalogue {
                     selected = { it.dockBgStyle },
                     set = { viewModel.set(Pref.dockBgStyle, it) }
                 ).hiddenWhen(dockBgHidden).waitsOn(R.string.dock_enabled, dockOff).nested(),
+                SettingItem.StyleTarget(
+                    R.string.dock_bg_color, SurfaceId.DOCK, { actions.openStylePicker(SurfaceId.DOCK) }
+                ).hiddenWhen(dockBgHidden).waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Slider(
                     R.string.dock_bg_opacity,
                     min = 0, max = 100,
@@ -717,7 +720,14 @@ object SettingsCatalogue {
                     set = { SurfaceOpacity.set(viewModel, SurfaceId.DOCK, it) },
                     display = { context.getString(R.string.opacity_percent, it) },
                     preview = { p, v -> SurfaceOpacity.preview(p, SurfaceId.DOCK, v) }
-                ).hiddenWhen(dockBgHidden).waitsOn(R.string.dock_enabled, dockOff).nested(),
+                ).hiddenWhen { dockBgHidden(it) ?: needsOn(R.string.dock_bg_style, !it.dockBgStyle.usesOpacity) }
+                    .waitsOn(R.string.dock_enabled, dockOff).nested(),
+                SettingItem.Toggle(
+                    R.string.dock_bg_shadow,
+                    get = { it.dockBgShadow },
+                    set = { viewModel.set(Pref.dockBgShadow, it) }
+                ).hiddenWhen { dockBgHidden(it) ?: needsOn(R.string.dock_bg_style, !it.dockBgStyle.castsShadow) }
+                    .waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Slider(
                     R.string.dock_bg_radius,
                     min = 0, max = 24,
