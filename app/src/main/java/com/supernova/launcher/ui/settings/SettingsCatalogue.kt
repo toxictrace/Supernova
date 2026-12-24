@@ -734,7 +734,8 @@ object SettingsCatalogue {
                     },
                     display = { context.getString(R.string.padding_dp_value, it) },
                     preview = { p, v -> p.copy(dockBgRadius = v, dockBgStyle = DockBgStyle.ROUNDED) }
-                ).hiddenWhen { it.dockBgStyle != DockBgStyle.ROUNDED }.waitsOn(R.string.dock_enabled, dockOff).nested(),
+                ).hiddenWhen { dockBgHidden(it) ?: needsOn(R.string.dock_bg_style, it.dockBgStyle != DockBgStyle.ROUNDED) }
+                    .waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Toggle(
                     R.string.dock_bg_behind_nav,
                     get = { it.dockBgBehindNav },

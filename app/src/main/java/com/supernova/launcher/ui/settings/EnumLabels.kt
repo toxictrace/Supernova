@@ -291,9 +291,12 @@ object EnumLabels {
 
     @StringRes
     fun of(style: DockBgStyle): Int = when (style) {
+        DockBgStyle.BODY -> R.string.drawer_bg_body
+        DockBgStyle.GLASS -> R.string.drawer_bg_glass
         DockBgStyle.NONE -> R.string.dock_bg_none
+        DockBgStyle.RECTANGLE -> R.string.drawer_bg_rectangle
         DockBgStyle.ROUNDED -> R.string.dock_bg_rounded
-        DockBgStyle.SQUARE -> R.string.dock_bg_square
+        DockBgStyle.CARD -> R.string.drawer_bg_card
     }
 
     @StringRes
