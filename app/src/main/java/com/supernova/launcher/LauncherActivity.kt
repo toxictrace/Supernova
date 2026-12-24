@@ -3447,6 +3447,11 @@ class LauncherActivity :
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is
     // added by the drawer menu itself so it keeps its historical position.
     private fun addExtraRows(menu: SupernovaPopupMenu, extras: Set<PopupExtraRow>, app: LaunchableApp) {
+        if (PopupExtraRow.UNINSTALL in extras) {
+            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, danger = true) {
+                startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
+            }
+        }
         // Opens the app's market:// page, which any installed store can
         // take, so the row names no store.
         if (PopupExtraRow.PLAY_STORE in extras) {
@@ -3596,11 +3601,6 @@ class LauncherActivity :
         }
         menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
-        }
-        if (PopupExtraRow.UNINSTALL in extras) {
-            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, danger = true) {
-                startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
-            }
         }
         menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()

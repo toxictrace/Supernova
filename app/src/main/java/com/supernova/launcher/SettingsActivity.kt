@@ -2774,6 +2774,9 @@ class SettingsActivity : AppCompatActivity() {
                         text = getString(EnumLabels.of(row))
                         setPaddingRelative(dpPx(8), dpPx(1), dpPx(4), dpPx(1))
                         isChecked = row in selected
+                        if (row == com.supernova.launcher.ui.PopupExtraRow.UNINSTALL) {
+                            setTextColor(0xFFE53935.toInt())
+                        }
                         setOnCheckedChangeListener { _, checked ->
                             if (checked) selected.add(row) else selected.remove(row)
                         }

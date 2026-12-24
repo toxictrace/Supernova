@@ -53,7 +53,7 @@ object PopupRows {
 
     // HIDE only makes sense in the drawer (the workspace has Remove).
     val homeChoices = listOf(
-        PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
+        PopupExtraRow.UNINSTALL, PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
         PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK
     )
     // UNINSTALL is drawer-only too: the workspace menu removes the item, it
@@ -142,6 +142,7 @@ class SupernovaPopupMenu(
     private val density = context.resources.displayMetrics.density
     private val textColor = surface.text
     private val subTextColor = (0xB3 shl 24) or (surface.text and 0xFFFFFF)
+    private val dangerColor = 0xFFE53935.toInt()
     private val dividerColor = (0x33 shl 24) or (surface.text and 0xFFFFFF)
 
     private val content = LinearLayout(context).apply {
@@ -432,12 +433,24 @@ class SupernovaPopupMenu(
         return row
     }
 
-    fun addRow(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
+    fun addRow(
+        label: CharSequence,
+        @DrawableRes icon: Int,
+        danger: Boolean = false,
+        onClick: () -> Unit
+    ) {
         beginGroup(Group.MAIN)
         if (actionIcons) {
-            addActionIcon(label, icon, onClick)
+            addActionIcon(label, icon, onClick, danger)
         } else {
-            content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick))
+            val image = iconView(icon, context.dp(20))
+            if (danger) image.imageTintList = ColorStateList.valueOf(dangerColor)
+            content.addView(
+                buildRow(
+                    label, image, sub = false, onClick,
+                    textColorOverride = dangerColor.takeIf { danger }
+                )
+            )
         }
         rowCount++
     }
@@ -459,7 +472,12 @@ class SupernovaPopupMenu(
 
     // An action as an icon alone: its name is its tooltip (held) and what a
     // screen reader says.
-    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
+    private fun addActionIcon(
+        label: CharSequence,
+        @DrawableRes icon: Int,
+        onClick: () -> Unit,
+        danger: Boolean = false
+    ) {
         val strip = actionStrip?.takeIf { it.childCount < ACTION_ICONS_PER_ROW } ?: LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -481,7 +499,7 @@ class SupernovaPopupMenu(
         }
         val button = ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(textColor)
+            imageTintList = ColorStateList.valueOf(if (danger) dangerColor else textColor)
             val pad = context.dp(ACTION_ICON_PAD_DP)
             setPadding(pad, pad, pad, pad)
             foreground = rippleDrawable()
@@ -764,7 +782,8 @@ class SupernovaPopupMenu(
         icon: ImageView,
         sub: Boolean,
         onClick: () -> Unit,
-        autoScroll: Boolean = false
+        autoScroll: Boolean = false,
+        textColorOverride: Int? = null
     ): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -807,7 +826,7 @@ class SupernovaPopupMenu(
                 isSelected = true
                 setHorizontallyScrolling(true)
                 maxWidth = context.dp(220)
-                setTextColor(if (sub) subTextColor else textColor)
+                setTextColor(textColorOverride ?: if (sub) subTextColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sub) 13f else 14f)
             }
         } else {
@@ -815,7 +834,7 @@ class SupernovaPopupMenu(
                 text = label
                 maxLines = 1
                 maxWidth = context.dp(220)
-                setTextColor(if (sub) subTextColor else textColor)
+                setTextColor(textColorOverride ?: if (sub) subTextColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (sub) 13f else 14f)
             }
         }
