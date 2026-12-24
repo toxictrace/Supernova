@@ -432,7 +432,7 @@ class SupernovaPopupMenu(
         return row
     }
 
-    fun addRow(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit, danger: Boolean = false) {
+    fun addRow(label: CharSequence, @DrawableRes icon: Int, danger: Boolean = false, onClick: () -> Unit) {
         beginGroup(Group.MAIN)
         if (actionIcons) {
             addActionIcon(label, icon, onClick, danger)
