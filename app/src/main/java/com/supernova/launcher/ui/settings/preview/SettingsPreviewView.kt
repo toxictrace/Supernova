@@ -355,7 +355,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 DockBackgroundRenderer.bodyContentInsetPx(
                     context,
                     bar.height.takeIf { it > 0 } ?: dp(72),
-                    dp(ICON_BASE_DP * if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale)
+                    dp(ICON_BASE_DP * if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale).toInt()
                 )
             } else 0
             val nav = navBarInset()
