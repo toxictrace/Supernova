@@ -56,9 +56,12 @@ object PopupRows {
         PopupExtraRow.UNINSTALL, PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
         PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK
     )
-    // UNINSTALL is drawer-only too: the workspace menu removes the item, it
-    // never uninstalls the app.
-    val drawerChoices = listOf(PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL) + homeChoices
+    // Keep the drawer's existing Hide and Uninstall choices.
+    // Search reuses this list, so neither surface gets a duplicate Uninstall.
+    val drawerChoices = listOf(
+        PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL, PopupExtraRow.PLAY_STORE,
+        PopupExtraRow.CLOSE_APP, PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK
+    )
 
     // Defaults reproduce the pre-phase-6 menus: the drawer had a Hide row,
     // the workspace menu had no extras.

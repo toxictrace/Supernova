@@ -2760,7 +2760,8 @@ class SettingsActivity : AppCompatActivity() {
 
         fun checkboxes(
             choices: List<com.supernova.launcher.ui.PopupExtraRow>,
-            selected: MutableSet<com.supernova.launcher.ui.PopupExtraRow>
+            selected: MutableSet<com.supernova.launcher.ui.PopupExtraRow>,
+            dangerUninstall: Boolean = false
         ) {
             choices.chunked(2).forEach { pair ->
                 val rowLayout = android.widget.LinearLayout(this).apply {
@@ -2774,7 +2775,7 @@ class SettingsActivity : AppCompatActivity() {
                         text = getString(EnumLabels.of(row))
                         setPaddingRelative(dpPx(8), dpPx(1), dpPx(4), dpPx(1))
                         isChecked = row in selected
-                        if (row == com.supernova.launcher.ui.PopupExtraRow.UNINSTALL) {
+                        if (dangerUninstall && row == com.supernova.launcher.ui.PopupExtraRow.UNINSTALL) {
                             setTextColor(0xFFE53935.toInt())
                         }
                         setOnCheckedChangeListener { _, checked ->
@@ -2793,7 +2794,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         header(R.string.settings_section_home)
-        checkboxes(popupRows.homeChoices, homeSelected)
+        checkboxes(popupRows.homeChoices, homeSelected, dangerUninstall = true)
         header(R.string.settings_section_drawer)
         checkboxes(popupRows.drawerChoices, drawerSelected)
         header(R.string.popup_rows_search)

@@ -3447,11 +3447,6 @@ class LauncherActivity :
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is
     // added by the drawer menu itself so it keeps its historical position.
     private fun addExtraRows(menu: SupernovaPopupMenu, extras: Set<PopupExtraRow>, app: LaunchableApp) {
-        if (PopupExtraRow.UNINSTALL in extras) {
-            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, danger = true) {
-                startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
-            }
-        }
         // Opens the app's market:// page, which any installed store can
         // take, so the row names no store.
         if (PopupExtraRow.PLAY_STORE in extras) {
@@ -3473,6 +3468,12 @@ class LauncherActivity :
             menu.addRow(getString(R.string.popup_row_save_apk), R.drawable.ic_menu_save) {
                 saveApk(app.packageName)
             }
+        }
+    }
+
+    private fun addUninstallRow(menu: SupernovaPopupMenu, app: LaunchableApp, danger: Boolean) {
+        menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, danger = danger) {
+            startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
         }
     }
 
@@ -3629,6 +3630,7 @@ class LauncherActivity :
                     .show()
             }
         }
+        if (PopupExtraRow.UNINSTALL in extras) addUninstallRow(menu, app, danger = false)
         addExtraRows(menu, extras, app)
 
         // Drawer semantics: tapping a shortcut pins it to the workspace. A
@@ -3895,13 +3897,13 @@ class LauncherActivity :
                     showItemEditSheet(item, allowSwipe = !locked)
                 }
                 item.toLaunchableApp()?.let { app ->
-                    addExtraRows(
-                        menu,
-                        PopupRows.decode(
-                            viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults
-                        ),
-                        app
+                    val extras = PopupRows.decode(
+                        viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults
                     )
+                    if (PopupExtraRow.UNINSTALL in extras) {
+                        addUninstallRow(menu, app, danger = true)
+                    }
+                    addExtraRows(menu, extras, app)
                 }
                 addExportPngRow(menu, anchor, item.label)
                 // Workspace semantics: tapping a shortcut launches it.
@@ -4502,11 +4504,11 @@ class LauncherActivity :
         }
         if (!locked) addMoveToHomeRow(menu, folder, member, applied)
         member.toLaunchableApp()?.let { app ->
-            addExtraRows(
-                menu,
-                PopupRows.decode(viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults),
-                app
-            )
+            val extras = PopupRows.decode(viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults)
+            if (PopupExtraRow.UNINSTALL in extras) {
+                addUninstallRow(menu, app, danger = true)
+            }
+            addExtraRows(menu, extras, app)
         }
         addExportPngRow(menu, memberView, member.label)
         member.packageName?.let { pkg ->
