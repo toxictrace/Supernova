@@ -4,6 +4,7 @@ import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.ui.AnimationSpeed
 import com.supernova.launcher.ui.BadgePosition
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DrawerBgStyle
 import com.supernova.launcher.ui.DrawerSort
 import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.DrawerTabAlign
@@ -311,6 +312,7 @@ data class LauncherPrefs(
     // When on, the drawer follows iconScale and its scale slider hides. On
     // by default.
     val drawerMatchDesktop: Boolean = true,
+    val drawerBgStyle: DrawerBgStyle = DrawerBgStyle.BODY,
     val drawerBgOpacity: Float = 1f,
     // On by default.
     val drawerFastScroller: Boolean = true,
