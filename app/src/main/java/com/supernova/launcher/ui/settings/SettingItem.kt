@@ -223,7 +223,7 @@ sealed class SettingItem {
         val set: (DrawerBgStyle) -> Unit,
         override val visibleIf: (LauncherPrefs) -> Boolean = { true }
     ) : SettingItem() {
-        override val title: Int = R.string.drawer_bg_style
+        override val title: Int = com.supernova.launcher.R.string.drawer_bg_style
     }
 
     // A Style-tab target row with a mini strip previewing its resolved
