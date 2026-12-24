@@ -196,6 +196,14 @@
     <string name="category_productivity">Productivity</string>
     <string name="category_finance">Finance</string>
     <string name="drawer_icon_scale">Icon size</string>
+    <string name="drawer_bg_enabled">Panel background</string>
+    <string name="drawer_bg_style">Background style</string>
+    <string name="drawer_bg_body">Body</string>
+    <string name="drawer_bg_glass">Glass</string>
+    <string name="drawer_bg_none">None</string>
+    <string name="drawer_bg_rectangle">Rectangle</string>
+    <string name="drawer_bg_rounded">Rounded</string>
+    <string name="drawer_bg_card">Card</string>
     <string name="drawer_bg_opacity">Background opacity</string>
     <string name="drawer_fast_scroller">Fast scroller</string>
     <string name="drawer_labels">Icon labels</string>
