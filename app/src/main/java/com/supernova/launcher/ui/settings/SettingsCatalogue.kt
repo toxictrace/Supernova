@@ -25,7 +25,6 @@ import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.search.WebProvider
-import com.supernova.launcher.ui.DrawerBgStyle
 import com.supernova.launcher.ui.DrawerSort
 import com.supernova.launcher.ui.DrawerTabAlign
 import com.supernova.launcher.ui.DrawerTabBar
@@ -298,9 +297,6 @@ object SettingsCatalogue {
     // every row that waits on them.
     private val dockBgHidden: (LauncherPrefs) -> SettingItem.HiddenBy? = {
         needsOn(R.string.dock_bg_style, it.dockBgStyle == DockBgStyle.NONE)
-    }
-    private val drawerBgHidden: (LauncherPrefs) -> SettingItem.HiddenBy? = {
-        needsOn(R.string.drawer_bg_enabled, it.drawerBgStyle == DrawerBgStyle.NONE)
     }
 
     // A page's master switch off: the rows it governs stay listed, greyed,
@@ -707,8 +703,12 @@ object SettingsCatalogue {
                 SettingItem.Toggle(
                     R.string.dock_bg_style,
                     get = { it.dockBgStyle != DockBgStyle.NONE },
-                    set = { viewModel.set(Pref.dockBgStyle, if (it) DockBgStyle.ROUNDED else DockBgStyle.NONE) }
+                    set = { viewModel.set(Pref.dockBgStyle, if (it) DockBgStyle.BODY else DockBgStyle.NONE) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
+                SettingItem.DockBackgrounds(
+                    selected = { it.dockBgStyle },
+                    set = { viewModel.set(Pref.dockBgStyle, it) }
+                ).hiddenWhen(dockBgHidden).waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Slider(
                     R.string.dock_bg_opacity,
                     min = 0, max = 100,
@@ -721,7 +721,7 @@ object SettingsCatalogue {
                 SettingItem.Slider(
                     R.string.dock_bg_radius,
                     min = 0, max = 24,
-                    get = { if (it.dockBgStyle == DockBgStyle.SQUARE) 0 else it.dockBgRadius },
+                    get = { if (it.dockBgStyle == DockBgStyle.ROUNDED) it.dockBgRadius else 0 },
                     // A square dock from before the switch becomes a rounded
                     // one at the radius picked.
                     set = {
@@ -734,7 +734,7 @@ object SettingsCatalogue {
                     },
                     display = { context.getString(R.string.padding_dp_value, it) },
                     preview = { p, v -> p.copy(dockBgRadius = v, dockBgStyle = DockBgStyle.ROUNDED) }
-                ).hiddenWhen(dockBgHidden).waitsOn(R.string.dock_enabled, dockOff).nested(),
+                ).hiddenWhen { it.dockBgStyle != DockBgStyle.ROUNDED }.waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Toggle(
                     R.string.dock_bg_behind_nav,
                     get = { it.dockBgBehindNav },
@@ -970,24 +970,6 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.drawerPaddingV, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
-                SettingItem.Toggle(
-                    R.string.drawer_bg_enabled,
-                    get = { it.drawerBgStyle != DrawerBgStyle.NONE },
-                    set = { viewModel.set(Pref.drawerBgStyle, if (it) DrawerBgStyle.BODY else DrawerBgStyle.NONE) }
-                ),
-                SettingItem.DrawerBackgrounds(
-                    selected = { it.drawerBgStyle },
-                    set = { viewModel.set(Pref.drawerBgStyle, it) }
-                ).nested(),
-                SettingItem.Slider(
-                    R.string.drawer_bg_opacity,
-                    min = 20, max = 100,
-                    step = 5,
-                    get = { SurfaceOpacity.effective(it, SurfaceId.DRAWER) },
-                    set = { SurfaceOpacity.set(viewModel, SurfaceId.DRAWER, it) },
-                    display = { context.getString(R.string.opacity_percent, it) },
-                    preview = { p, v -> SurfaceOpacity.preview(p, SurfaceId.DRAWER, v) }
-                ).hiddenWhen(drawerBgHidden).nested(),
                 SettingItem.Toggle(
                     R.string.drawer_labels,
                     get = { it.drawerLabels },

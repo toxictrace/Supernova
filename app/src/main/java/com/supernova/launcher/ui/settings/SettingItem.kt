@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.DrawerTransition
-import com.supernova.launcher.ui.DrawerBgStyle
+import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.ScrollEffect
 
@@ -216,11 +216,11 @@ sealed class SettingItem {
         override val visibleIf: (LauncherPrefs) -> Boolean = { true }
     ) : SettingItem()
 
-    // Six visual choices for the App drawer background. The adapter draws
+    // Six visual choices for the dock background. The adapter draws
     // selectable miniatures instead of opening a text-only choice sheet.
-    class DrawerBackgrounds(
-        val selected: (LauncherPrefs) -> DrawerBgStyle,
-        val set: (DrawerBgStyle) -> Unit,
+    class DockBackgrounds(
+        val selected: (LauncherPrefs) -> DockBgStyle,
+        val set: (DockBgStyle) -> Unit,
         override val visibleIf: (LauncherPrefs) -> Boolean = { true }
     ) : SettingItem() {
         override val title: Int = com.supernova.launcher.R.string.drawer_bg_style
