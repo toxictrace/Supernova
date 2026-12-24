@@ -15,6 +15,6 @@ class DockBgStyleTest {
     @Test
     fun unknownStillFallsBackToNone() {
         assertEquals(DockBgStyle.NONE, DockBgStyle.fromName("SPARKLY"))
-        assertEquals(DockBgStyle.RECTANGLE, DockBgStyle.fromName("SQUARE"))
+        assertEquals(DockBgStyle.SQUARE, DockBgStyle.fromName("SQUARE"))
     }
 }

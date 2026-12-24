@@ -8,6 +8,7 @@ enum class DockBgStyle {
     GLASS,
     NONE,
     RECTANGLE,
+    SQUARE,
     ROUNDED,
     CARD;
 

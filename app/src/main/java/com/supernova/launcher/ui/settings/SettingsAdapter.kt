@@ -912,13 +912,13 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
 
         fun bind(item: SettingItem.DockBackgrounds, prefs: LauncherPrefs) {
             val context = itemView.context
-            val selected = item.selected(prefs)
+            val selected = item.selected(prefs).let { if (it == DockBgStyle.SQUARE) DockBgStyle.RECTANGLE else it }
             tiles.values.forEach { tile ->
                 val labelRes = when (tile.style) {
                     DockBgStyle.BODY -> com.supernova.launcher.R.string.drawer_bg_body
                     DockBgStyle.GLASS -> com.supernova.launcher.R.string.drawer_bg_glass
                     DockBgStyle.NONE -> com.supernova.launcher.R.string.drawer_bg_none
-                    DockBgStyle.RECTANGLE -> com.supernova.launcher.R.string.drawer_bg_rectangle
+                    DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> com.supernova.launcher.R.string.drawer_bg_rectangle
                     DockBgStyle.ROUNDED -> com.supernova.launcher.R.string.drawer_bg_rounded
                     DockBgStyle.CARD -> com.supernova.launcher.R.string.drawer_bg_card
                 }

@@ -2855,14 +2855,14 @@ class LauncherActivity :
         val radius = when (prefs.dockBgStyle) {
             DockBgStyle.NONE -> return null
             DockBgStyle.BODY, DockBgStyle.GLASS -> 24f * density
-            DockBgStyle.RECTANGLE -> 0f
+            DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> 0f
             DockBgStyle.ROUNDED -> dp(prefs.dockBgRadius).toFloat()
             DockBgStyle.CARD -> 20f * density
         }
         val radii = when (prefs.dockBgStyle) {
             DockBgStyle.BODY, DockBgStyle.GLASS ->
                 if (squareBottom) floatArrayOf(radius, radius, 0f, 0f) else floatArrayOf(radius, radius, radius, radius)
-            DockBgStyle.CARD, DockBgStyle.ROUNDED, DockBgStyle.RECTANGLE -> null
+            DockBgStyle.CARD, DockBgStyle.ROUNDED, DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> null
             DockBgStyle.NONE -> return null
         }
         val drawable = com.supernova.launcher.ui.theme.SurfaceShapes.background(
