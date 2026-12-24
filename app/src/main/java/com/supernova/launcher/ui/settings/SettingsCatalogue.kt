@@ -978,7 +978,7 @@ object SettingsCatalogue {
                 SettingItem.DrawerBackgrounds(
                     selected = { it.drawerBgStyle },
                     set = { viewModel.set(Pref.drawerBgStyle, it) }
-                ).hiddenWhen(drawerBgHidden).nested(),
+                ).nested(),
                 SettingItem.Slider(
                     R.string.drawer_bg_opacity,
                     min = 20, max = 100,
