@@ -118,6 +118,7 @@ class SettingsActivity : AppCompatActivity() {
     private val pickInterfaceFontLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> importInterfaceFonts(uris) }
     private lateinit var adapter: SettingsAdapter
+    private lateinit var settingsActions: SettingsCatalogue.Actions
 
     // The settings row last tapped, and so what a choice menu opens under.
     // The card list the catalogue was last built from; a change rebuilds the
