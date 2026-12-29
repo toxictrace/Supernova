@@ -1431,7 +1431,9 @@ object SettingsCatalogue {
                         buildList {
                             add("com.google.android.googlequicksearchbox")
                             viewModel.state.value.prefs.googleDiscoverProvider
-                                .takeIf { it.isNotBlank() }
+                                .takeIf {
+                                    it.isNotBlank() && it != "com.supernova.googlecompanion"
+                                }
                                 ?.let { add(it) }
                             context.packageManager.queryIntentServices(
                                 android.content.Intent("com.android.launcher3.WINDOW_OVERLAY")
@@ -1440,6 +1442,7 @@ object SettingsCatalogue {
                             ).mapNotNull { it.serviceInfo?.applicationInfo?.packageName }
                                 .filter {
                                     it != "com.google.android.googlequicksearchbox" &&
+                                        it != "com.supernova.googlecompanion" &&
                                         it != context.packageName &&
                                         it != "com.google.android.apps.nexuslauncher"
                                 }
