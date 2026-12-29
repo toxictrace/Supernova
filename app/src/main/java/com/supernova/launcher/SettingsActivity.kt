@@ -941,8 +941,15 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // The default-home row depends on role state that can change while
-        // the activity is backgrounded.
+        // Package availability and labels can change while Settings is backgrounded.
+        val shownTitle = currentSection?.title
+        sections = SettingsCatalogue.sections(
+            context = this, viewModel = viewModel, actions = actions
+        )
+        if (shownTitle != null) {
+            currentSection = sections.firstOrNull { it.title == shownTitle }
+        }
+        // The default-home row also depends on role state that can change while backgrounded.
         render()
         binding.previewPane.post { updateFolderPreviewDialogPosition() }
     }
