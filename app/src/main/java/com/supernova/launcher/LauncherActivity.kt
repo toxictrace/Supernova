@@ -756,11 +756,11 @@ class LauncherActivity :
                 syncRootClockForSurface()
             },
             onFallbackProgress = { progress ->
-                binding.root.translationX = -binding.root.width * progress
+                binding.root.translationX = binding.root.width * progress
             },
             onFallbackFinished = { intent ->
                 val root = binding.root
-                val target = if (intent != null) -root.width.toFloat() else 0f
+                val target = if (intent != null) root.width.toFloat() else 0f
                 ValueAnimator.ofFloat(root.translationX, target).apply {
                     duration = if (intent != null) 180L else 160L
                     interpolator = PathInterpolator(0.2f, 0.6f, 0.2f, 1f)
