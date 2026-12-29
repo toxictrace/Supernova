@@ -30,12 +30,20 @@ import kotlin.math.abs
  */
 class GoogleDiscoverController(
     private val activity: Activity,
-    private val onOverlayVisibilityChanged: (Boolean) -> Unit = {}
+    private val onOverlayVisibilityChanged: (Boolean) -> Unit = {},
+    private val onFallbackProgress: (Float) -> Unit = {},
+    private val onFallbackFinished: (Intent?) -> Unit = { intent ->
+        if (intent != null) activity.startActivity(intent)
+    }
 ) {
 
     enum class TouchResult { PASS, TAKE_OVER, CONSUMED }
 
     private var enabled = false
+    private var mode = "COMPANION"
+    private var providerPackage = GOOGLE_PACKAGE
+    private var fallbackSwipe = false
+    private var fallbackProgress = 0f
     private var started = false
     private var resumed = false
     private var destroyed = false
@@ -100,20 +108,20 @@ class GoogleDiscoverController(
 
         override fun onServiceDisconnected(name: ComponentName) {
             activity.runOnUiThread {
-                Log.w(TAG, "Direct Google overlay connection disconnected")
-                fallbackToBridge("direct service disconnected", name)
+                Log.w(TAG, "Selected Ultimate feed service disconnected")
+                handleDirectServiceUnavailable("direct service disconnected", name)
             }
         }
 
         override fun onBindingDied(name: ComponentName) {
             activity.runOnUiThread {
-                fallbackToBridge("direct binding died", name)
+                handleDirectServiceUnavailable("direct binding died", name)
             }
         }
 
         override fun onNullBinding(name: ComponentName) {
             activity.runOnUiThread {
-                fallbackToBridge("direct service returned null binding", name)
+                handleDirectServiceUnavailable("direct service returned null binding", name)
             }
         }
     }
@@ -183,16 +191,20 @@ class GoogleDiscoverController(
         }
     }
 
-    fun setEnabled(value: Boolean) {
-        if (enabled == value || destroyed) return
+    fun setEnabled(value: Boolean) = setConfiguration(value, mode, providerPackage)
+
+    fun setConfiguration(value: Boolean, selectedMode: String, selectedProvider: String) {
+        if (destroyed) return
+        val nextMode = selectedMode.takeIf { it == "ULTIMATE" } ?: "COMPANION"
+        val nextProvider = selectedProvider.takeIf { it.isNotBlank() } ?: GOOGLE_PACKAGE
+        if (enabled == value && mode == nextMode && providerPackage == nextProvider) return
+        val shouldReconnect = started && value
+        disconnect()
         enabled = value
-        reconnectHandler.removeCallbacks(reconnectRunnable)
+        mode = nextMode
+        providerPackage = nextProvider
         reconnectAttempt = 0
-        if (value) {
-            if (started) connect()
-        } else {
-            disconnect()
-        }
+        if (shouldReconnect) connect()
     }
 
     fun onStart() {
@@ -211,14 +223,16 @@ class GoogleDiscoverController(
         remoteOverlayWasOpen = false
         setDiscoverVisible(false, "launcher resumed")
 
-        val installedNow = companionPackageInstalled()
-        if (installedNow != companionInstalled) {
-            companionInstalled = installedNow
-            if (!installedNow) {
-                disconnect()
-                Log.i(TAG, "Google Companion was removed")
-            } else {
-                Log.i(TAG, "Google Companion was installed; retrying bridge connection")
+        if (mode != "ULTIMATE") {
+            val installedNow = companionPackageInstalled()
+            if (installedNow != companionInstalled) {
+                companionInstalled = installedNow
+                if (!installedNow) {
+                    disconnect()
+                    Log.i(TAG, "Google Companion was removed")
+                } else {
+                    Log.i(TAG, "Google Companion was installed; retrying bridge connection")
+                }
             }
         }
 
@@ -269,7 +283,10 @@ class GoogleDiscoverController(
     fun onTouch(event: MotionEvent, eligible: Boolean): TouchResult {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tracking = enabled && eligible && overlay != null && windowAttached
+                tracking = enabled && eligible && ((overlay != null && windowAttached) || (mode == "ULTIMATE" && providerLaunchIntent() != null))
+                if (mode == "ULTIMATE") onFallbackProgress(0f)
+                fallbackSwipe = false
+                fallbackProgress = 0f
                 Log.d(
                     TAG,
                     "Swipe down: enabled=$enabled eligible=$eligible overlay=${overlay != null} " +
@@ -285,7 +302,15 @@ class GoogleDiscoverController(
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (scrolling) {
-                    finishScroll()
+                    if (fallbackSwipe) {
+                        fallbackSwipe = false
+                        fallbackProgress = 0f
+                        onFallbackFinished(null)
+                        scrolling = false
+                        tracking = false
+                    } else {
+                        finishScroll()
+                    }
                     return TouchResult.CONSUMED
                 }
                 tracking = false
@@ -294,7 +319,13 @@ class GoogleDiscoverController(
 
             MotionEvent.ACTION_MOVE -> {
                 if (scrolling) {
-                    sendScroll(event)
+                    if (fallbackSwipe) {
+                        fallbackProgress = ((event.x - downX) / activity.window.decorView.width.coerceAtLeast(1))
+                            .coerceIn(0f, 1f)
+                        onFallbackProgress(fallbackProgress)
+                    } else {
+                        sendScroll(event)
+                    }
                     return TouchResult.CONSUMED
                 }
                 if (!tracking) return TouchResult.PASS
@@ -302,9 +333,18 @@ class GoogleDiscoverController(
                 val dx = event.x - downX
                 val dy = event.y - downY
                 if (dx > touchSlop && dx > abs(dy) * DIRECTION_BIAS) {
-                    val current = overlay ?: run {
-                        tracking = false
-                        return TouchResult.PASS
+                    val current = overlay
+                    if (current == null || !windowAttached) {
+                        if (mode != "ULTIMATE" || providerLaunchIntent() == null) {
+                            tracking = false
+                            return TouchResult.PASS
+                        }
+                        fallbackSwipe = true
+                        scrolling = true
+                        fallbackProgress = (dx / activity.window.decorView.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        onFallbackProgress(fallbackProgress)
+                        Log.i(TAG, "Ultimate feed app-launch swipe accepted: dx=$dx dy=$dy")
+                        return TouchResult.TAKE_OVER
                     }
                     return try {
                         current.startScroll()
@@ -326,9 +366,18 @@ class GoogleDiscoverController(
                 return TouchResult.PASS
             }
 
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_CANCEL -> {
                 if (scrolling) {
-                    finishScroll()
+                    if (fallbackSwipe) finishFallbackSwipe(false) else finishScroll()
+                    return TouchResult.CONSUMED
+                }
+                tracking = false
+                return TouchResult.PASS
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (scrolling) {
+                    if (fallbackSwipe) finishFallbackSwipe(true) else finishScroll()
                     return TouchResult.CONSUMED
                 }
                 tracking = false
@@ -370,6 +419,22 @@ class GoogleDiscoverController(
             .onFailure { Log.w(TAG, "Unable to finish Google Discover swipe", it) }
     }
 
+    private fun finishFallbackSwipe(open: Boolean) {
+        val shouldOpen = open && fallbackProgress >= MIN_OPEN_PROGRESS
+        fallbackSwipe = false
+        scrolling = false
+        tracking = false
+        val intent = if (shouldOpen) providerLaunchIntent() else null
+        if (shouldOpen && intent == null) {
+            Log.w(TAG, "Selected feed app has no launch intent: $providerPackage")
+        }
+        onFallbackFinished(intent)
+    }
+
+    private fun providerLaunchIntent(): Intent? = runCatching {
+        activity.packageManager.getLaunchIntentForPackage(providerPackage)
+    }.getOrNull()
+
     private fun companionPackageInstalled(): Boolean {
         return runCatching {
             activity.packageManager.getPackageInfo(BRIDGE_PACKAGE, 0)
@@ -379,7 +444,12 @@ class GoogleDiscoverController(
     private fun connect() {
         if (!enabled || !started || destroyed || directBound || bridgeBound) return
 
-        val googleIntent = googleOverlayIntent()
+        if (mode == "COMPANION") {
+            connectBridge()
+            return
+        }
+
+        val googleIntent = overlayIntent(providerPackage)
         val resolvedGoogle = runCatching {
             activity.packageManager.resolveService(googleIntent, PackageManager.GET_META_DATA)
         }.onFailure {
@@ -389,11 +459,11 @@ class GoogleDiscoverController(
         apiVersion = googleInfo?.metaData?.getInt("service.api.version", 1) ?: 1
 
         val googleAppVersion = runCatching {
-            val info = activity.packageManager.getPackageInfo(GOOGLE_PACKAGE, 0)
+            val info = activity.packageManager.getPackageInfo(providerPackage, 0)
             "${info.versionName} (${info.longVersionCode})"
         }.getOrElse { "unavailable: ${it.javaClass.simpleName}" }
 
-        Log.i(TAG, "Google app=$googleAppVersion; overlay API=$apiVersion")
+        Log.i(TAG, "Selected feed app=$providerPackage ($googleAppVersion); overlay API=$apiVersion")
         directBound = try {
             activity.bindService(
                 googleIntent,
@@ -408,11 +478,10 @@ class GoogleDiscoverController(
             false
         }
 
-        Log.i(TAG, "Direct Google overlay bindService returned $directBound")
+        Log.i(TAG, "Direct feed overlay bindService returned $directBound for $providerPackage")
         if (directBound) return
 
-        Log.w(TAG, "Direct Google overlay binding unavailable; trying Companion bridge")
-        connectBridge()
+        Log.i(TAG, "Selected Ultimate feed has no embeddable service; swipe will open its app")
     }
 
     private fun connectBridge() {
@@ -453,15 +522,15 @@ class GoogleDiscoverController(
         }
     }
 
-    private fun fallbackToBridge(reason: String, name: ComponentName) {
-        Log.w(TAG, "Direct Google overlay failed: $reason; component=${name.flattenToShortString()}")
+    private fun handleDirectServiceUnavailable(reason: String, name: ComponentName) {
+        Log.w(TAG, "Ultimate feed service unavailable: $reason; component=${name.flattenToShortString()}")
         finishScroll()
         remoteOverlayWasOpen = false
-        setDiscoverVisible(false, "direct overlay fallback")
+        setDiscoverVisible(false, "Ultimate feed service unavailable")
         overlay = null
         windowAttached = false
         releaseDirectConnection()
-        connectBridge()
+        scheduleReconnect(reason)
     }
 
     private fun releaseDirectConnection() {
@@ -478,9 +547,9 @@ class GoogleDiscoverController(
             .setData(overlayUri())
     }
 
-    private fun googleOverlayIntent(): Intent {
+    private fun overlayIntent(packageName: String): Intent {
         return Intent(OVERLAY_ACTION)
-            .setPackage(GOOGLE_PACKAGE)
+            .setPackage(packageName)
             .setData(overlayUri())
     }
 
@@ -545,6 +614,7 @@ class GoogleDiscoverController(
     private fun disconnect() {
         reconnectHandler.removeCallbacks(reconnectRunnable)
         Log.i(TAG, "Reset progress: disconnect")
+        if (fallbackSwipe) finishFallbackSwipe(false)
         finishScroll()
         remoteOverlayWasOpen = false
         setDiscoverVisible(false, "controller disconnected")
@@ -589,6 +659,7 @@ class GoogleDiscoverController(
         const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
         const val CLIENT_OPTIONS = 15
         const val DIRECTION_BIAS = 1.2f
+        const val MIN_OPEN_PROGRESS = 0.25f
         const val MAX_RECONNECT_ATTEMPTS = 6
         const val MAX_RECONNECT_DELAY_MS = 30_000L
     }

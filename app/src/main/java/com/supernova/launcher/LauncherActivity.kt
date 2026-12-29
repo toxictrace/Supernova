@@ -1,5 +1,8 @@
 package com.supernova.launcher
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetProviderInfo
@@ -19,6 +22,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.PathInterpolator
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
@@ -745,9 +749,38 @@ class LauncherActivity :
         setupDrawer()
         setupSearch()
         setupFeed()
-        googleDiscover = GoogleDiscoverController(this) { visible ->
-            googleDiscoverVisible = visible
-            syncRootClockForSurface()
+        googleDiscover = GoogleDiscoverController(
+            activity = this,
+            onOverlayVisibilityChanged = { visible ->
+                googleDiscoverVisible = visible
+                syncRootClockForSurface()
+            },
+            onFallbackProgress = { progress ->
+                binding.root.translationX = -binding.root.width * progress
+            },
+            onFallbackFinished = { intent ->
+                val root = binding.root
+                val target = if (intent != null) -root.width.toFloat() else 0f
+                ValueAnimator.ofFloat(root.translationX, target).apply {
+                    duration = if (intent != null) 180L else 160L
+                    interpolator = PathInterpolator(0.2f, 0.6f, 0.2f, 1f)
+                    addUpdateListener { root.translationX = it.animatedValue as Float }
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (intent == null) {
+                                root.translationX = 0f
+                            } else {
+                                runCatching { startActivity(intent) }
+                                    .onFailure {
+                                        root.translationX = 0f
+                                        Log.w("GoogleDiscover", "Unable to launch selected feed app", it)
+                                    }
+                            }
+                        }
+                    })
+                    start()
+                }
+            }
         }
         binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
@@ -757,7 +790,9 @@ class LauncherActivity :
                 googleDiscover.onDetachedFromWindow()
             }
         })
-        googleDiscover.setEnabled(viewModel.state.value.prefs.googleDiscoverEnabled)
+        viewModel.state.value.prefs.let {
+            googleDiscover.setConfiguration(it.googleDiscoverEnabled, it.googleDiscoverMode, it.googleDiscoverProvider)
+        }
         setupDock()
         drag = LiveDragController(binding, viewModel, host = this, drops = workspaceDrops)
         setupEditMode()
@@ -1139,6 +1174,7 @@ class LauncherActivity :
         DesktopLock.setOnExpired(::onTemporaryUnlockExpired)
         DesktopLock.resumeInactivity()
         PerformanceLogger.mark("launcher.onResume")
+        binding.root.translationX = 0f
         googleDiscoverVisible = false
         if (::googleDiscover.isInitialized) googleDiscover.onResume()
         // Cleared after onNewIntent, which runs first on the way back in.
@@ -2129,7 +2165,11 @@ class LauncherActivity :
                     )
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
-                    googleDiscover.setEnabled(state.prefs.googleDiscoverEnabled)
+                    googleDiscover.setConfiguration(
+                        state.prefs.googleDiscoverEnabled,
+                        state.prefs.googleDiscoverMode,
+                        state.prefs.googleDiscoverProvider
+                    )
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
                     // icons: doing that before the catalog is configured and

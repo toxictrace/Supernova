@@ -1401,6 +1401,60 @@ object SettingsCatalogue {
                     )
                 )
                 add(
+                    rows.choiceText(
+                        R.string.google_discover_mode,
+                        listOf("COMPANION", "ULTIMATE"),
+                        current = { it.googleDiscoverMode },
+                        label = { mode ->
+                            context.getString(
+                                if (mode == "ULTIMATE") R.string.google_discover_mode_ultimate
+                                else R.string.google_discover_mode_companion
+                            )
+                        },
+                        visibleIf = { it.googleDiscoverEnabled },
+                        onPick = { viewModel.set(Pref.googleDiscoverMode, it) }
+                    )
+                )
+                add(
+                    rows.choiceText(
+                        R.string.google_discover_provider,
+                        buildList {
+                            add("com.google.android.googlequicksearchbox")
+                            viewModel.state.value.prefs.googleDiscoverProvider
+                                .takeIf { it.isNotBlank() }
+                                ?.let { add(it) }
+                            context.packageManager.queryIntentServices(
+                                android.content.Intent("com.android.launcher3.WINDOW_OVERLAY")
+                                    .setData(android.net.Uri.parse("app://${context.packageName}")),
+                                0
+                            ).mapNotNull { it.serviceInfo?.applicationInfo?.packageName }
+                                .filter {
+                                    it != "com.google.android.googlequicksearchbox" &&
+                                        it != context.packageName &&
+                                        it != "com.google.android.apps.nexuslauncher"
+                                }
+                                .distinct()
+                                .forEach { add(it) }
+                        },
+                        current = { it.googleDiscoverProvider },
+                        label = { packageName ->
+                            if (packageName == "com.google.android.googlequicksearchbox") {
+                                context.getString(R.string.google_discover_provider_google)
+                            } else {
+                                runCatching {
+                                    context.packageManager.getApplicationLabel(
+                                        context.packageManager.getApplicationInfo(packageName, 0)
+                                    )
+                                }.getOrDefault(packageName)
+                            }
+                        },
+                        visibleIf = {
+                            it.googleDiscoverEnabled && it.googleDiscoverMode == "ULTIMATE"
+                        },
+                        onPick = { viewModel.set(Pref.googleDiscoverProvider, it) }
+                    )
+                )
+                add(
                     SettingItem.Toggle(
                         R.string.feed_enabled,
                         subtitle = R.string.feed_enabled_subtitle,

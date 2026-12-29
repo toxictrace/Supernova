@@ -602,6 +602,8 @@ data class LauncherPrefs(
     val feedEnabled: Boolean = true,
     // Google Discover is independent of the built-in feed and starts off.
     val googleDiscoverEnabled: Boolean = false,
+    val googleDiscoverMode: String = "COMPANION",
+    val googleDiscoverProvider: String = "com.google.android.googlequicksearchbox",
     val feedEdgeSwipe: Boolean = true,
     val feedShowSearch: Boolean = true,
     // The buttons at the feed bar's right end, as drawerActionButtons; the
