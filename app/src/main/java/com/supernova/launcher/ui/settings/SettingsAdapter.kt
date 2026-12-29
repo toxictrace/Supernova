@@ -22,8 +22,6 @@ import com.supernova.launcher.databinding.ItemSettingSliderBinding
 import com.supernova.launcher.databinding.ItemSettingStyleTargetBinding
 import com.supernova.launcher.databinding.ItemSettingToggleBinding
 import com.supernova.launcher.ui.LauncherFontManager
-import com.supernova.launcher.ui.DockBgStyle
-import com.supernova.launcher.ui.DockBackgroundRenderer
 
 // Renders SettingItems from the latest LauncherPrefs snapshot. Prefs updates
 // rebind rows; controls the user is actively touching are left alone so a
@@ -241,7 +239,6 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         is SettingItem.Accordion -> TYPE_ACCORDION
         is SettingItem.StyleTarget -> TYPE_STYLE_TARGET
         is SettingItem.LabelGroup -> TYPE_LABEL_GROUP
-        is SettingItem.DockBackgrounds -> TYPE_DOCK_BACKGROUNDS
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -260,7 +257,6 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             TYPE_LABEL_GROUP -> LabelGroupHolder(
                 ItemSettingLabelGroupBinding.inflate(inflater, parent, false), previews, ::toggleAccordion
             ) { onRowTapped?.invoke(it) }
-            TYPE_DOCK_BACKGROUNDS -> DockBackgroundsHolder(parent.context)
             TYPE_SECTION -> SectionHolder(
                 ItemSettingSectionBinding.inflate(inflater, parent, false)
             ) { onRowTapped?.invoke(it) }
@@ -283,8 +279,6 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             is SettingItem.StyleTarget -> (holder as StyleTargetHolder).bind(item, prefs)
             is SettingItem.LabelGroup ->
                 (holder as LabelGroupHolder).bind(item, prefs, item.title in openHere)
-            is SettingItem.DockBackgrounds ->
-                (holder as DockBackgroundsHolder).bind(item, prefs)
         }
         clipToCard(holder.itemView, position)
         holder.itemView.background = null
@@ -846,114 +840,6 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         }
     }
 
-    private class DockBackgroundsHolder(context: android.content.Context) :
-        RecyclerView.ViewHolder(android.widget.LinearLayout(context)) {
-
-        private val density = context.resources.displayMetrics.density
-        private val title = android.widget.TextView(context)
-        private val value = android.widget.TextView(context)
-
-        init {
-            val row = itemView as android.widget.LinearLayout
-            row.orientation = android.widget.LinearLayout.HORIZONTAL
-            row.gravity = android.view.Gravity.CENTER_VERTICAL
-            row.setPadding(dp(16), dp(12), dp(16), dp(12))
-            row.minimumHeight = dp(56)
-            title.text = context.getString(com.supernova.launcher.R.string.drawer_bg_style)
-            title.textSize = 14f
-            title.setTextColor(context.getColor(com.supernova.launcher.R.color.settingsText))
-            row.addView(title, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
-            value.gravity = android.view.Gravity.CENTER_VERTICAL
-            value.textSize = 14f
-            value.setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextSecondary))
-            row.addView(value, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
-            ))
-            val arrow = android.widget.TextView(context).apply {
-                text = "⌄"
-                textSize = 18f
-                gravity = android.view.Gravity.CENTER
-                setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextSecondary))
-            }
-            row.addView(arrow, android.widget.LinearLayout.LayoutParams(dp(28), dp(40)))
-            row.isClickable = true
-            row.isFocusable = true
-        }
-
-        fun bind(item: SettingItem.DockBackgrounds, prefs: LauncherPrefs) {
-            val context = itemView.context
-            val styles = listOf(
-                DockBgStyle.BODY, DockBgStyle.GLASS, DockBgStyle.RECTANGLE,
-                DockBgStyle.ROUNDED, DockBgStyle.CARD
-            )
-            val selected = item.selected(prefs).let {
-                if (it == DockBgStyle.SQUARE) DockBgStyle.RECTANGLE else it
-            }
-            val labels = styles.map { style ->
-                context.getString(when (style) {
-                    DockBgStyle.BODY -> com.supernova.launcher.R.string.dock_bg_body
-                    DockBgStyle.GLASS -> com.supernova.launcher.R.string.dock_bg_glass
-                    DockBgStyle.RECTANGLE -> com.supernova.launcher.R.string.dock_bg_rectangle
-                    DockBgStyle.ROUNDED -> com.supernova.launcher.R.string.dock_bg_rounded
-                    DockBgStyle.CARD -> com.supernova.launcher.R.string.dock_bg_card
-                    else -> com.supernova.launcher.R.string.dock_bg_body
-                })
-            }
-            val selectedIndex = styles.indexOf(selected).coerceAtLeast(0)
-            value.text = labels[selectedIndex]
-            itemView.setOnClickListener { anchor ->
-                val popup = com.supernova.launcher.ui.theme.Styles.resolve(context, prefs)
-                    .of(com.supernova.launcher.ui.theme.SurfaceId.POPUP)
-                com.supernova.launcher.ui.ChoiceMenu.show(
-                    anchor = anchor,
-                    touchX = anchor.width.toFloat(),
-                    surface = popup,
-                    labels = labels,
-                    selected = selectedIndex,
-                    animate = com.supernova.launcher.ui.Animations.enabled(prefs),
-                    alignToAnchorEnd = true
-                ) { index -> styles.getOrNull(index)?.let(item.set) }
-            }
-        }
-
-        private fun dp(value: Int): Int = (value * density + 0.5f).toInt()
-    }
-
-    private class DockBgPreview(
-        context: android.content.Context,
-        private val style: DockBgStyle
-    ) : android.view.View(context) {
-        private val density = resources.displayMetrics.density
-        private var surfaceColor = 0xFF303946.toInt()
-        private var radiusDp = 14
-        private val iconPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-
-        fun bind(color: Int, radius: Int) {
-            surfaceColor = color
-            radiusDp = radius
-            invalidate()
-        }
-
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            super.onDraw(canvas)
-            val left = width * 0.10f
-            val top = height * 0.12f
-            val right = width * 0.90f
-            val bottom = height * 0.88f
-            DockBackgroundRenderer.drawable(context, style, surfaceColor, radiusDp)?.let { drawable ->
-                drawable.setBounds(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
-                drawable.draw(canvas)
-            }
-            val colors = intArrayOf(0xFF8AB4F8.toInt(), 0xFF81C995.toInt(), 0xFFFDD663.toInt(), 0xFFF28B82.toInt())
-            val xs = floatArrayOf(0.34f, 0.66f)
-            val ys = floatArrayOf(0.38f, 0.68f)
-            for (yIndex in ys.indices) for (xIndex in xs.indices) {
-                iconPaint.color = colors[xIndex + yIndex * 2]
-                canvas.drawCircle(width * xs[xIndex], height * ys[yIndex], 4.2f * density, iconPaint)
-            }
-        }
-    }
-
     private companion object {
         const val CHEVRON_OPEN_DEGREES = 180f
         const val TYPE_TOGGLE = 0
@@ -965,7 +851,6 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         const val TYPE_STYLE_TARGET = 6
         const val TYPE_SECTION = 8
         const val TYPE_LABEL_GROUP = 9
-        const val TYPE_DOCK_BACKGROUNDS = 10
 
         // A card's rows start 16dp in from its edge; on a tiled page an
         // untiled row's text starts 72dp in, past the 40dp tile.

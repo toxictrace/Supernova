@@ -708,9 +708,30 @@ object SettingsCatalogue {
                     get = { it.dockBgStyle != DockBgStyle.NONE },
                     set = { viewModel.set(Pref.dockBgStyle, if (it) DockBgStyle.BODY else DockBgStyle.NONE) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
-                SettingItem.DockBackgrounds(
-                    selected = { it.dockBgStyle },
-                    set = { viewModel.set(Pref.dockBgStyle, it) }
+                rows.choice(
+                    R.string.drawer_bg_style,
+                    listOf(
+                        DockBgStyle.BODY,
+                        DockBgStyle.GLASS,
+                        DockBgStyle.RECTANGLE,
+                        DockBgStyle.ROUNDED,
+                        DockBgStyle.CARD
+                    ),
+                    { prefs ->
+                        if (prefs.dockBgStyle == DockBgStyle.SQUARE) DockBgStyle.RECTANGLE
+                        else prefs.dockBgStyle
+                    },
+                    { style ->
+                        when (style) {
+                            DockBgStyle.BODY -> R.string.dock_bg_body
+                            DockBgStyle.GLASS -> R.string.dock_bg_glass
+                            DockBgStyle.RECTANGLE -> R.string.dock_bg_rectangle
+                            DockBgStyle.ROUNDED -> R.string.dock_bg_rounded
+                            DockBgStyle.CARD -> R.string.dock_bg_card
+                            else -> R.string.dock_bg_body
+                        }
+                    },
+                    onPick = { viewModel.set(Pref.dockBgStyle, it) }
                 ).hiddenWhen(dockBgHidden).waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.StyleTarget(
                     R.string.dock_bg_color, SurfaceId.DOCK, { actions.openStylePicker(SurfaceId.DOCK) }
