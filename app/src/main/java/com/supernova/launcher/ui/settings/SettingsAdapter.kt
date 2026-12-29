@@ -861,7 +861,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             row.minimumHeight = dp(56)
             title.text = context.getString(com.supernova.launcher.R.string.drawer_bg_style)
             title.textSize = 14f
-            title.setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextPrimary))
+            title.setTextColor(context.getColor(com.supernova.launcher.R.color.settingsText))
             row.addView(title, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
             value.gravity = android.view.Gravity.CENTER_VERTICAL
             value.textSize = 14f
