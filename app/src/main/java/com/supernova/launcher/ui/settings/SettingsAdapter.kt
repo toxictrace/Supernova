@@ -849,98 +849,70 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     private class DockBackgroundsHolder(context: android.content.Context) :
         RecyclerView.ViewHolder(android.widget.LinearLayout(context)) {
 
-        private data class Tile(
-            val style: DockBgStyle,
-            val root: android.widget.LinearLayout,
-            val preview: DockBgPreview,
-            val label: android.widget.TextView
-        )
-
         private val density = context.resources.displayMetrics.density
-        private val tiles = LinkedHashMap<DockBgStyle, Tile>()
+        private val title = android.widget.TextView(context)
+        private val value = android.widget.TextView(context)
 
         init {
-            val container = itemView as android.widget.LinearLayout
-            container.orientation = android.widget.LinearLayout.VERTICAL
-            container.setPadding(dp(8), dp(8), dp(8), dp(12))
-            val styles = listOf(
-                DockBgStyle.BODY, DockBgStyle.GLASS, DockBgStyle.NONE,
-                DockBgStyle.RECTANGLE, DockBgStyle.ROUNDED, DockBgStyle.CARD
-            )
-            styles.chunked(3).forEach { group ->
-                val row = android.widget.LinearLayout(context).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER
-                }
-                group.forEach { style ->
-                    val tileRoot = android.widget.LinearLayout(context).apply {
-                        orientation = android.widget.LinearLayout.VERTICAL
-                        gravity = android.view.Gravity.CENTER
-                        setPadding(dp(4), dp(4), dp(4), dp(4))
-                        isClickable = true
-                        isFocusable = true
-                    }
-                    val preview = DockBgPreview(context, style).apply {
-                        layoutParams = android.widget.LinearLayout.LayoutParams(
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(58)
-                        )
-                    }
-                    val label = android.widget.TextView(context).apply {
-                        gravity = android.view.Gravity.CENTER
-                        textSize = 12f
-                        maxLines = 2
-                        setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextSecondary))
-                        setPadding(0, dp(3), 0, 0)
-                    }
-                    tileRoot.addView(preview)
-                    tileRoot.addView(label, android.widget.LinearLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                    ))
-                    val params = android.widget.LinearLayout.LayoutParams(0, dp(94), 1f).apply {
-                        setMargins(dp(3), dp(3), dp(3), dp(3))
-                    }
-                    row.addView(tileRoot, params)
-                    tiles[style] = Tile(style, tileRoot, preview, label)
-                }
-                while (row.childCount < 3) {
-                    row.addView(android.view.View(context), android.widget.LinearLayout.LayoutParams(0, dp(94), 1f))
-                }
-                container.addView(row, android.widget.LinearLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
-                ))
+            val row = itemView as android.widget.LinearLayout
+            row.orientation = android.widget.LinearLayout.HORIZONTAL
+            row.gravity = android.view.Gravity.CENTER_VERTICAL
+            row.setPadding(dp(16), dp(12), dp(16), dp(12))
+            row.minimumHeight = dp(56)
+            title.text = context.getString(com.supernova.launcher.R.string.drawer_bg_style)
+            title.textSize = 14f
+            title.setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextPrimary))
+            row.addView(title, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            value.gravity = android.view.Gravity.CENTER_VERTICAL
+            value.textSize = 14f
+            value.setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextSecondary))
+            row.addView(value, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
+            ))
+            val arrow = android.widget.TextView(context).apply {
+                text = "⌄"
+                textSize = 18f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(context.getColor(com.supernova.launcher.R.color.settingsTextSecondary))
             }
+            row.addView(arrow, android.widget.LinearLayout.LayoutParams(dp(28), dp(40)))
+            row.isClickable = true
+            row.isFocusable = true
         }
 
         fun bind(item: SettingItem.DockBackgrounds, prefs: LauncherPrefs) {
             val context = itemView.context
-            val selected = item.selected(prefs).let { if (it == DockBgStyle.SQUARE) DockBgStyle.RECTANGLE else it }
-            val dockSurface = com.supernova.launcher.ui.theme.Styles.resolve(context, prefs)
-                .of(com.supernova.launcher.ui.theme.SurfaceId.DOCK).surface
-            tiles.values.forEach { tile ->
-                tile.preview.bind(dockSurface, prefs.dockBgRadius)
-                val labelRes = when (tile.style) {
+            val styles = listOf(
+                DockBgStyle.BODY, DockBgStyle.GLASS, DockBgStyle.RECTANGLE,
+                DockBgStyle.ROUNDED, DockBgStyle.CARD
+            )
+            val selected = item.selected(prefs).let {
+                if (it == DockBgStyle.SQUARE) DockBgStyle.RECTANGLE else it
+            }
+            val labels = styles.map { style ->
+                context.getString(when (style) {
                     DockBgStyle.BODY -> com.supernova.launcher.R.string.dock_bg_body
                     DockBgStyle.GLASS -> com.supernova.launcher.R.string.dock_bg_glass
-                    DockBgStyle.NONE -> com.supernova.launcher.R.string.dock_bg_none
-                    DockBgStyle.RECTANGLE, DockBgStyle.SQUARE -> com.supernova.launcher.R.string.dock_bg_rectangle
+                    DockBgStyle.RECTANGLE -> com.supernova.launcher.R.string.dock_bg_rectangle
                     DockBgStyle.ROUNDED -> com.supernova.launcher.R.string.dock_bg_rounded
                     DockBgStyle.CARD -> com.supernova.launcher.R.string.dock_bg_card
-                }
-                val label = context.getString(labelRes)
-                tile.label.text = label
-                val active = tile.style == selected
-                tile.root.background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.TRANSPARENT)
-                    cornerRadius = dp(10).toFloat()
-                    setStroke(dp(if (active) 2 else 1), if (active) {
-                        context.getColor(com.supernova.launcher.R.color.settingsOk)
-                    } else {
-                        0x33808080
-                    })
-                }
-                tile.root.isSelected = active
-                tile.root.contentDescription = label
-                tile.root.setOnClickListener { item.set(tile.style) }
+                    else -> com.supernova.launcher.R.string.dock_bg_body
+                })
+            }
+            val selectedIndex = styles.indexOf(selected).coerceAtLeast(0)
+            value.text = labels[selectedIndex]
+            itemView.setOnClickListener { anchor ->
+                val popup = com.supernova.launcher.ui.theme.Styles.resolve(context, prefs)
+                    .of(com.supernova.launcher.ui.theme.SurfaceId.POPUP)
+                com.supernova.launcher.ui.ChoiceMenu.show(
+                    anchor = anchor,
+                    touchX = anchor.width.toFloat(),
+                    surface = popup,
+                    labels = labels,
+                    selected = selectedIndex,
+                    animate = com.supernova.launcher.ui.Animations.enabled(prefs),
+                    alignToAnchorEnd = true
+                ) { index -> styles.getOrNull(index)?.let(item.set) }
             }
         }
 
