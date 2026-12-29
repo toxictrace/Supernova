@@ -627,7 +627,7 @@ class SettingsActivity : AppCompatActivity() {
         adapter.onRowTapped = { menuAnchor = it }
         adapter.onShowRow = ::showRow
 
-        val actions = SettingsCatalogue.Actions(
+        settingsActions = SettingsCatalogue.Actions(
             pickColor = { title, current, default, onPick ->
                 val prefs = viewModel.state.value.prefs
                 val palette = com.supernova.launcher.ui.theme.PaletteFactory.resolve(
@@ -771,8 +771,8 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
         )
-        sections = SettingsCatalogue.sections(context = this, viewModel = viewModel, actions = actions)
-        styleSection = SettingsCatalogue.styleSection(context = this, viewModel = viewModel, actions = actions)
+        sections = SettingsCatalogue.sections(context = this, viewModel = viewModel, actions = settingsActions)
+        styleSection = SettingsCatalogue.styleSection(context = this, viewModel = viewModel, actions = settingsActions)
         renderedFeedCards = viewModel.state.value.model.feedCards
         // A recreate (a theme or accent change) stays on the same page. The
         // tab bar restores its own selection, and the list has to agree.
@@ -873,7 +873,7 @@ class SettingsActivity : AppCompatActivity() {
                         renderedFeedCards = state.model.feedCards
                         val shownTitle = currentSection?.title
                         sections = SettingsCatalogue.sections(
-                            context = this@SettingsActivity, viewModel = viewModel, actions = actions
+                            context = this@SettingsActivity, viewModel = viewModel, actions = settingsActions
                         )
                         if (shownTitle != null) {
                             currentSection = sections.firstOrNull { it.title == shownTitle }
@@ -944,7 +944,7 @@ class SettingsActivity : AppCompatActivity() {
         // Package availability and labels can change while Settings is backgrounded.
         val shownTitle = currentSection?.title
         sections = SettingsCatalogue.sections(
-            context = this, viewModel = viewModel, actions = actions
+            context = this, viewModel = viewModel, actions = settingsActions
         )
         if (shownTitle != null) {
             currentSection = sections.firstOrNull { it.title == shownTitle }
