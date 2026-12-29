@@ -781,7 +781,7 @@ class LauncherActivity :
                     start()
                 }
             }
-        }
+        )
         binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
                 googleDiscover.onAttachedToWindow()
