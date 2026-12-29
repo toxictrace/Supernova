@@ -356,6 +356,9 @@ object SettingsCatalogue {
     ): List<SettingsSection> {
         val rows = Rows(context, viewModel, actions)
         val motionRows = MotionChoiceSheet.Rows(context, viewModel, actions.pickChoice)
+        val companionInstalled = runCatching {
+            context.packageManager.getPackageInfo("com.supernova.googlecompanion", 0)
+        }.isSuccess
         // The drawer field's Top/Bottom/None, on its own page and on the
         // App drawer page.
         val drawerBarLabel = { placement: DrawerBarPlacement ->
@@ -1403,8 +1406,15 @@ object SettingsCatalogue {
                 add(
                     rows.choiceText(
                         R.string.google_discover_mode,
-                        listOf("COMPANION", "ULTIMATE"),
-                        current = { it.googleDiscoverMode },
+                        buildList {
+                            if (companionInstalled) add("COMPANION")
+                            add("ULTIMATE")
+                        },
+                        current = {
+                            it.googleDiscoverMode.takeIf { mode ->
+                                companionInstalled || mode != "COMPANION"
+                            } ?: "ULTIMATE"
+                        },
                         label = { mode ->
                             context.getString(
                                 if (mode == "ULTIMATE") R.string.google_discover_mode_ultimate
@@ -1435,7 +1445,7 @@ object SettingsCatalogue {
                                 }
                                 .distinct()
                                 .forEach { add(it) }
-                        },
+                        }.distinct(),
                         current = { it.googleDiscoverProvider },
                         label = { packageName ->
                             if (packageName == "com.google.android.googlequicksearchbox") {
