@@ -443,7 +443,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             signaturePrefsLandscape = landscape
             signaturePrefsKey =
                 "${prefs.gridRows}x${prefs.gridCols}|${prefs.iconScale}|" +
-                    "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
+                    "${prefs.showLabels},${prefs.desktopLabelGap}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
                     "${prefs.widgetPadding},${prefs.widgetCornerRadius}|" +
                     "${prefs.labelSize},${prefs.desktopLabelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
                     "${prefs.iconSwipeIndicator}|$landscape|" +

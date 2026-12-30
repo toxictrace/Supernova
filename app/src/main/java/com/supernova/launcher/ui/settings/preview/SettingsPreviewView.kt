@@ -271,11 +271,28 @@ class SettingsPreviewView @JvmOverloads constructor(
         // inset from the screen's edges), hold the icons too, or neighbours
         // touch.
         val slot = (strip - 2 * inset).takeIf { it > 0 }?.let { cellSize(it, homeColumns(prefs)) } ?: cell.first
-        val line = labelViews.firstOrNull()?.takeIf { prefs.showLabels }?.lineHeight ?: 0
+        val gap = if (prefs.showLabels) dp(prefs.desktopLabelGap) else 0
+        labelViews.forEach { label ->
+            (label.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                if (lp.topMargin != gap) {
+                    lp.topMargin = gap
+                    label.layoutParams = lp
+                }
+            }
+        }
+        val line = (labelViews.firstOrNull()?.takeIf { prefs.showLabels }?.lineHeight ?: 0) + gap
         val fit = IconFitRoom.desktopFitScale(
             minOf(cell.first, slot), cell.second, box, dp(HOME_ITEM_PADDING_DP), line
         )
         sizeIcons(prefs.iconScale * fit)
+        if (fit != 1f) {
+            labelViews.forEach { label ->
+                (label.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.topMargin = (gap * fit).toInt()
+                    label.layoutParams = lp
+                }
+            }
+        }
         if (fit >= 1f) return
         for (label in labelViews) {
             label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, label.textSize * fit)
@@ -738,6 +755,12 @@ class SettingsPreviewView @JvmOverloads constructor(
         val row = newRow()
         homeSampleApps(viewModel, homeColumns(prefs)).forEach { (app, icon) ->
             val column = iconColumn(icon, app.label, labelLines = 2)
+            labelViews.lastOrNull()?.let { label ->
+                (label.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.topMargin = if (prefs.showLabels) dp(prefs.desktopLabelGap) else 0
+                    label.layoutParams = lp
+                }
+            }
             val pad = dp(HOME_ITEM_PADDING_DP)
             column.setPadding(pad, pad, pad, pad)
             // An icon's shadow falls outside its box (fitHomeIcons keeps

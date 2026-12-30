@@ -2630,7 +2630,7 @@ class LauncherActivity :
                 LabelStyler.apply(
                     probe, prefs, onWallpaper = true, context = com.supernova.launcher.ui.LabelContext.DESKTOP
                 )
-                probe.lineHeight
+                probe.lineHeight + dp(prefs.desktopLabelGap)
             } else {
                 0
             }
@@ -5317,6 +5317,9 @@ class LauncherActivity :
             else com.supernova.launcher.ui.LabelContext.DESKTOP
         )
         iconBinding.label.visibility = if (labelVisible) View.VISIBLE else View.GONE
+        iconBinding.label.updateLayoutParams<android.widget.LinearLayout.LayoutParams> {
+            topMargin = if (inDock) 0 else dp(prefs.desktopLabelGap)
+        }
         if (!inDock) iconBinding.root.setTag(R.id.tag_icon_fit, desktopIconFit(iconBinding, prefs))
         // Announce what the icon actually is; the label may be hidden.
         iconBinding.root.contentDescription = when (item.itemType) {
@@ -5371,11 +5374,15 @@ class LauncherActivity :
         val textPx = iconBinding.label.textSize
         val lines = iconBinding.label.maxLines
         val pad = iconBinding.root.paddingTop
+        val gap = dp(prefs.desktopLabelGap)
         val need = desktopIconNeedPx(prefs)
         return WorkspaceCanvas.IconFit(need.width, need.height, desktopIconBoxPx(prefs), pad) { scale, size ->
             iconBinding.icon.updateLayoutParams { width = size; height = size }
             iconBinding.label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx * scale)
             iconBinding.label.maxLines = if (scale < 1f) 1 else lines
+            iconBinding.label.updateLayoutParams<android.widget.LinearLayout.LayoutParams> {
+                topMargin = (gap * scale).roundToInt()
+            }
             val padding = (pad * scale).roundToInt()
             iconBinding.root.setPadding(padding, padding, padding, padding)
         }

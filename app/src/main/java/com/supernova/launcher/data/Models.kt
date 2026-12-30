@@ -173,6 +173,7 @@ data class LauncherPrefs(
     val gridCols: Int = 5,
     val dockCount: Int = 5,
     val iconScale: Float = 1f,
+    val desktopLabelGap: Int = 0,
     val showLabels: Boolean = true,
     val wallpaperScroll: Boolean = true,
     // WallpaperScrollMode name adding REVERSE; "" derives from the legacy

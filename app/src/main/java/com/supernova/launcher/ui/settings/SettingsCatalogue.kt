@@ -420,6 +420,14 @@ object SettingsCatalogue {
                     preview = { p, v -> p.copy(iconScale = v / 100f) },
                     note = { fitHint.desktop(it) }
                 ),
+                SettingItem.Slider(
+                    R.string.desktop_label_gap,
+                    min = 0, max = 16,
+                    get = { it.desktopLabelGap },
+                    set = { viewModel.set(Pref.desktopLabelGap, it) },
+                    display = { context.getString(R.string.padding_dp_value, it) },
+                    preview = { p, v -> p.copy(desktopLabelGap = v) }
+                ),
                 SettingItem.LabelGroup(
                     R.string.label_group,
                     shown = { it.showLabels },
