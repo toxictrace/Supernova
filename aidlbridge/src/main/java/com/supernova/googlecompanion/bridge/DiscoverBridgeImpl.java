@@ -103,8 +103,12 @@ final class DiscoverBridgeImpl extends IDiscoverBridge.Stub {
         public void onServiceDisconnected(ComponentName name) {
             if (!connected) return;
             connected = false;
+            Log.w(TAG, "Google App overlay disconnected; releasing stale binding");
             notifyDisconnected(callback, name);
-            // Android retains this binding and reconnects when the service returns.
+            // Explicitly release the stale binding before retrying. Android's
+            // automatic reconnect alone can leave this bridge waiting forever.
+            releaseBinding();
+            scheduleReconnect();
         }
 
         @Override
@@ -125,11 +129,9 @@ final class DiscoverBridgeImpl extends IDiscoverBridge.Stub {
         }
 
         private void scheduleReconnect() {
-            if (reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
-                Log.w(TAG, "Google overlay reconnect limit reached");
-                return;
-            }
-            reconnectAttempt++;
+            // Keep retrying while this launcher binding exists. A fixed attempt
+            // limit leaves Discover permanently disconnected after transient failures.
+            reconnectAttempt = Math.min(reconnectAttempt + 1, MAX_RECONNECT_ATTEMPTS);
             long delay = Math.min(1_000L << (reconnectAttempt - 1), MAX_RECONNECT_DELAY_MS);
             handler.removeCallbacks(reconnect);
             Log.w(TAG, "Retrying Google overlay binding in " + delay + "ms");

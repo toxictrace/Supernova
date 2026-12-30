@@ -57,6 +57,15 @@ class GoogleDiscoverController(
     private var apiVersion = 1
     private val reconnectHandler = Handler(Looper.getMainLooper())
     private var reconnectAttempt = 0
+    private val bridgeResponseTimeout = Runnable {
+        if (enabled && started && !destroyed && bridgeBound && overlay == null) {
+            Log.w(TAG, "Google overlay response timed out; restarting companion binding")
+            bindingFailed(
+                "Google overlay response timed out",
+                ComponentName(BRIDGE_PACKAGE, "DiscoverBridgeService")
+            )
+        }
+    }
     private val reconnectRunnable = Runnable {
         if (enabled && started && !destroyed && !directBound && !bridgeBound) {
             Log.i(TAG, "Retrying Discover bridge connection")
@@ -130,6 +139,7 @@ class GoogleDiscoverController(
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             activity.runOnUiThread {
                 if (destroyed || !enabled) return@runOnUiThread
+                reconnectHandler.removeCallbacks(bridgeResponseTimeout)
                 overlay = ILauncherOverlay.Stub.asInterface(service)
                 windowAttached = false
                 attachWindow()
@@ -146,6 +156,8 @@ class GoogleDiscoverController(
                 overlay = null
                 windowAttached = false
                 Log.w(TAG, "Google overlay disconnected through bridge")
+                reconnectHandler.removeCallbacks(bridgeResponseTimeout)
+                reconnectHandler.postDelayed(bridgeResponseTimeout, BRIDGE_RESPONSE_TIMEOUT_MS)
             }
         }
     }
@@ -161,6 +173,8 @@ class GoogleDiscoverController(
                         bridgeCallback,
                         Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT
                     )
+                    reconnectHandler.removeCallbacks(bridgeResponseTimeout)
+                    reconnectHandler.postDelayed(bridgeResponseTimeout, BRIDGE_RESPONSE_TIMEOUT_MS)
                     Log.i(TAG, "Connected to Discover bridge service")
                 } catch (error: RemoteException) {
                     Log.w(TAG, "Unable to request Google overlay through bridge", error)
@@ -177,8 +191,9 @@ class GoogleDiscoverController(
                 bridge = null
                 overlay = null
                 windowAttached = false
-                // Android retains this binding and reconnects when the service returns.
-                Log.w(TAG, "Discover bridge service disconnected; awaiting system reconnection")
+                Log.w(TAG, "Discover bridge process disconnected; restarting binding")
+                releaseBridgeConnection()
+                scheduleReconnect("bridge process disconnected")
             }
         }
 
@@ -613,6 +628,7 @@ class GoogleDiscoverController(
 
     private fun disconnect() {
         reconnectHandler.removeCallbacks(reconnectRunnable)
+        reconnectHandler.removeCallbacks(bridgeResponseTimeout)
         Log.i(TAG, "Reset progress: disconnect")
         if (fallbackSwipe) finishFallbackSwipe(false)
         finishScroll()
@@ -620,9 +636,14 @@ class GoogleDiscoverController(
         setDiscoverVisible(false, "controller disconnected")
         detachWindow()
         releaseDirectConnection()
+        releaseBridgeConnection()
+    }
+
+    private fun releaseBridgeConnection() {
+        reconnectHandler.removeCallbacks(bridgeResponseTimeout)
         if (bridgeBound) {
             runCatching { activity.unbindService(connection) }
-                .onFailure { Log.w(TAG, "Unable to unbind Discover bridge service", it) }
+                .onFailure { Log.w(TAG, "Unable to unbind Discover bridge", it) }
         }
         bridgeBound = false
         bridge = null
@@ -631,15 +652,8 @@ class GoogleDiscoverController(
     }
 
     private fun bindingFailed(reason: String, name: ComponentName) {
-        Log.w(TAG, "Discover bridge binding failed: $reason; component=${name.flattenToShortString()}")
-        if (bridgeBound) {
-            runCatching { activity.unbindService(connection) }
-                .onFailure { Log.w(TAG, "Unable to unbind failed Discover bridge", it) }
-        }
-        bridgeBound = false
-        bridge = null
-        overlay = null
-        windowAttached = false
+        Log.w(TAG, "Discover bridge binding failed: " + reason + "; component=" + name.flattenToShortString())
+        releaseBridgeConnection()
         scheduleReconnect(reason)
     }
 
@@ -662,5 +676,6 @@ class GoogleDiscoverController(
         const val MIN_OPEN_PROGRESS = 0.25f
         const val MAX_RECONNECT_ATTEMPTS = 6
         const val MAX_RECONNECT_DELAY_MS = 30_000L
+        const val BRIDGE_RESPONSE_TIMEOUT_MS = 40_000L
     }
 }
