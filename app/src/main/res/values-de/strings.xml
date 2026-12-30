@@ -271,6 +271,7 @@
     <string name="label_size">Größe der Beschriftung</string>
     <string name="label_size_value">%1$d sp</string>
     <string name="label_color">Farbe der Beschriftung</string>
+    <string name="desktop_label_gap">Abstand zwischen Symbol und Beschriftung</string>
     <string name="label_shadow">Schatten der Beschriftung</string>
     <string name="icon_shadow">Icon-Schatten</string>
     <string name="icon_glass">Glashintergrund</string>
