@@ -3,6 +3,7 @@ package com.supernova.googlecompanion.bridge;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Binder;
@@ -91,8 +92,19 @@ final class DiscoverBridgeImpl extends IDiscoverBridge.Stub {
             reconnectAttempt = 0;
             handler.removeCallbacks(reconnect);
             Log.i(TAG, "Connected to Google overlay: " + name.flattenToShortString());
+            int apiVersion = 1;
             try {
-                callback.onServiceConnected(name, new BinderTransactionProxy(service));
+                android.content.pm.ResolveInfo resolved =
+                        context.getPackageManager().resolveService(googleIntent, PackageManager.GET_META_DATA);
+                if (resolved != null && resolved.serviceInfo != null && resolved.serviceInfo.metaData != null) {
+                    apiVersion = resolved.serviceInfo.metaData.getInt("service.api.version", 1);
+                }
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Unable to read Google overlay API version; using legacy API", error);
+            }
+            Log.i(TAG, "Google overlay API version=" + apiVersion);
+            try {
+                callback.onServiceConnected(name, new BinderTransactionProxy(service), apiVersion);
             } catch (RemoteException error) {
                 Log.w(TAG, "Unable to deliver Google overlay Binder", error);
                 release();
