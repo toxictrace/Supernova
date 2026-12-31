@@ -136,15 +136,16 @@ class GoogleDiscoverController(
     }
 
     private val bridgeCallback = object : IDiscoverBridgeCallback.Stub() {
-        override fun onServiceConnected(name: ComponentName, service: IBinder) {
+        override fun onServiceConnected(name: ComponentName, service: IBinder, version: Int) {
             activity.runOnUiThread {
                 if (destroyed || !enabled) return@runOnUiThread
                 reconnectHandler.removeCallbacks(bridgeResponseTimeout)
+                apiVersion = version
+                Log.i(TAG, "Bridge delivered Google overlay Binder: apiVersion=$apiVersion")
                 overlay = ILauncherOverlay.Stub.asInterface(service)
                 windowAttached = false
                 attachWindow()
                 updateActivityState()
-                Log.i(TAG, "Bridge delivered Google overlay Binder")
             }
         }
 
