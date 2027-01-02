@@ -11,3 +11,6 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.supernova.launcher.**$$serializer { *; }
+
+# Blood exports are resolved by their stable JNI symbol names.
+-keep class com.supernova.launcher.gesture.BloodSwipeClassifier { *; }
