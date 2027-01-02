@@ -58,8 +58,8 @@ android {
             // This experimental fork installs beside upstream Supernova.
             applicationIdSuffix = ".blood"
             buildConfigField("boolean", "PERFORMANCE_DIAGNOSTICS", "false")
-            // CI has no private release keystore. Use the cached CI debug
-            // certificate to sign this optimized release build for testing.
+            // CI restores the repository release keystore from GitHub Secrets.
+            // Local builds without keystore.properties fall back to the debug key.
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true

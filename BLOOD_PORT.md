@@ -53,8 +53,10 @@ Before selecting the final host architecture, build a minimal Android proof of c
 - [x] Add an arm64-v8a JNI adapter and Gradle native-library build task; retain Kotlin as a test/device fallback.
 - [x] Add an isolated GitHub Actions workflow for the experimental branch.
 - [x] Verify Blood checks/tests and produce the first debug APK in GitHub Actions; user confirmed it installs and launches.
-- [ ] Produce the release APK with the Blood application ID and version label.
+- [x] Produce release APKs with isolated Blood application IDs and version labels.
+- [x] Restore the repository release keystore in CI, verify both APK signatures, and publish build artifacts.
 - [ ] Run JNI behavior and launcher gesture regression tests on a device.
+- [ ] Compare the Blood launcher certificate fingerprint with the installed original launcher before testing any in-place update.
 
 This document records the migration strategy; it does not claim that the application has already been ported or that an Android APK has been built.
 
@@ -74,7 +76,7 @@ The standard and expanded desktop/drawer grid caps are now implemented in Blood 
 
 ## Release identity
 
-The experimental launcher release uses application ID `com.supernova.launcher.blood` and version name `0.3.2-blood` (version code 33). The workflow builds optimized release variants, not debug variants. In CI, the release APK is signed with a cached CI debug certificate because no private release keystore is configured; this is suitable for iterative testing, not public distribution. The same cached certificate is reused by subsequent workflow runs to allow updates.
+The experimental launcher release uses application ID `com.supernova.launcher.blood` and version name `0.3.2-blood` (version code 33). The workflow builds optimized release variants, not debug variants. The GitHub Actions workflow restores the repository release keystore from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` secrets, then verifies both release APK signatures. A local build without `local/keystore.properties` falls back to the local debug key and will not have the repository release certificate. The launcher and Companion use separate Blood application IDs so they can be installed beside their non-Blood counterparts.
 
 
 ## Iteration 3 — dock spread geometry
@@ -90,3 +92,8 @@ The normalized centre calculation used to position workspace items within their 
 ## Iteration 5 — folder drag edge scrolling
 
 The per-frame edge-band scroll amount and horizontal page-edge side decision used during folder drag are now implemented in Blood and exposed through a narrow JNI adapter. Kotlin retains the original calculation as a fallback; RecyclerView scrolling, gesture timing and page transitions remain Android/Kotlin responsibilities. Blood tests cover the neutral zone, both edge bands, saturation beyond the edge, degenerate bands and edge-side selection.
+
+
+## Iteration 6 — folder drag target selection
+
+The candidate-selection comparison for folder drag targeting is now implemented in Blood. Kotlin still collects visible RecyclerView slots, determines each row's maximum bottom edge, filters to the current page, and traverses the candidates; Blood compares row distance first, tile horizontal distance second, and adapter position as the final tie-breaker. This preserves the existing layout-aware behavior while moving the actual candidate decision across the JNI boundary. Kotlin retains the original comparison as a fallback. Blood tests cover all three ordering levels and a losing candidate.

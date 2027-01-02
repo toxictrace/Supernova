@@ -29,13 +29,30 @@ internal object FolderReorderMath {
         val shown = slots.filter { (it.left + it.right) / 2f in 0f..<width }.ifEmpty { slots }
         if (shown.isEmpty()) return -1
         val bands = shown.groupBy { it.top }.mapValues { (_, row) -> row.maxOf { it.bottom } }
-        return shown.minWith(
-            compareBy<Slot>(
-                { gap(y, it.top, bands.getValue(it.top)) },
-                { gap(x, it.left, it.right) },
-                { it.position }
-            )
-        ).position
+        val first = shown.first()
+        var best = first
+        var bestVerticalGap = gap(y, first.top, bands.getValue(first.top))
+        var bestHorizontalGap = gap(x, first.left, first.right)
+        for (candidate in shown.drop(1)) {
+            val rowBottom = bands.getValue(candidate.top)
+            val verticalGap = gap(y, candidate.top, rowBottom)
+            val horizontalGap = gap(x, candidate.left, candidate.right)
+            val better = BloodFolderReorderMath.candidateIsBetter(
+                x, y, candidate.left, candidate.top, candidate.right, rowBottom, candidate.position,
+                bestVerticalGap, bestHorizontalGap, best.position
+            ) {
+                compareValues(verticalGap, bestVerticalGap) < 0 ||
+                    (verticalGap == bestVerticalGap &&
+                        (compareValues(horizontalGap, bestHorizontalGap) < 0 ||
+                            (horizontalGap == bestHorizontalGap && candidate.position < best.position)))
+            }
+            if (better) {
+                best = candidate
+                bestVerticalGap = verticalGap
+                bestHorizontalGap = horizontalGap
+            }
+        }
+        return best.position
     }
 
     // How far v lies outside [start, end); 0 inside.

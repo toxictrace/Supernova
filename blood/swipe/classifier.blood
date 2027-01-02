@@ -142,6 +142,55 @@ test "dock spread ideal positions preserve one, two and many item layouts" {
 }
 
 
+
+fn gap(v: f32, start: f32, end: f32) -> f32 {
+    if v < start { return start - v }
+    if v >= end { return v - end }
+    0.0
+}
+
+// Compare one visible folder tile with the current best candidate. The host
+// supplies the tallest bottom edge for this tile's row, preserving row-first
+// targeting while keeping list/view traversal in Kotlin.
+@export("Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeCandidateIsBetter")
+pub fn native_candidate_is_better(
+    _env: u64,
+    _receiver: u64,
+    x: f32,
+    y: f32,
+    left: f32,
+    top: f32,
+    right: f32,
+    row_bottom: f32,
+    position: i32,
+    best_vertical_gap: f32,
+    best_horizontal_gap: f32,
+    best_position: i32,
+) -> i32 {
+    let vertical_gap = gap(y, top, row_bottom)
+    if vertical_gap < best_vertical_gap { return 1 }
+    if vertical_gap > best_vertical_gap { return 0 }
+
+    let horizontal_gap = gap(x, left, right)
+    if horizontal_gap < best_horizontal_gap { return 1 }
+    if horizontal_gap > best_horizontal_gap { return 0 }
+
+    if position < best_position { return 1 }
+    0
+}
+
+test "folder target candidate compares row distance before tile distance" {
+    // A candidate in the same row wins even when its horizontal gap is larger.
+    assert native_candidate_is_better(0, 0, 0.0, 0.0, 20.0, 0.0, 30.0, 10.0, 4, 1.0, 0.0, 2) == 1
+    // With equal row distance, the smaller horizontal gap wins.
+    assert native_candidate_is_better(0, 0, 0.0, 0.0, 0.0, 0.0, 10.0, 10.0, 4, 0.0, 5.0, 2) == 1
+    // With equal distances, the lower adapter position wins.
+    assert native_candidate_is_better(0, 0, 0.0, 0.0, 0.0, 0.0, 10.0, 10.0, 1, 0.0, 0.0, 2) == 1
+    assert native_candidate_is_better(0, 0, 0.0, 0.0, 0.0, 0.0, 10.0, 10.0, 3, 0.0, 0.0, 2) == 0
+    // A candidate farther from the target row cannot win on horizontal distance.
+    assert native_candidate_is_better(0, 0, 0.0, 0.0, 0.0, 20.0, 10.0, 30.0, 1, 0.0, 0.0, 2) == 0
+}
+
 // Folder drag edge scrolling: keep the per-frame scroll amount and page-edge
 // decision in Blood. The Android host still owns RecyclerView scrolling.
 fn edge_scroll_step(pos: f32, start: f32, end: f32, band: f32, max_step: f32) -> f32 {
