@@ -161,7 +161,7 @@ val buildBloodSwipe by tasks.registering(Exec::class) {
 }
 
 android.sourceSets.getByName("main").jniLibs.srcDir(
-    layout.buildDirectory.dir("generated/blood/jniLibs")
+    bloodSwipeLibrary.get().asFile.parentFile.parentFile
 )
 
 tasks.named("preBuild").configure {
