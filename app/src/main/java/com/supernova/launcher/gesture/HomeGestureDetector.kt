@@ -287,7 +287,7 @@ class HomeGestureDetector(
         // to DOUBLE_TAP / DOUBLE_TAP_SWIPE_*, which fire from the tap detector.
         if (doubleTapActive) return
         val dx = event.x - swipeDownX
-        val gesture = HomeSwipeClassifier.classify(
+        val gesture = BloodSwipeClassifier.classify(
             dx = dx,
             dy = event.y - swipeDownY,
             minDistance = minSwipeDistance.toFloat(),
@@ -305,7 +305,7 @@ class HomeGestureDetector(
     // The pager scrolled under this finger and had a page to move to: the
     // lift is a page swipe, not a swipe up or down as well (#82).
     private fun pageOwnsLift(dx: Float): Boolean =
-        pageTookSwipe() && HomeSwipeClassifier.pageOwnsSwipe(dx, canScroll)
+        pageTookSwipe() && BloodSwipeClassifier.pageOwnsSwipe(dx, canScroll)
 
     private fun midpointY(event: MotionEvent): Float =
         (event.getY(0) + event.getY(1)) / 2f
