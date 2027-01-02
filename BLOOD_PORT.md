@@ -48,8 +48,20 @@ Before selecting the final host architecture, build a minimal Android proof of c
 - [x] Create isolated branch from the requested source branch.
 - [x] Inspect Gradle modules and Android integration surface.
 - [x] Confirm the upstream Blood project has an Android UI host/embedding path.
-- [ ] Pin and verify a Blood toolchain release.
-- [ ] Build the minimal Android native-library proof of concept.
-- [ ] Begin the first Kotlin-to-Blood subsystem port.
+- [x] Pin the first Blood toolchain to v0.0.30.
+- [x] Port the pure home-swipe classifier to Blood with parity tests.
+- [x] Add an arm64-v8a JNI adapter and Gradle native-library build task; retain Kotlin as a test/device fallback.
+- [x] Add an isolated GitHub Actions workflow for the experimental branch.
+- [ ] Verify Blood checks/tests and produce the first APK in GitHub Actions.
+- [ ] Run JNI behavior and launcher gesture regression tests on a device.
 
 This document records the migration strategy; it does not claim that the application has already been ported or that an Android APK has been built.
+
+
+## Iteration 1 — home swipe classifier
+
+The first migrated subsystem is the pure home-swipe classifier. The Blood implementation preserves the Kotlin decision rules (vertical priority, distance threshold, directional bias, pager edge ownership) and exposes a small JNI ABI. The existing Kotlin classifier remains intact as the reference and fallback when the native library is unavailable.
+
+The launcher Gradle build now compiles the Blood package for `android-arm64` and packages `libblood_swipe.so` into the APK. R8 is instructed to keep the JNI adapter class and method names. The experimental CI workflow checks/tests the Blood package, then builds the launcher and Companion debug APKs.
+
+This iteration is not considered complete until CI has passed and the resulting APK artifact is available. Device-level gesture verification is still required.
