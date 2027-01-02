@@ -139,6 +139,36 @@ androidComponents {
     }
 }
 
+
+val bloodSwipePackage = rootProject.file("blood/swipe")
+val bloodSwipeLibrary = layout.buildDirectory.file(
+    "generated/blood/jniLibs/arm64-v8a/libblood_swipe.so"
+)
+
+val buildBloodSwipe by tasks.registering(Exec::class) {
+    inputs.files(fileTree(bloodSwipePackage) { include("**/*.blood") })
+    outputs.file(bloodSwipeLibrary)
+    workingDir(bloodSwipePackage)
+    doFirst {
+        bloodSwipeLibrary.get().asFile.parentFile.mkdirs()
+    }
+    commandLine(
+        "blood", "build",
+        "--target", "android-arm64",
+        "--emit", "cdylib",
+        "-o", bloodSwipeLibrary.get().asFile.absolutePath
+    )
+}
+
+android.sourceSets.getByName("main").jniLibs.srcDir(
+    layout.buildDirectory.dir("generated/blood/jniLibs")
+)
+
+tasks.named("preBuild").configure {
+    dependsOn(buildBloodSwipe)
+}
+
+
 detekt {
     // Static analysis alongside lint: the default rule set, with everything it
     // found on 2026-09-24 parked in the baseline so only new findings fail.
