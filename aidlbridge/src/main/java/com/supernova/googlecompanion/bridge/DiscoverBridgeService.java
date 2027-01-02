@@ -13,7 +13,7 @@ import java.util.Map;
 /** Exported AIDL endpoint used only by the Supernova launcher package. */
 public final class DiscoverBridgeService extends Service {
     private static final String TAG = "SupernovaDiscoverBridge";
-    private static final String LAUNCHER_PACKAGE = "com.supernova.launcher";
+    private static final String LAUNCHER_PACKAGE = "com.supernova.launcher.blood";
     private final Map<Intent.FilterComparison, DiscoverBridgeImpl> bridges = new HashMap<>();
 
     @Override
