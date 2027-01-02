@@ -15,6 +15,16 @@ Package {
             "Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeCandidateIsBetter",
             "Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeEdgeScrollStep",
             "Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeEdgeSide",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeSectionTarget",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeThumbOffset",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotTarget",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeNextDotStop",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotSpanLeft",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotSpanRight",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotFit",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotAt",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeWrapped",
+            "Java_com_supernova_launcher_ui_BloodNavigationMath_nativeLineLeft",
         ]
     }
 }

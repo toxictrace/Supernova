@@ -48,7 +48,9 @@ internal object FastScrollMath {
         val index = along.toInt().coerceAtMost(count - 1)
         val from = if (index == 0) 0 else starts[index].coerceIn(0, scrollable)
         val to = if (index + 1 < count) starts[index + 1].coerceIn(from, scrollable) else scrollable
-        return intArrayOf(index, from + ((along - index).coerceIn(0f, 1f) * (to - from)).roundToInt())
+        return intArrayOf(index, BloodNavigationMath.sectionTarget(along, index, from, to) {
+            from + ((along - index).coerceIn(0f, 1f) * (to - from)).roundToInt()
+        })
     }
 
     // The thumb's top on a track `span` long (its length less the thumb's),
@@ -56,6 +58,8 @@ internal object FastScrollMath {
     // when there is nothing to scroll.
     fun thumbOffset(offset: Int, scrollable: Int, span: Float): Float? {
         if (scrollable <= 0) return null
-        return (offset.toFloat() / scrollable).coerceIn(0f, 1f) * span.coerceAtLeast(0f)
+        return BloodNavigationMath.thumbOffset(offset, scrollable, span) {
+            (offset.toFloat() / scrollable).coerceIn(0f, 1f) * span.coerceAtLeast(0f)
+        }
     }
 }

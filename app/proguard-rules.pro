@@ -17,3 +17,5 @@
 -keep class com.supernova.launcher.data.BloodGridLimits { *; }
 
 -keep class com.supernova.launcher.ui.BloodFolderReorderMath { *; }
+
+-keep class com.supernova.launcher.ui.BloodNavigationMath { *; }

@@ -17,14 +17,16 @@ internal object PageIndicatorMath {
     // between. Wrapping round from the last page it stays on the last until
     // the move is half done, then heads for the first.
     fun dotTarget(scroll: Float, pageCount: Int): Float {
-        val last = (pageCount - 1).toFloat()
-        if (scroll > last) return if (scroll - last > 0.5f) 0f else last
-        val left = floor(scroll)
-        val fraction = scroll - left
-        return when {
-            fraction < SETTLE_ZONE -> left
-            fraction > 1f - SETTLE_ZONE -> left + 1f
-            else -> left + 0.5f
+        return BloodNavigationMath.dotTarget(scroll, pageCount) {
+            val last = (pageCount - 1).toFloat()
+            if (scroll > last) return@dotTarget if (scroll - last > 0.5f) 0f else last
+            val left = floor(scroll)
+            val fraction = scroll - left
+            when {
+                fraction < SETTLE_ZONE -> left
+                fraction > 1f - SETTLE_ZONE -> left + 1f
+                else -> left + 0.5f
+            }
         }
     }
 
@@ -34,11 +36,13 @@ internal object PageIndicatorMath {
     // from within half a page - or from over a page away, the wrap from one
     // end to the other, which would otherwise crawl across every page.
     fun nextDotStop(position: Float, target: Float): Float {
-        val distance = abs(target - position)
-        return when {
-            distance <= 0.5f || distance > 1f -> target
-            target > position -> position + 0.5f
-            else -> position - 0.5f
+        return BloodNavigationMath.nextDotStop(position, target) {
+            val distance = abs(target - position)
+            when {
+                distance <= 0.5f || distance > 1f -> target
+                target > position -> position + 0.5f
+                else -> position - 0.5f
+            }
         }
     }
 
@@ -47,18 +51,20 @@ internal object PageIndicatorMath {
     // its right edge runs on to cover the next dot, over the second its left
     // edge catches up.
     fun dotSpan(position: Float, radius: Float, spacing: Float, out: FloatArray) {
-        val start = floor(position)
-        val delta = position - start
-        var left = start * spacing - radius
-        var right = left + 2f * radius
-        if (delta < 0.5f) {
-            right += delta * spacing * 2f
-        } else {
-            right += spacing
-            left += (delta - 0.5f) * spacing * 2f
+        out[0] = BloodNavigationMath.dotSpanLeft(position, radius, spacing) {
+            val start = floor(position)
+            val delta = position - start
+            var left = start * spacing - radius
+            if (delta >= 0.5f) left += (delta - 0.5f) * spacing * 2f
+            left
         }
-        out[0] = left
-        out[1] = right
+        out[1] = BloodNavigationMath.dotSpanRight(position, radius, spacing) {
+            val start = floor(position)
+            val delta = position - start
+            var right = start * spacing - radius + 2f * radius
+            if (delta < 0.5f) right += delta * spacing * 2f else right += spacing
+            right
+        }
     }
 
     const val CIRCLE_CURRENT_SCALE = 1.5f
@@ -67,8 +73,10 @@ internal object PageIndicatorMath {
     private const val DOT_EDGE_DP = 16f
 
     fun dotFit(pageCount: Int, radius: Float, spacing: Float, room: Float): Float {
-        val natural = (pageCount - 1) * spacing + 2f * radius * CIRCLE_CURRENT_SCALE
-        return if (natural <= room || natural <= 0f) 1f else (room / natural).coerceAtLeast(0f)
+        return BloodNavigationMath.dotFit(pageCount, radius, spacing, room) {
+            val natural = (pageCount - 1) * spacing + 2f * radius * CIRCLE_CURRENT_SCALE
+            if (natural <= room || natural <= 0f) 1f else (room / natural).coerceAtLeast(0f)
+        }
     }
 
     data class DotRow(val radius: Float, val firstX: Float, val spacing: Float)
@@ -83,8 +91,10 @@ internal object PageIndicatorMath {
 
     fun dotAt(along: Float, firstX: Float, spacing: Float, pageCount: Int): Int {
         if (spacing <= 0f) return -1
-        val slot = (along - firstX) / spacing
-        return if (slot < -0.5f || slot >= pageCount - 0.5f) -1 else (slot + 0.5f).toInt().coerceIn(0, pageCount - 1)
+        return BloodNavigationMath.dotAt(along, firstX, spacing, pageCount) {
+            val slot = (along - firstX) / spacing
+            if (slot < -0.5f || slot >= pageCount - 0.5f) -1 else (slot + 0.5f).toInt().coerceIn(0, pageCount - 1)
+        }
     }
 
     // A scroll position as the gliding styles draw it. Once a wrap from the
@@ -92,15 +102,21 @@ internal object PageIndicatorMath {
     // it slides off one end and on at the other rather than running back
     // across the whole row.
     fun wrapped(scroll: Float, pageCount: Int): Float {
-        val last = (pageCount - 1).toFloat()
-        return if (scroll > last + 0.5f) scroll - pageCount else scroll
+        return BloodNavigationMath.wrapped(scroll, pageCount) {
+            val last = (pageCount - 1).toFloat()
+            if (scroll > last + 0.5f) scroll - pageCount else scroll
+        }
     }
 
     // The LINE style's left edge: a 1/pageCount share of the width, gliding
     // from the left end on the first page to the right end on the last.
     fun lineLeft(scroll: Float, pageCount: Int, width: Float): Float {
-        if (pageCount <= 1) return 0f
-        val segment = width / pageCount
-        return wrapped(scroll, pageCount) / (pageCount - 1) * (width - segment)
+        return BloodNavigationMath.lineLeft(scroll, pageCount, width) {
+            if (pageCount <= 1) 0f
+            else {
+                val segment = width / pageCount
+                wrapped(scroll, pageCount) / (pageCount - 1) * (width - segment)
+            }
+        }
     }
 }

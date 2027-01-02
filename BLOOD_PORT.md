@@ -97,3 +97,8 @@ The per-frame edge-band scroll amount and horizontal page-edge side decision use
 ## Iteration 6 — folder drag target selection
 
 The candidate-selection comparison for folder drag targeting is now implemented in Blood. Kotlin still collects visible RecyclerView slots, determines each row's maximum bottom edge, filters to the current page, and traverses the candidates; Blood compares row distance first, tile horizontal distance second, and adapter position as the final tie-breaker. This preserves the existing layout-aware behavior while moving the actual candidate decision across the JNI boundary. Kotlin retains the original comparison as a fallback. Blood tests cover all three ordering levels and a losing candidate.
+
+
+## Iteration 7 — fast-scroll and page-indicator math
+
+Blood now owns the numeric navigation algorithms for the fast-scroll thumb/section interpolation and the page indicator: dot settling targets, half-page animation stops, stretching edges, fit scaling, hit testing, infinite-wrap coordinates, and line-indicator positioning. Kotlin retains the Android-facing orchestration (section collection, view geometry, row construction and drawing) and exact fallback calculations. Blood parity tests cover the migrated numeric paths, including wrap boundaries and empty-scroll handling. This moves two complete mathematical layers rather than isolated helper functions; it does not claim that Android view/rendering code has moved.
