@@ -52,7 +52,8 @@ Before selecting the final host architecture, build a minimal Android proof of c
 - [x] Port the pure home-swipe classifier to Blood with parity tests.
 - [x] Add an arm64-v8a JNI adapter and Gradle native-library build task; retain Kotlin as a test/device fallback.
 - [x] Add an isolated GitHub Actions workflow for the experimental branch.
-- [ ] Verify Blood checks/tests and produce the first APK in GitHub Actions.
+- [x] Verify Blood checks/tests and produce the first debug APK in GitHub Actions; user confirmed it installs and launches.
+- [ ] Produce the release APK with the Blood application ID and version label.
 - [ ] Run JNI behavior and launcher gesture regression tests on a device.
 
 This document records the migration strategy; it does not claim that the application has already been ported or that an Android APK has been built.
@@ -65,3 +66,12 @@ The first migrated subsystem is the pure home-swipe classifier. The Blood implem
 The launcher Gradle build now compiles the Blood package for `android-arm64` and packages `libblood_swipe.so` into the APK. R8 is instructed to keep the JNI adapter class and method names. The experimental CI workflow checks/tests the Blood package, then builds the launcher and Companion debug APKs.
 
 This iteration is not considered complete until CI has passed and the resulting APK artifact is available. Device-level gesture verification is still required.
+
+
+## Iteration 2 — grid limits
+
+The standard and expanded desktop/drawer grid caps are now implemented in Blood and called through a dedicated JNI adapter. Kotlin retains the constants as a fallback when the native library is unavailable. Blood tests cover both standard and expanded limits.
+
+## Release identity
+
+The experimental launcher release uses application ID `com.supernova.launcher.blood` and version name `0.3.2-blood` (version code 33). The workflow builds optimized release variants, not debug variants. In CI, the release APK is signed with a cached CI debug certificate because no private release keystore is configured; this is suitable for iterative testing, not public distribution. The same cached certificate is reused by subsequent workflow runs to allow updates.
