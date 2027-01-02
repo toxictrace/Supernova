@@ -670,7 +670,7 @@ class GoogleDiscoverController(
     private companion object {
         const val TAG = "GoogleDiscover"
         const val GOOGLE_PACKAGE = "com.google.android.googlequicksearchbox"
-        const val BRIDGE_PACKAGE = "com.supernova.googlecompanion"
+        const val BRIDGE_PACKAGE = "com.supernova.googlecompanion.blood"
         const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
         const val CLIENT_OPTIONS = 15
         const val DIRECTION_BIAS = 1.2f
