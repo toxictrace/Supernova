@@ -16,6 +16,7 @@ internal object BloodGridLimits {
     private external fun nativeDesktop(bigGrid: Int): Int
     private external fun nativeDrawerColumns(bigGrid: Int): Int
     private external fun nativeDrawerRows(bigGrid: Int): Int
+    private external fun nativeDockIdealPosition(index: Float, occupiedCount: Float, capacity: Float): Float
 
     fun desktop(bigGrid: Boolean, fallback: Int): Int =
         if (nativeAvailable) nativeDesktop(if (bigGrid) 1 else 0) else fallback
@@ -25,4 +26,8 @@ internal object BloodGridLimits {
 
     fun drawerRows(bigGrid: Boolean, fallback: Int): Int =
         if (nativeAvailable) nativeDrawerRows(if (bigGrid) 1 else 0) else fallback
+
+    fun dockIdealPosition(index: Int, occupiedCount: Int, capacity: Int, fallback: () -> Float): Float =
+        if (nativeAvailable) nativeDockIdealPosition(index.toFloat(), occupiedCount.toFloat(), capacity.toFloat())
+        else fallback()
 }
