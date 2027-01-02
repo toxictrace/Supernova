@@ -63,9 +63,15 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleRelease :aidlbridge:assembleRelease
 
       - name: Name release APKs
+        shell: bash
         run: |
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Supernova-blood.apk
-          cp aidlbridge/build/outputs/apk/release/aidlbridge-release.apk aidlbridge/build/outputs/apk/release/Google-Companion-blood.apk
+          set -euo pipefail
+          app_apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' ! -name 'Supernova-blood.apk' -print -quit)"
+          companion_apk="$(find aidlbridge/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' ! -name 'Google-Companion-blood.apk' -print -quit)"
+          test -n "$app_apk" || { echo "Launcher Release APK not found"; find app/build/outputs/apk -type f; exit 1; }
+          test -n "$companion_apk" || { echo "Companion Release APK not found"; find aidlbridge/build/outputs/apk -type f; exit 1; }
+          cp "$app_apk" app/build/outputs/apk/release/Supernova-blood.apk
+          cp "$companion_apk" aidlbridge/build/outputs/apk/release/Google-Companion-blood.apk
 
       - name: Upload launcher APK
         uses: actions/upload-artifact@v4
