@@ -15,7 +15,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.supernova.googlecompanion"
+        applicationId = "com.supernova.googlecompanion.blood"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
