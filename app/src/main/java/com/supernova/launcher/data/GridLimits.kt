@@ -16,7 +16,7 @@ object GridLimits {
     const val FOLDER_COLUMNS = 6
     const val FOLDER_COLUMNS_BIG = 10
 
-    fun desktop(prefs: LauncherPrefs) = if (prefs.labsBigGrid) DESKTOP_BIG else DESKTOP
-    fun drawerColumns(prefs: LauncherPrefs) = if (prefs.labsBigGrid) DRAWER_COLUMNS_BIG else DRAWER_COLUMNS
-    fun drawerRows(prefs: LauncherPrefs) = if (prefs.labsBigGrid) DRAWER_ROWS_BIG else DRAWER_ROWS
+    fun desktop(prefs: LauncherPrefs) = BloodGridLimits.desktop(prefs.labsBigGrid, if (prefs.labsBigGrid) DESKTOP_BIG else DESKTOP)
+    fun drawerColumns(prefs: LauncherPrefs) = BloodGridLimits.drawerColumns(prefs.labsBigGrid, if (prefs.labsBigGrid) DRAWER_COLUMNS_BIG else DRAWER_COLUMNS)
+    fun drawerRows(prefs: LauncherPrefs) = BloodGridLimits.drawerRows(prefs.labsBigGrid, if (prefs.labsBigGrid) DRAWER_ROWS_BIG else DRAWER_ROWS)
 }
