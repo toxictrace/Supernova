@@ -75,3 +75,8 @@ The standard and expanded desktop/drawer grid caps are now implemented in Blood 
 ## Release identity
 
 The experimental launcher release uses application ID `com.supernova.launcher.blood` and version name `0.3.2-blood` (version code 33). The workflow builds optimized release variants, not debug variants. In CI, the release APK is signed with a cached CI debug certificate because no private release keystore is configured; this is suitable for iterative testing, not public distribution. The same cached certificate is reused by subsequent workflow runs to allow updates.
+
+
+## Iteration 3 — dock spread geometry
+
+The ideal visual position formula used when spreading occupied dock slots is now implemented in Blood and called through the existing JNI adapter. Kotlin continues to own item filtering, stable rank assignment, slot rounding and offset calculation; its original formula remains the fallback when the native library is unavailable. Blood tests cover one, two and three occupied slots, including an even-capacity center.
