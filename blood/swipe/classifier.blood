@@ -99,3 +99,27 @@ test "grid limits preserve standard and expanded launcher caps" {
     assert native_drawer_rows(0) == 12
     assert native_drawer_rows(1) == 20
 }
+
+ 
+// Dock spread: ideal visual slot for one occupied rank. Kotlin retains rank
+// assignment and rounding; Blood owns the spacing formula.
+@export("Java_com_supernova_launcher_data_BloodGridLimits_nativeDockIdealPosition")
+pub fn native_dock_ideal_position(index: f32, occupied_count: f32, capacity: f32) -> f32 {
+    if occupied_count <= 1.0 {
+        return (capacity - 1.0) / 2.0
+    }
+    if occupied_count == 2.0 && capacity >= 4.0 {
+        return 1.0 + index * (capacity - 3.0)
+    }
+    index * (capacity - 1.0) / (occupied_count - 1.0)
+}
+
+test "dock spread ideal positions preserve one, two and many item layouts" {
+    assert native_dock_ideal_position(0.0, 1.0, 7.0) == 3.0
+    assert native_dock_ideal_position(0.0, 1.0, 12.0) == 5.5
+    assert native_dock_ideal_position(0.0, 2.0, 7.0) == 1.0
+    assert native_dock_ideal_position(1.0, 2.0, 7.0) == 5.0
+    assert native_dock_ideal_position(0.0, 3.0, 7.0) == 0.0
+    assert native_dock_ideal_position(1.0, 3.0, 7.0) == 3.0
+    assert native_dock_ideal_position(2.0, 3.0, 7.0) == 6.0
+}
