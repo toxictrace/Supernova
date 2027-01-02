@@ -1,0 +1,71 @@
+namespace blood_swipe
+
+// Return codes: -1 = up, 1 = down, -2 = left, 2 = right, 0 = no swipe.
+
+@export("Java_com_supernova_launcher_gesture_BloodSwipeClassifier_nativeClassify")
+pub fn native_classify(
+    _env: u64,
+    _receiver: u64,
+    dx: f32,
+    dy: f32,
+    min_distance: f32,
+    bias: f32,
+    can_scroll_next: i32,
+    can_scroll_previous: i32,
+) -> i32 {
+    let abs_dx = if dx < 0.0 { -dx } else { dx }
+    let abs_dy = if dy < 0.0 { -dy } else { dy }
+
+    if abs_dy >= min_distance && abs_dy >= abs_dx * bias {
+        if dy < 0.0 { return -1 }
+        return 1
+    }
+
+    if abs_dx >= min_distance && abs_dx > abs_dy * bias {
+        if dx < 0.0 && can_scroll_next == 0 { return -2 }
+        if dx >= 0.0 && can_scroll_previous == 0 { return 2 }
+    }
+
+    0
+}
+
+@export("Java_com_supernova_launcher_gesture_BloodSwipeClassifier_nativePageOwnsSwipe")
+pub fn native_page_owns_swipe(
+    _env: u64,
+    _receiver: u64,
+    dx: f32,
+    can_scroll_next: i32,
+    can_scroll_previous: i32,
+) -> i32 {
+    if dx < 0.0 {
+        return can_scroll_next
+    }
+    can_scroll_previous
+}
+
+test "vertical swipe directions and threshold match the launcher contract" {
+    assert native_classify(0, 0, 0.0, -200.0, 60.0, 1.2, 1, 1) == -1
+    assert native_classify(0, 0, 0.0, 200.0, 60.0, 1.2, 1, 1) == 1
+    assert native_classify(0, 0, 0.0, 59.0, 60.0, 1.2, 1, 1) == 0
+    assert native_classify(0, 0, 0.0, 60.0, 60.0, 1.2, 1, 1) == 1
+}
+
+test "horizontal swipes only fire when the pager is at that edge" {
+    assert native_classify(0, 0, -200.0, 0.0, 60.0, 1.2, 1, 1) == 0
+    assert native_classify(0, 0, -200.0, 0.0, 60.0, 1.2, 0, 1) == -2
+    assert native_classify(0, 0, 200.0, 0.0, 60.0, 1.2, 1, 1) == 0
+    assert native_classify(0, 0, 200.0, 0.0, 60.0, 1.2, 1, 0) == 2
+}
+
+test "diagonal bias and vertical priority match Kotlin behavior" {
+    assert native_classify(0, 0, 100.0, 140.0, 60.0, 1.2, 0, 0) == 1
+    assert native_classify(0, 0, 140.0, 100.0, 60.0, 1.2, 0, 0) == 2
+    assert native_classify(0, 0, 100.0, 100.0, 60.0, 1.2, 0, 0) == 0
+}
+
+test "pager ownership follows the horizontal travel direction" {
+    assert native_page_owns_swipe(0, 0, -1.0, 1, 0) == 1
+    assert native_page_owns_swipe(0, 0, 1.0, 0, 1) == 1
+    assert native_page_owns_swipe(0, 0, -1.0, 0, 1) == 0
+    assert native_page_owns_swipe(0, 0, 1.0, 1, 0) == 0
+}
