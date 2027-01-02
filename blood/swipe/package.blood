@@ -6,6 +6,9 @@ Package {
         symbols: [
             "Java_com_supernova_launcher_gesture_BloodSwipeClassifier_nativeClassify",
             "Java_com_supernova_launcher_gesture_BloodSwipeClassifier_nativePageOwnsSwipe",
+            "Java_com_supernova_launcher_data_BloodGridLimits_nativeDesktop",
+            "Java_com_supernova_launcher_data_BloodGridLimits_nativeDrawerColumns",
+            "Java_com_supernova_launcher_data_BloodGridLimits_nativeDrawerRows",
         ]
     }
 }
