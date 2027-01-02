@@ -1,0 +1,55 @@
+# Blood port — experimental migration
+
+## Source baseline
+
+- Repository: `toxictrace/Supernova`
+- Source branch: `integration/upstream-v0.3.0`
+- Baseline commit: `c2b41c54ad65f00875e3e60347043cba0fa220cd`
+- Experimental branch: `experiment/blood-port`
+
+The source tree contains 748 files: 475 Kotlin files, 4 AIDL files, and 265 Android/resource files (the latter count includes XML and image/font assets). This is a full Android launcher, not a standalone UI demo.
+
+## Goal
+
+Move as much application code as is technically practical to Blood. Keep the existing Kotlin implementation as the behavioral reference until equivalent Blood functionality is implemented and tested. Do not delete or replace working Kotlin code in bulk.
+
+The intended end state is:
+- Blood owns the application/domain logic, state transitions, data transformations, search/ranking, layout and gesture calculations, persistence rules, and as much of the rendered UI as the Android host permits.
+- Android-specific integration remains a deliberately thin host/adapter layer only where Android framework contracts require it (HOME role and activities, package/shortcut/widget APIs, permissions, wallpaper, notifications, accessibility, lifecycle, Binder/AIDL, and platform services).
+- The Google Discover integration and the separate Companion app remain functional throughout the migration.
+
+## Android integration findings
+
+The current Blood repository includes `ui.android`: a native Android surface driver based on `ANativeActivity`, a C23 host, JNI text rendering, and an optional Java `BloodView` embedding path. Its documented Android embedding requires a Java Activity/View host for the embedded-view path. This is useful infrastructure, but it is not a drop-in replacement for Android's launcher APIs or the existing AIDL/Binder contracts.
+
+Before selecting the final host architecture, build a minimal Android proof of concept against the project's actual minSdk (28) and target/compile SDK configuration. Verify native library loading, rendering, input, text/IME, accessibility, activity recreation, process death, and ABI packaging.
+
+## Migration order
+
+1. **Build/toolchain proof:** pin a Blood compiler version; add a reproducible native Android build; prove arm64-v8a packaging and loading from the existing Android app.
+2. **Pure logic:** port isolated Kotlin code with no Android dependencies (geometry, sorting, ranking, reducers, parsers, model transformations). Keep fixtures and compare outputs against Kotlin tests.
+3. **State and data layer:** port domain models and state transitions; define stable serialization and migration compatibility before changing persisted formats. Preserve existing user data and backup compatibility.
+4. **Platform boundary:** define narrow Blood-facing interfaces for PackageManager, intents, shortcuts, widgets, wallpaper, notifications, permissions, accessibility, and Binder. Keep Android glue minimal and explicit.
+5. **Discover/Companion:** port the bridge state machine and recovery logic only after mapping all AIDL transactions, lifecycle assumptions, package visibility, and restart behavior. Preserve the current protocol unless compatibility tests prove a safe change.
+6. **UI and interaction:** port reusable view/layout/gesture logic, then progressively replace screens and custom rendering. Compare behavior on-device at each step.
+7. **Removal of Kotlin:** only remove a Kotlin implementation after its Blood replacement passes unit, instrumentation, upgrade/restore, and on-device regression tests.
+
+## Non-negotiable compatibility requirements
+
+- Do not modify `integration/upstream-v0.3.0` as part of this experiment.
+- Keep the existing package IDs and externally visible Android component names unless a separately tested migration requires otherwise.
+- Preserve launcher role behavior, widgets, shortcuts, app search, icon packs, settings, backups/restores, language selection, permissions, and accessibility.
+- Preserve AIDL transaction order and wire compatibility for the Google Discover bridge and Companion.
+- Do not change signing configuration, release keys, or user-data formats as an incidental part of the port.
+- Every ported subsystem must have tests or a documented device-level verification procedure.
+
+## Status
+
+- [x] Create isolated branch from the requested source branch.
+- [x] Inspect Gradle modules and Android integration surface.
+- [x] Confirm the upstream Blood project has an Android UI host/embedding path.
+- [ ] Pin and verify a Blood toolchain release.
+- [ ] Build the minimal Android native-library proof of concept.
+- [ ] Begin the first Kotlin-to-Blood subsystem port.
+
+This document records the migration strategy; it does not claim that the application has already been ported or that an Android APK has been built.
