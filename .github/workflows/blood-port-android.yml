@@ -46,6 +46,8 @@ jobs:
           blood test
 
       - name: Build launcher and Companion APKs
+        env:
+          BLOOD_TOOLCHAIN_AUTO: '1'
         run: ./gradlew --no-daemon :app:assembleDebug :aidlbridge:assembleDebug
 
       - name: Upload launcher APK
