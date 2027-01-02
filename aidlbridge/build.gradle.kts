@@ -19,7 +19,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.0.0-blood"
     }
 
     signingConfigs {
@@ -40,7 +40,7 @@ android {
         release {
             // Google App's launcher overlay accepts system and debug clients.
             isDebuggable = true
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = signingConfigs.findByName("release")\n                ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
