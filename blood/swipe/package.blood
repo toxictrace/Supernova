@@ -12,6 +12,8 @@ Package {
             "Java_com_supernova_launcher_data_BloodGridLimits_nativeDockIdealPosition",
             "Java_com_supernova_launcher_data_BloodGridLimits_nativeCellCenteredX",
             "Java_com_supernova_launcher_data_BloodGridLimits_nativeCellCenteredY",
+            "Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeEdgeScrollStep",
+            "Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeEdgeSide",
         ]
     }
 }

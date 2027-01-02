@@ -49,7 +49,12 @@ internal object FolderReorderMath {
     // outside the edge bands, faster the deeper the finger is in one, up to
     // maxStep at the very edge and past it. Negative scrolls back toward the
     // start. pos, start and end lie along the grid's scroll axis.
-    fun edgeScrollStep(pos: Float, start: Float, end: Float, band: Float, maxStep: Float): Float {
+    fun edgeScrollStep(pos: Float, start: Float, end: Float, band: Float, maxStep: Float): Float =
+        BloodFolderReorderMath.edgeScrollStep(pos, start, end, band, maxStep) {
+            edgeScrollStepKotlin(pos, start, end, band, maxStep)
+        }
+
+    private fun edgeScrollStepKotlin(pos: Float, start: Float, end: Float, band: Float, maxStep: Float): Float {
         if (band <= 0f || end - start <= band * 2) return 0f
         val intoStart = start + band - pos
         val intoEnd = pos - (end - band)
@@ -62,8 +67,9 @@ internal object FolderReorderMath {
 
     // Whether the finger sits in an edge band at all (a paged grid flips a
     // page after a hover there): -1 the start, 1 the end, 0 neither.
-    fun edgeSide(pos: Float, start: Float, end: Float, band: Float): Int {
-        val step = edgeScrollStep(pos, start, end, band, 1f)
-        return if (abs(step) > 0f) (if (step < 0f) -1 else 1) else 0
-    }
+    fun edgeSide(pos: Float, start: Float, end: Float, band: Float): Int =
+        BloodFolderReorderMath.edgeSide(pos, start, end, band) {
+            val step = edgeScrollStepKotlin(pos, start, end, band, 1f)
+            if (abs(step) > 0f) (if (step < 0f) -1 else 1) else 0
+        }
 }

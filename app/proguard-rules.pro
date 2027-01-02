@@ -15,3 +15,5 @@
 # Blood exports are resolved by their stable JNI symbol names.
 -keep class com.supernova.launcher.gesture.BloodSwipeClassifier { *; }
 -keep class com.supernova.launcher.data.BloodGridLimits { *; }
+
+-keep class com.supernova.launcher.ui.BloodFolderReorderMath { *; }

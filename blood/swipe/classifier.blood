@@ -140,3 +140,70 @@ test "dock spread ideal positions preserve one, two and many item layouts" {
     assert native_dock_ideal_position(1.0, 3.0, 7.0) == 3.0
     assert native_dock_ideal_position(2.0, 3.0, 7.0) == 6.0
 }
+
+
+// Folder drag edge scrolling: keep the per-frame scroll amount and page-edge
+// decision in Blood. The Android host still owns RecyclerView scrolling.
+fn edge_scroll_step(pos: f32, start: f32, end: f32, band: f32, max_step: f32) -> f32 {
+    if band <= 0.0 || end - start <= band * 2.0 { return 0.0 }
+    let into_start = start + band - pos
+    let into_end = pos - (end - band)
+    if into_start > 0.0 {
+        let ratio = into_start / band
+        let fraction = if ratio < 1.0 { ratio } else { 1.0 }
+        return -max_step * fraction
+    }
+    if into_end > 0.0 {
+        let ratio = into_end / band
+        let fraction = if ratio < 1.0 { ratio } else { 1.0 }
+        return max_step * fraction
+    }
+    0.0
+}
+
+@export("Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeEdgeScrollStep")
+pub fn native_edge_scroll_step(
+    _env: u64,
+    _receiver: u64,
+    pos: f32,
+    start: f32,
+    end: f32,
+    band: f32,
+    max_step: f32,
+) -> f32 {
+    edge_scroll_step(pos, start, end, band, max_step)
+}
+
+@export("Java_com_supernova_launcher_ui_BloodFolderReorderMath_nativeEdgeSide")
+pub fn native_edge_side(
+    _env: u64,
+    _receiver: u64,
+    pos: f32,
+    start: f32,
+    end: f32,
+    band: f32,
+) -> i32 {
+    let step = edge_scroll_step(pos, start, end, band, 1.0)
+    if step < 0.0 { return -1 }
+    if step > 0.0 { return 1 }
+    0
+}
+
+test "folder edge scrolling matches the Kotlin edge-band behavior" {
+    assert edge_scroll_step(500.0, 0.0, 1000.0, 50.0, 10.0) == 0.0
+    assert edge_scroll_step(50.0, 0.0, 1000.0, 50.0, 10.0) == 0.0
+    assert edge_scroll_step(25.0, 0.0, 1000.0, 50.0, 10.0) == -5.0
+    assert edge_scroll_step(0.0, 0.0, 1000.0, 50.0, 10.0) == -10.0
+    assert edge_scroll_step(-80.0, 0.0, 1000.0, 50.0, 10.0) == -10.0
+    assert edge_scroll_step(975.0, 0.0, 1000.0, 50.0, 10.0) == 5.0
+    assert edge_scroll_step(1100.0, 0.0, 1000.0, 50.0, 10.0) == 10.0
+    assert edge_scroll_step(10.0, 0.0, 90.0, 50.0, 10.0) == 0.0
+    assert edge_scroll_step(10.0, 0.0, 1000.0, 0.0, 10.0) == 0.0
+}
+
+test "folder edge side reports start end or no edge" {
+    assert native_edge_side(0, 0, 10.0, 0.0, 1000.0, 50.0) == -1
+    assert native_edge_side(0, 0, 990.0, 0.0, 1000.0, 50.0) == 1
+    assert native_edge_side(0, 0, 500.0, 0.0, 1000.0, 50.0) == 0
+    assert native_edge_side(0, 0, 10.0, 0.0, 90.0, 50.0) == 0
+}

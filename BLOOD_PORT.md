@@ -85,3 +85,8 @@ The ideal visual position formula used when spreading occupied dock slots is now
 ## Iteration 4 — workspace cell-centred geometry
 
 The normalized centre calculation used to position workspace items within their cell spans is now implemented in Blood for both axes and called through the existing JNI adapter. Kotlin keeps the original expressions as the native-library fallback. Blood tests cover one-cell and multi-cell spans. This is a narrow formula port: collision detection, grid fitting, reordering and placement policy remain in Kotlin.
+
+
+## Iteration 5 — folder drag edge scrolling
+
+The per-frame edge-band scroll amount and horizontal page-edge side decision used during folder drag are now implemented in Blood and exposed through a narrow JNI adapter. Kotlin retains the original calculation as a fallback; RecyclerView scrolling, gesture timing and page transitions remain Android/Kotlin responsibilities. Blood tests cover the neutral zone, both edge bands, saturation beyond the edge, degenerate bands and edge-side selection.
