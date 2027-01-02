@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: blood-port-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -58,11 +62,16 @@ jobs:
           BLOOD_TOOLCHAIN_AUTO: '1'
         run: ./gradlew --no-daemon :app:assembleRelease :aidlbridge:assembleRelease
 
+      - name: Name release APKs
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Supernova-blood.apk
+          cp aidlbridge/build/outputs/apk/release/aidlbridge-release.apk aidlbridge/build/outputs/apk/release/Google-Companion-blood.apk
+
       - name: Upload launcher APK
         uses: actions/upload-artifact@v4
         with:
           name: supernova-blood-release
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/Supernova-blood.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -70,6 +79,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: supernova-google-companion-release
-          path: aidlbridge/build/outputs/apk/release/aidlbridge-release.apk
+          path: aidlbridge/build/outputs/apk/release/Google-Companion-blood.apk
           if-no-files-found: error
           retention-days: 14
