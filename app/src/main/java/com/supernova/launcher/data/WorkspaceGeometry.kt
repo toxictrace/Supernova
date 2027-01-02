@@ -385,7 +385,9 @@ object WorkspaceGeometry {
         cols: Int,
         rows: Int,
         span: Pair<Int, Int> = 1 to 1
-    ): Pair<Float, Float> = ((cellX + span.first / 2f) / cols) to ((cellY + span.second / 2f) / rows)
+    ): Pair<Float, Float> =
+        BloodGridLimits.cellCenteredX(cellX, span.first, cols) { (cellX + span.first / 2f) / cols } to
+            BloodGridLimits.cellCenteredY(cellY, span.second, rows) { (cellY + span.second / 2f) / rows }
 
     // --- Reorder: making room under a dragged item (Launcher3-style push).
 

@@ -80,3 +80,8 @@ The experimental launcher release uses application ID `com.supernova.launcher.bl
 ## Iteration 3 — dock spread geometry
 
 The ideal visual position formula used when spreading occupied dock slots is now implemented in Blood and called through the existing JNI adapter. Kotlin continues to own item filtering, stable rank assignment, slot rounding and offset calculation; its original formula remains the fallback when the native library is unavailable. Blood tests cover one, two and three occupied slots, including an even-capacity center.
+
+
+## Iteration 4 — workspace cell-centred geometry
+
+The normalized centre calculation used to position workspace items within their cell spans is now implemented in Blood for both axes and called through the existing JNI adapter. Kotlin keeps the original expressions as the native-library fallback. Blood tests cover one-cell and multi-cell spans. This is a narrow formula port: collision detection, grid fitting, reordering and placement policy remain in Kotlin.

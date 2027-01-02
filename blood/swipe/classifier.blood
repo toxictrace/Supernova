@@ -114,6 +114,23 @@ pub fn native_dock_ideal_position(index: f32, occupied_count: f32, capacity: f32
     index * (capacity - 1.0) / (occupied_count - 1.0)
 }
 
+@export("Java_com_supernova_launcher_data_BloodGridLimits_nativeCellCenteredX")
+pub fn native_cell_centered_x(cell_x: f32, span_x: f32, cols: f32) -> f32 {
+    (cell_x + span_x / 2.0) / cols
+}
+
+@export("Java_com_supernova_launcher_data_BloodGridLimits_nativeCellCenteredY")
+pub fn native_cell_centered_y(cell_y: f32, span_y: f32, rows: f32) -> f32 {
+    (cell_y + span_y / 2.0) / rows
+}
+
+test "cell-centered workspace positions preserve normal and spanning items" {
+    assert native_cell_centered_x(0.0, 1.0, 5.0) == 0.1
+    assert native_cell_centered_y(2.0, 1.0, 6.0) == 0.41666666
+    assert native_cell_centered_x(2.0, 2.0, 8.0) == 0.375
+    assert native_cell_centered_y(1.0, 3.0, 8.0) == 0.3125
+}
+
 test "dock spread ideal positions preserve one, two and many item layouts" {
     assert native_dock_ideal_position(0.0, 1.0, 7.0) == 3.0
     assert native_dock_ideal_position(0.0, 1.0, 12.0) == 5.5

@@ -40,7 +40,8 @@ android {
         release {
             // Google App's launcher overlay accepts system and debug clients.
             isDebuggable = true
-            signingConfig = signingConfigs.findByName("release")\n                ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
