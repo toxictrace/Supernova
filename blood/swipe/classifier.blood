@@ -69,3 +69,33 @@ test "pager ownership follows the horizontal travel direction" {
     assert native_page_owns_swipe(0, 0, -1.0, 0, 1) == 0
     assert native_page_owns_swipe(0, 0, 1.0, 1, 0) == 0
 }
+
+ 
+// Grid limits: keep the stored-value ceiling in Blood so the Kotlin UI reads
+// the same values through a narrow JNI boundary.
+@export("Java_com_supernova_launcher_data_BloodGridLimits_nativeDesktop")
+pub fn native_desktop(big_grid: i32) -> i32 {
+    if big_grid != 0 { return 24 }
+    12
+}
+
+@export("Java_com_supernova_launcher_data_BloodGridLimits_nativeDrawerColumns")
+pub fn native_drawer_columns(big_grid: i32) -> i32 {
+    if big_grid != 0 { return 12 }
+    8
+}
+
+@export("Java_com_supernova_launcher_data_BloodGridLimits_nativeDrawerRows")
+pub fn native_drawer_rows(big_grid: i32) -> i32 {
+    if big_grid != 0 { return 20 }
+    12
+}
+
+test "grid limits preserve standard and expanded launcher caps" {
+    assert native_desktop(0) == 12
+    assert native_desktop(1) == 24
+    assert native_drawer_columns(0) == 8
+    assert native_drawer_columns(1) == 12
+    assert native_drawer_rows(0) == 12
+    assert native_drawer_rows(1) == 20
+}
