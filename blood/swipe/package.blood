@@ -1,0 +1,11 @@
+Package {
+    name: "blood_swipe"
+    toolchain: "0.0.30"
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "Java_com_supernova_launcher_gesture_BloodSwipeClassifier_nativeClassify",
+            "Java_com_supernova_launcher_gesture_BloodSwipeClassifier_nativePageOwnsSwipe",
+        ]
+    }
+}
