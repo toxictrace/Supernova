@@ -28,8 +28,8 @@ android {
         applicationId = "com.supernova.launcher"
         minSdk = 28
         targetSdk = 36
-        versionCode = 32
-        versionName = "0.3.2-fork"
+        versionCode = 33
+        versionName = "0.3.2-blood"
         // For app/src/androidTest (SmokeTest): read its warning before
         // running it on a phone in use.
         testInstrumentationRunner = "com.supernova.launcher.LauncherTestRunner"
@@ -55,8 +55,13 @@ android {
             buildConfigField("boolean", "PERFORMANCE_DIAGNOSTICS", "false")
         }
         release {
+            // This experimental fork installs beside upstream Supernova.
+            applicationIdSuffix = ".blood"
             buildConfigField("boolean", "PERFORMANCE_DIAGNOSTICS", "false")
+            // CI has no private release keystore. Use the cached CI debug
+            // certificate to sign this optimized release build for testing.
             signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
