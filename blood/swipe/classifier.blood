@@ -263,15 +263,15 @@ test "folder edge side reports start end or no edge" {
 // traversal, labels, and the rendering surface.
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeSectionTarget")
 pub fn native_section_target(along: f32, index: i32, from: i32, to: i32) -> i32 {
-    let fraction = along - index as f32
+    let fraction = along - index.to_f32()
     let bounded = if fraction < 0.0 { 0.0 } else if fraction > 1.0 { 1.0 } else { fraction }
-    from + ((bounded * (to - from) as f32) + 0.5) as i32
+    from + ((bounded * (to - from).to_f32()) + 0.5).to_i32()
 }
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeThumbOffset")
 pub fn native_thumb_offset(offset: i32, scrollable: i32, span: f32) -> f32 {
     if scrollable <= 0 { return -1.0 }
-    let ratio = offset as f32 / scrollable as f32
+    let ratio = offset.to_f32() / scrollable.to_f32()
     let bounded = if ratio < 0.0 { 0.0 } else if ratio > 1.0 { 1.0 } else { ratio }
     let safe_span = if span < 0.0 { 0.0 } else { span }
     bounded * safe_span
@@ -279,12 +279,12 @@ pub fn native_thumb_offset(offset: i32, scrollable: i32, span: f32) -> f32 {
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotTarget")
 pub fn native_dot_target(scroll: f32, page_count: i32) -> f32 {
-    let last = (page_count - 1) as f32
+    let last = (page_count - 1).to_f32()
     if scroll > last {
         if scroll - last > 0.5 { return 0.0 }
         return last
     }
-    let left = scroll as i32 as f32
+    let left = scroll.to_i32().to_f32()
     let fraction = scroll - left
     if fraction < 0.1 { return left }
     if fraction > 0.9 { return left + 1.0 }
@@ -301,7 +301,7 @@ pub fn native_next_dot_stop(position: f32, target: f32) -> f32 {
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotSpanLeft")
 pub fn native_dot_span_left(position: f32, radius: f32, spacing: f32) -> f32 {
-    let start = position as i32 as f32
+    let start = position.to_i32().to_f32()
     let delta = position - start
     let mut left = start * spacing - radius
     if delta >= 0.5 { left = left + (delta - 0.5) * spacing * 2.0 }
@@ -310,7 +310,7 @@ pub fn native_dot_span_left(position: f32, radius: f32, spacing: f32) -> f32 {
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotSpanRight")
 pub fn native_dot_span_right(position: f32, radius: f32, spacing: f32) -> f32 {
-    let start = position as i32 as f32
+    let start = position.to_i32().to_f32()
     let delta = position - start
     let mut right = start * spacing + radius
     if delta < 0.5 { right = right + delta * spacing * 2.0 }
@@ -320,7 +320,7 @@ pub fn native_dot_span_right(position: f32, radius: f32, spacing: f32) -> f32 {
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeDotFit")
 pub fn native_dot_fit(page_count: i32, radius: f32, spacing: f32, room: f32) -> f32 {
-    let natural = (page_count - 1) as f32 * spacing + 2.0 * radius * 1.5
+    let natural = (page_count - 1).to_f32() * spacing + 2.0 * radius * 1.5
     if natural <= room || natural <= 0.0 { return 1.0 }
     let fit = room / natural
     if fit < 0.0 { 0.0 } else { fit }
@@ -330,8 +330,8 @@ pub fn native_dot_fit(page_count: i32, radius: f32, spacing: f32, room: f32) -> 
 pub fn native_dot_at(along: f32, first_x: f32, spacing: f32, page_count: i32) -> i32 {
     if spacing <= 0.0 { return -1 }
     let slot = (along - first_x) / spacing
-    if slot < -0.5 || slot >= page_count as f32 - 0.5 { return -1 }
-    let rounded = (slot + 0.5) as i32
+    if slot < -0.5 || slot >= page_count.to_f32() - 0.5 { return -1 }
+    let rounded = (slot + 0.5).to_i32()
     if rounded < 0 { return 0 }
     if rounded >= page_count { return page_count - 1 }
     rounded
@@ -339,16 +339,16 @@ pub fn native_dot_at(along: f32, first_x: f32, spacing: f32, page_count: i32) ->
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeWrapped")
 pub fn native_wrapped(scroll: f32, page_count: i32) -> f32 {
-    let last = (page_count - 1) as f32
-    if scroll > last + 0.5 { scroll - page_count as f32 } else { scroll }
+    let last = (page_count - 1).to_f32()
+    if scroll > last + 0.5 { scroll - page_count.to_f32() } else { scroll }
 }
 
 @export("Java_com_supernova_launcher_ui_BloodNavigationMath_nativeLineLeft")
 pub fn native_line_left(scroll: f32, page_count: i32, width: f32) -> f32 {
     if page_count <= 1 { return 0.0 }
-    let segment = width / page_count as f32
-    let last = (page_count - 1) as f32
-    let wrapped = if scroll > last + 0.5 { scroll - page_count as f32 } else { scroll }
+    let segment = width / page_count.to_f32()
+    let last = (page_count - 1).to_f32()
+    let wrapped = if scroll > last + 0.5 { scroll - page_count.to_f32() } else { scroll }
     wrapped / last * (width - segment)
 }
 
